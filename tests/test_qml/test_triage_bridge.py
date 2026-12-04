@@ -149,3 +149,27 @@ def test_current_has_freshness(bridge):
     assert current["freshnessBand"] == "stale" and current["freshnessLabel"].endswith("yıl")
     assert current["postUrl"].endswith(f"{urn}/") and current["author"] == "Ayse" and current["site"] == "LinkedIn gönderisi"
     assert current["content"].count("\n") == 7  # ilk 8 satir
+
+
+def test_bulk_drop_reloads_library_once(bridge, monkeypatch):
+    for n in range(5):
+        _add(bridge, f"https://github.com/a/{n}")
+    reloads = []
+    original = bridge.library.reload
+    monkeypatch.setattr(bridge.library, "reload", lambda: reloads.append(1) or original())
+    t = bridge.triage
+    t.start()
+    for _ in range(5):
+        t.drop()
+    t.finish()
+    assert len(reloads) == 1
+
+
+def test_restart_applies_pending_drops(bridge):
+    rid = _add(bridge, "https://github.com/a/b")
+    _add(bridge, "https://github.com/a/c")
+    t = bridge.triage
+    t.start()
+    t.drop()
+    t.start()  # kullanici ayiklamayi bitirmeden ayrilip yeniden girdi
+    assert _status(bridge, rid) is None and t.total == 1

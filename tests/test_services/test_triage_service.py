@@ -77,3 +77,7 @@ def test_linkedin_urn(session):
     assert svc.linkedin_urn(linked.id) == urn
     assert svc.linkedin_urn(plain.id) is None
     assert svc.linkedin_urn(999) is None
+
+
+def test_group_key_malformed_url():
+    assert group_key(Resource(title="t", url="http://[::1")) == "diğer"

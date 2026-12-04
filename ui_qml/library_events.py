@@ -29,7 +29,8 @@ class LibraryEventRouter(QObject):
         self._library.update_selected_if_matches(resource_id)
 
     def _on_resource_deleted(self, resource_id: int) -> None:
-        self._library.reload()
+        if not self._library.events_suspended:  # toplu silmede tek reload islem sonunda
+            self._library.reload()
         if self._library.selectedResource.get("id") == resource_id:
             self._library.closeDrawer()
 

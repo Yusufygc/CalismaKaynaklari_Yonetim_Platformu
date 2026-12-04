@@ -102,6 +102,7 @@ class TriageBridge(QObject):
 
     @Slot()
     def start(self) -> None:
+        self.finish()  # bitirilmeden ayrilinmis onceki oturumun kararlari kaybolmasin
         self._reset()
         now = datetime.now(timezone.utc)
         self._queue = [_card(resource, now) for resource in self._ctx.controllers.triage.inbox_queue()]
@@ -151,7 +152,8 @@ class TriageBridge(QObject):
         if not self._active:
             return
         kept = self.keptCount
-        deleted = self._apply_drops()
+        with self._library.suspend_events():
+            deleted = self._apply_drops()
         if self._history:
             self._library.reload()
             self._ctx.notify.info(f"{kept} kaynak tutuldu, {deleted} kaynak silindi.")

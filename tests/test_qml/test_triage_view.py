@@ -66,3 +66,13 @@ def test_triage_button_hidden_when_inbox_empty(qapp, session, monkeypatch):
     engine, window = open_window(qapp, bridge, "showcase")
     button = _button(window)
     assert button is None or not button.isVisible()
+
+
+def test_leaving_triage_by_navigation_applies_drops(qapp, session, monkeypatch):
+    bridge, ids = _bridge(session, monkeypatch, 2)
+    engine, window = open_window(qapp, bridge, "showcase")
+    click(qapp, window, _button(window))
+    _key(qapp, window, Qt.Key_D)
+    bridge.setCurrentView("knowledge")  # kenar cubugundan baska sayfaya gecis
+    pump(qapp, 10)
+    assert _status(bridge, ids[0]) is None and not bridge.triage.active

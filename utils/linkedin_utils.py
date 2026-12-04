@@ -40,7 +40,12 @@ def post_url(urn: str) -> str:
 def activity_published_at(urn: str | None) -> datetime | None:
     """Gonderinin yayin zamani (UTC): aktivite kimliginin ust 41 biti Unix milisaniyesidir."""
     match = _ACTIVITY_URN.search(urn or "")
-    return datetime.fromtimestamp((int(match.group(1)) >> 22) / 1000, timezone.utc) if match else None
+    if not match:
+        return None
+    try:
+        return datetime.fromtimestamp((int(match.group(1)) >> 22) / 1000, timezone.utc)
+    except (OverflowError, OSError, ValueError):  # bozuk/asiri buyuk kimlik
+        return None
 
 
 def _host(url: str) -> str:

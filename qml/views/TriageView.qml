@@ -23,7 +23,8 @@ Item {
     }
 
     focus: visible
-    onVisibleChanged: if (visible) forceActiveFocus()
+    // Kenar cubugundan baska sayfaya gecilirse de oturum biter: bekleyen silmeler kaybolmasin.
+    onVisibleChanged: visible ? forceActiveFocus() : triage.finish()
 
     // main.qml'deki genel "Esc" kisayolu once yakalamasin: ayiklamada Esc bitirir.
     Keys.onShortcutOverride: (event) => event.accepted = (event.key === Qt.Key_Escape)

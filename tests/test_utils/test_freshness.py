@@ -31,3 +31,7 @@ def test_future_date_is_today():
 
 def test_naive_datetime_treated_as_utc():
     assert freshness(datetime(2026, 11, 24, 12), NOW) == ("10 gün", "fresh")
+
+
+def test_published_at_oversized_urn_is_none():
+    assert activity_published_at("urn:li:activity:99999999999999999999999") is None

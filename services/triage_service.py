@@ -33,7 +33,10 @@ def published_at(resource: Resource) -> datetime:
 def group_key(resource: Resource) -> str:
     if LinkedInImportService.is_post_only(resource):
         return POST_GROUP
-    host = (urlparse(resource.url or "").hostname or "").lower()
+    try:
+        host = (urlparse(resource.url or "").hostname or "").lower()
+    except ValueError:  # ornegin kapanmamis IPv6 koseli parantezi
+        return OTHER_GROUP
     return host.removeprefix("www.") or OTHER_GROUP
 
 
