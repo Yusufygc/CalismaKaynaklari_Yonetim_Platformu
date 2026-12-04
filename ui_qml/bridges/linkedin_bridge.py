@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import shutil
 from typing import Any
+from urllib.parse import urlparse
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtWebEngineQuick import QQuickWebEngineProfile
@@ -16,12 +17,31 @@ from core.logger import log
 from core.paths import linkedin_profile_dir, resource_path
 from services.linkedin_import_service import ImportOutcome, SavedPost, sync_should_stop
 from ui_qml.importers import MetadataScraper
-from utils.linkedin_utils import resolve_short_link
+from utils.linkedin_utils import is_linkedin_host, resolve_short_link
 from workers.linkedin_resolve_worker import LinkedInResolveWorker
 
 SETTING_CONNECTED = "linkedin.connected"
 SETTING_FULL_SCAN_DONE = "linkedin.full_scan_done"
 _EXTRACT_SCRIPT = ("qml", "linkedin", "saved_posts.js")
+_EXPIRED_PATHS = ("/login", "/uas/login", "/authwall")
+
+
+def url_action(mode: str, url: str) -> str:
+    """Tarayici adresine gore pencerenin yapacagi is: connected / expired / challenge / saved / goto_saved / ''."""
+    if not is_linkedin_host(url):
+        return ""
+    path = urlparse(url).path
+    if mode == "login":
+        return "connected" if path.startswith("/feed") else ""
+    if path.startswith(_EXPIRED_PATHS):
+        return "expired"
+    if path.startswith("/checkpoint"):
+        return "challenge"
+    if path.startswith("/my-items/saved-posts"):
+        return "saved"
+    if path.startswith("/feed"):
+        return "goto_saved"  # dogrulama sonrasi akisa dondurulduyse kaydedilenlere geri git
+    return ""
 
 
 class LinkedInBridge(QObject):
@@ -92,6 +112,10 @@ class LinkedInBridge(QObject):
     # ------------------------------------------------------------------ #
     # Oturum
     # ------------------------------------------------------------------ #
+
+    @Slot(str, str, result=str)
+    def urlAction(self, mode: str, url: str) -> str:
+        return url_action(mode, url)
 
     @Slot()
     def markConnected(self) -> None:

@@ -112,3 +112,34 @@ def test_disconnect_without_live_profile_removes_dir(bridge, tmp_path):
     assert li.connected is False
     assert not profile.exists()
     assert not bridge.ctx.user_settings.get("linkedin.full_scan_done")
+
+
+@pytest.mark.parametrize(
+    ("mode", "url", "action"),
+    [
+        ("login", "https://www.linkedin.com/login", ""),
+        ("login", "https://www.linkedin.com/feed/", "connected"),
+        ("login", "https://www.linkedin.com/checkpoint/challenge/x", ""),
+        ("sync", "https://www.linkedin.com/my-items/saved-posts/", "saved"),
+        ("sync", "https://www.linkedin.com/login?session_redirect=x", "expired"),
+        ("sync", "https://www.linkedin.com/uas/login", "expired"),
+        ("sync", "https://www.linkedin.com/authwall?trk=x", "expired"),
+        ("sync", "https://www.linkedin.com/checkpoint/challenge/x", "challenge"),
+        ("sync", "https://www.linkedin.com/feed/", "goto_saved"),
+        ("sync", "https://evil.example/linkedin.com/feed/", ""),
+        ("sync", "about:blank", ""),
+    ],
+)
+def test_url_action(bridge, mode, url, action):
+    assert bridge.linkedin.urlAction(mode, url) == action
+
+
+def test_extract_script_is_valid_javascript(bridge):
+    from PySide6.QtQml import QJSEngine
+
+    script = bridge.linkedin.extractScript
+    assert "SELECTORS" in script
+    engine = QJSEngine()  # degisken olarak tutulmali; gecici motor hemen silinirse sonuc bos doner
+    result = engine.evaluate(script)
+    # Belge (document) yokken calisma hatasi beklenir; sozdizimi hatasi olmamali.
+    assert result.toString().startswith("ReferenceError: document")

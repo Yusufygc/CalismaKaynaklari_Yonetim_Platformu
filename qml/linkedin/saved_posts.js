@@ -1,0 +1,72 @@
+// LinkedIn "Kaydedilenler" sayfasindan gorunur gonderileri okur (WebEngineView.runJavaScript ile calisir).
+// Bir tetiklemede: (1) metni tam acilmis gonderileri dondurur, (2) acilmamislarin "...daha fazla"
+// dugmesine tiklar (bir sonraki tetiklemede okunur), (3) tiklanacak dugme kalmadiysa asagi kaydirir.
+// LinkedIn sayfa yapisini degistirdiginde YALNIZCA asagidaki SELECTORS guncellenir.
+(function () {
+    var SELECTORS = {
+        // Her gonderi kapsayicisi; URN bu ozniteliklerden birinde ya da icindeki bir baglantida bulunur.
+        post: "[data-chameleon-result-urn], [data-urn*='urn:li:activity:'], li.reusable-search__result-container",
+        urnAttributes: ["data-chameleon-result-urn", "data-urn"],
+        urnLink: "a[href*='urn:li:activity:']",
+        author: ".entity-result__title-text a, .update-components-actor__title a, .update-components-actor__meta-link",
+        text: ".entity-result__content-summary, .entity-result__summary, .update-components-text, .feed-shared-inline-show-more-text",
+        seeMore: "button.reusable-search-show-more-link, button.see-more, button.feed-shared-inline-show-more-text__see-more-less-toggle",
+        reshareNote: ".entity-result__content-inner-container--reshare-note, .update-components-mini-update-v2__reshared-content-note",
+        previewTitle: ".entity-result__content-embedded-object-title, .update-components-article__title, .entity-result__embedded-object-title",
+        loadMore: "button.scaffold-finite-scroll__load-button"
+    };
+    var URN_RE = /urn:li:activity:\d+/;
+
+    function textOf(root, selector) {
+        var node = root.querySelector(selector);
+        return node ? (node.innerText || node.textContent || "").trim() : "";
+    }
+
+    function urnOf(node) {
+        for (var i = 0; i < SELECTORS.urnAttributes.length; i++) {
+            var match = URN_RE.exec(node.getAttribute(SELECTORS.urnAttributes[i]) || "");
+            if (match) return match[0];
+        }
+        var link = node.querySelector(SELECTORS.urnLink);
+        var linkMatch = link ? URN_RE.exec(link.getAttribute("href") || "") : null;
+        return linkMatch ? linkMatch[0] : "";
+    }
+
+    function linksOf(node) {
+        var anchors = node.querySelectorAll("a[href]");
+        var result = [];
+        for (var i = 0; i < anchors.length; i++) result.push(anchors[i].href);
+        return result;
+    }
+
+    var posts = [];
+    var clicked = 0;
+    var nodes = document.querySelectorAll(SELECTORS.post);
+    for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        var urn = urnOf(node);
+        if (!urn) continue;
+        var seeMore = node.querySelector(SELECTORS.seeMore);
+        if (seeMore && seeMore.offsetParent !== null) {
+            seeMore.click();
+            clicked++;
+            continue;
+        }
+        var authorLink = node.querySelector(SELECTORS.author);
+        posts.push({
+            urn: urn,
+            author: authorLink ? (authorLink.innerText || "").split("\n")[0].trim() : "",
+            author_url: authorLink ? authorLink.href : "",
+            text: textOf(node, SELECTORS.text),
+            reshare_note: textOf(node, SELECTORS.reshareNote),
+            links: linksOf(node),
+            preview_title: textOf(node, SELECTORS.previewTitle)
+        });
+    }
+    if (clicked === 0) {
+        var loadMore = document.querySelector(SELECTORS.loadMore);
+        if (loadMore && !loadMore.disabled) loadMore.click();
+        window.scrollBy(0, Math.round(window.innerHeight * 0.8));
+    }
+    return { posts: posts, clicked: clicked };
+})();
