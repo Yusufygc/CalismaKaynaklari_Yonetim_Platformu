@@ -14,6 +14,7 @@ from controllers.linkedin_controller import LinkedInController
 from controllers.resource_controller import ResourceController
 from controllers.saved_search_controller import SavedSearchController
 from controllers.tag_controller import TagController
+from controllers.triage_controller import TriageController
 from controllers.vocabulary_controller import VocabularyController
 from core.events import event_bus
 from core.user_settings import UserSettings, default_settings_path
@@ -54,6 +55,7 @@ class Controllers:
     vocabulary: VocabularyController
     saved_searches: SavedSearchController
     linkedin: LinkedInController
+    triage: TriageController
     session: Session
 
     @classmethod
@@ -66,6 +68,7 @@ class Controllers:
             vocabulary=VocabularyController(session),
             saved_searches=SavedSearchController(session),
             linkedin=LinkedInController(session),
+            triage=TriageController(session),
             session=session,
         )
 

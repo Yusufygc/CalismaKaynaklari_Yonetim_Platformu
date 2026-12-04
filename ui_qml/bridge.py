@@ -17,6 +17,7 @@ from ui_qml.bridges.settings_bridge import SettingsBridge
 from ui_qml.bridges.metadata_bridge import MetadataBridge
 from ui_qml.bridges.search_bridge import SearchBridge
 from ui_qml.bridges.synthesis_bridge import SynthesisBridge
+from ui_qml.bridges.triage_bridge import TriageBridge
 from ui_qml.bridges.update_bridge import UpdateBridge
 from ui_qml.bridges.vault_bridge import VaultBridge
 from ui_qml.context import BridgeContext, Controllers
@@ -103,6 +104,7 @@ class QmlBridge(QObject):
         self._searches = SearchesBridge(self._ctx, self._market, search_state, self)
         self._update = UpdateBridge(self._ctx, self)
         self._linkedin = LinkedInBridge(self._ctx, self)
+        self._triage = TriageBridge(self._ctx, self._library, self)
 
         self.refresh_all()  # Ilk veri yuklemesi
 
@@ -117,6 +119,10 @@ class QmlBridge(QObject):
     @Property(QObject, constant=True)
     def linkedin(self) -> QObject:
         return self._linkedin
+
+    @Property(QObject, constant=True)
+    def triage(self) -> QObject:
+        return self._triage
 
     @Property(QObject, constant=True)
     def reader(self) -> QObject:

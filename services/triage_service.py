@@ -50,6 +50,9 @@ class TriageService:
             return False
         return True
 
+    def exists(self, resource_id: int) -> bool:
+        return self._repo.get_by_id(resource_id) is not None
+
     def linkedin_urn(self, resource_id: int) -> str | None:
         resource = self._repo.get_by_id(resource_id)
         return _linkedin_meta(resource).get("urn") if resource is not None else None
