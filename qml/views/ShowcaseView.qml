@@ -131,6 +131,21 @@ Item {
                     }
                 }
 
+                // Gelen Kutusu ayiklama (yalnizca Gelen Kutusu bos degilken)
+                AppButton {
+                    objectName: "triageButton"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: (bridge.library.stats.inbox || 0) > 0
+                    text: "Ayıkla (" + (bridge.library.stats.inbox || 0) + ")"
+                    iconName: "fa5s.filter"
+                    variant: "secondary"
+                    implicitHeight: 36
+                    onClicked: {
+                        bridge.triage.start()
+                        bridge.setCurrentView("triage")
+                    }
+                }
+
                 // LinkedIn kaydedilenler senkronu (yalnizca hesap bagliyken)
                 AppButton {
                     objectName: "linkedInLibrarySyncButton"

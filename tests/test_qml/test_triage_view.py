@@ -1,0 +1,68 @@
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+
+from models import ResourceStatus
+from services.resource_service import ResourceService
+from services.schemas import ResourceCreateSchema
+from tests.test_qml.qml_harness import SyncThreadPool, click, find_item, open_window, pump
+from ui_qml.bridge import QmlBridge
+
+
+def _bridge(session, monkeypatch, count):
+    bridge = QmlBridge(session)
+    bridge.ctx.thread_pool = SyncThreadPool()
+    monkeypatch.setattr(bridge.ctx.extractor, "schedule", lambda *args: None)
+    ids = [
+        ResourceService(session).add_new_resource(
+            ResourceCreateSchema(title=f"Kayit {n}", url=f"https://github.com/a/{n}", status=ResourceStatus.INBOX)
+        ).id
+        for n in range(count)
+    ]
+    bridge.library.reload()
+    return bridge, ids
+
+
+def _status(bridge, rid):
+    resource = bridge.controllers.resources.get_resource(rid)
+    return resource.status if resource else None
+
+
+def _button(window):
+    return find_item(window, lambda i: i.objectName() == "triageButton")
+
+
+def _key(app, window, key):
+    QTest.keyClick(window, key)
+    pump(app, 10)
+
+
+def test_triage_button_opens_view_and_keys_decide(qapp, session, monkeypatch):
+    bridge, ids = _bridge(session, monkeypatch, 2)
+    engine, window = open_window(qapp, bridge, "showcase")
+    button = _button(window)
+    assert button is not None and button.isVisible() and button.property("text") == "Ayıkla (2)"
+
+    click(qapp, window, button)
+    assert bridge.currentView == "triage" and bridge.triage.total == 2
+
+    _key(qapp, window, Qt.Key_K)
+    assert _status(bridge, ids[0]) is ResourceStatus.PLANNED
+    _key(qapp, window, Qt.Key_Z)
+    assert _status(bridge, ids[0]) is ResourceStatus.INBOX
+    _key(qapp, window, Qt.Key_D)
+    _key(qapp, window, Qt.Key_Left)
+    assert bridge.triage.done
+    summary = find_item(window, lambda i: i.objectName() == "triageSummary")
+    assert summary is not None and summary.isVisible()
+
+    _key(qapp, window, Qt.Key_Escape)
+    assert bridge.currentView == "showcase"
+    assert _status(bridge, ids[0]) is None and _status(bridge, ids[1]) is None
+    assert engine.captured_warnings == []
+
+
+def test_triage_button_hidden_when_inbox_empty(qapp, session, monkeypatch):
+    bridge, _ = _bridge(session, monkeypatch, 0)
+    engine, window = open_window(qapp, bridge, "showcase")
+    button = _button(window)
+    assert button is None or not button.isVisible()

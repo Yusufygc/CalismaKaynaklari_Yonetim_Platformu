@@ -155,6 +155,12 @@ ApplicationWindow {
                     anchors.fill: parent
                     visible: bridge.currentView === "guide"
                 }
+
+                // Sayfa 8: Gelen Kutusu ayıklama
+                TriageView {
+                    anchors.fill: parent
+                    visible: bridge.currentView === "triage"
+                }
             }
         }
 
