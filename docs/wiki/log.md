@@ -4,6 +4,13 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-04] FIX | Şirket gönderilerinde yazar adı boş geliyordu
+- 319 LinkedIn kaydında yazar adı ↔ profil adresi birebir tutarlı çıktı (çok kayıtlı yazarlar gerçek); yalnızca 2 şirket gönderisinde ad boştu.
+- `saved_posts.js` `authorOf`: yazar bölümündeki eşleşen bağlantıları sırayla dener, adı olan ilkini alır (ilk bağlantı metinsiz logo olabilir); iç içe span yoksa gizli erişilebilirlik metni atılıp ilk dolu satır alınır.
+- Örnek sayfaya şirket gönderisi eklendi (logo bağlantısı + düz metinli ad). Sayfa: [[linkedin_senkron]].
+
+---
+
 ## [2026-12-04] FIX | Çözülmüş lnkd.in bağlantısı metinden geri ekleniyordu
 - Belirti: okuyucuda kaynak adresi `https://lnkd.in/...` (açılınca LinkedIn'e gidiyor). Kısa bağlantı LinkedIn gönderisine çözülüp dış bağlantı sayılmayınca, `_import` içindeki `SavedPost.from_dict` metindeki çözülmemiş `lnkd.in` adresini yeniden ekliyor ve o adres kaynak oluyordu.
 - `SavedPost.from_dict(..., include_text_links=False)`: çözümden sonra metindeki adresler yeniden eklenmez (zaten `links` içinde ve çözüldü). Kaynak artık gönderinin kendisi olur.

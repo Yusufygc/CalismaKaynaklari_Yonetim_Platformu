@@ -34,8 +34,12 @@ def test_linkedin_window_loads_and_routes(tmp_path):
 
 
     first, second = result["rounds"]
-    assert first["clicked"] == 1 and [p["urn"] for p in first["posts"]] == ["urn:li:activity:7000000000000000002"]
+    assert first["clicked"] == 1 and [p["urn"] for p in first["posts"]] == [
+        "urn:li:activity:7000000000000000002", "urn:li:activity:7000000000000000003"]
     posts = {p["urn"]: p for p in second["posts"]}
+    company = posts["urn:li:activity:7000000000000000003"]
+    assert company["author"] == "Borsa Ornek"
+    assert company["author_url"] == "https://www.linkedin.com/company/borsa-ornek/"
     one = posts["urn:li:activity:7000000000000000001"]
     assert one["author"] == "Ayse Yilmaz"
     assert one["author_url"].startswith("https://www.linkedin.com/in/")
