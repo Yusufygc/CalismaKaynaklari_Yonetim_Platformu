@@ -8,7 +8,9 @@
         post: "[data-chameleon-result-urn], [data-urn*='urn:li:activity:'], li.reusable-search__result-container",
         urnAttributes: ["data-chameleon-result-urn", "data-urn"],
         urnLink: "a[href*='urn:li:activity:']",
-        author: ".entity-result__title-text a, .update-components-actor__title a, .update-components-actor__meta-link",
+        // Yazar baglantisi (kisi /in/ ya da sirket /company/); adi, gizli erisilebilirlik metni olmayan ilk span'da.
+        author: ".entity-result__content-actor a[href*='/in/'], .entity-result__content-actor a[href*='/company/'], .update-components-actor__meta-link",
+        authorName: "span:not(.visually-hidden) > span:not(.visually-hidden)",
         text: ".entity-result__content-summary, .entity-result__summary, .update-components-text, .feed-shared-inline-show-more-text",
         seeMore: "button.reusable-search-show-more-link, button.see-more, button.feed-shared-inline-show-more-text__see-more-less-toggle",
         reshareNote: ".entity-result__content-inner-container--reshare-note, .update-components-mini-update-v2__reshared-content-note",
@@ -56,9 +58,10 @@
             continue;
         }
         var authorLink = node.querySelector(SELECTORS.author);
+        var authorName = authorLink ? (authorLink.querySelector(SELECTORS.authorName) || authorLink) : null;
         posts.push({
             urn: urn,
-            author: authorLink ? (authorLink.innerText || "").split("\n")[0].trim() : "",
+            author: authorName ? (authorName.textContent || "").split("\n")[0].trim() : "",
             author_url: authorLink ? authorLink.href : "",
             text: textOf(node, SELECTORS.text),
             reshare_note: textOf(node, SELECTORS.reshareNote),
@@ -75,5 +78,5 @@
         if (canLoadMore) loadMore.click();
         window.scrollBy(0, Math.round(window.innerHeight * 0.8));
     }
-    return { posts: posts, clicked: clicked, atBottom: atBottom };
+    return { posts: posts, clicked: clicked, atBottom: atBottom, canLoadMore: canLoadMore };
 })();

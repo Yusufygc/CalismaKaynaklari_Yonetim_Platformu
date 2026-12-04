@@ -16,7 +16,7 @@ from models import Resource, ResourceStatus
 from repositories.resource_repo import ResourceRepository
 from services.resource_service import ResourceService, is_valid_web_url
 from services.schemas import ResourceCreateSchema, ResourceUpdateSchema
-from utils.linkedin_utils import extract_activity_urn, external_links, post_url
+from utils.linkedin_utils import extract_activity_urn, external_links, post_url, urls_in_text
 
 LINKEDIN_TAG = "linkedin"
 METADATA_KEY = "linkedin"
@@ -57,9 +57,15 @@ class SavedPost:
             author_url=_text(data.get("author_url")),
             text=_text(data.get("text")),
             reshare_note=_text(data.get("reshare_note")),
-            links=tuple(_text(link) for link in (data.get("links") or []) if _text(link)),
+            links=_merge_links(data.get("links"), _text(data.get("text"))),
             preview_title=_text(data.get("preview_title")),
         )
+
+
+def _merge_links(anchors, text: str) -> tuple[str, ...]:
+    """Sayfadaki <a> baglantilari + metne duz yazilmis adresler; ayni adres bir kez, sira korunur."""
+    links = [_text(link) for link in (anchors or []) if _text(link)] + urls_in_text(text)
+    return tuple(dict.fromkeys(links))
 
 
 class ImportOutcome(Enum):

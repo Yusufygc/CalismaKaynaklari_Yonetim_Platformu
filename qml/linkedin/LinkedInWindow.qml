@@ -106,6 +106,10 @@ Window {
                 if (win.done)
                     return
                 var posts = result && result.posts ? result.posts : []
+                // Yalnizca sayilar (gonderi metni yok): sayfalama takilirsa konsoldan izlenebilsin.
+                console.info("LinkedIn tur: gonderi=" + posts.length + " acilan=" + (result ? result.clicked : "-")
+                             + " dahaFazlaDugmesi=" + (result ? result.canLoadMore : "-")
+                             + " sayfaSonu=" + (result ? result.atBottom : "-"))
                 if (result && result.clicked > 0 && posts.length === 0) {
                     win.pending = false
                     win.armTimer() // "...daha fazla" acildi; metin bir sonraki turda okunur

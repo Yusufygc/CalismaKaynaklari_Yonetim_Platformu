@@ -197,3 +197,14 @@ def test_failed_import_counted(bridge, scheduled, monkeypatch):
     li.submitBatch([_post(1)], False)
     li.finishSync(False)
     assert finished == [(0, 0, 0, 1)]
+
+
+def test_short_link_written_in_text_is_resolved(bridge, scheduled, monkeypatch):
+    monkeypatch.setattr(
+        "ui_qml.bridges.linkedin_bridge.resolve_short_link",
+        lambda url: "https://github.com/a/b" if url == "https://lnkd.in/x" else url,
+    )
+    li = bridge.linkedin
+    li.startSync()
+    li.submitBatch([{"urn": "urn:li:activity:50", "text": "Repo: https://lnkd.in/x)", "links": []}], False)
+    assert scheduled == ["https://github.com/a/b"]

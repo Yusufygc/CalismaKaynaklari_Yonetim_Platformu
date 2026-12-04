@@ -180,7 +180,7 @@ class LinkedInBridge(QObject):
             self._seen.add(post.urn)
             newly_seen += 1
             if post.urn not in self._known:
-                fresh.append({**raw, "urn": post.urn})
+                fresh.append({**raw, "urn": post.urn, "links": list(post.links)})  # metindeki adresler de cozulsun
         self._track_idle(newly_seen, at_bottom)
         if not fresh:
             self._emit_action(batch_urns)

@@ -14,6 +14,7 @@ LinkedIn'de kaydedilen gönderileri, LinkedIn API'si olmadan, uygulama içi göm
 
 ## Gönderi → kaynak
 
+- Kaydedilenler listesi bağlantıları `<a>` olarak değil, gönderi metninde düz yazı olarak verir (`https://lnkd.in/...`). Bu yüzden bağlantılar sayfadaki `<a>`'lar + metindeki adreslerden (`utils/linkedin_utils.py::urls_in_text`) toplanır.
 - Adres: gönderideki ilk geçerli LinkedIn dışı bağlantı (`utils/linkedin_utils.py::external_links` + `is_valid_web_url`), yoksa `https://www.linkedin.com/feed/update/urn:li:activity:<id>/`.
 - Başlık: önizleme başlığı → metnin ilk satırı (≤120) → `LinkedIn gönderisi — <yazar>` → `LinkedIn gönderisi`.
 - `content` = gönderi metni (repost notu başa eklenir); durum `INBOX`; etiket `linkedin`.
@@ -25,14 +26,15 @@ LinkedIn'de kaydedilen gönderileri, LinkedIn API'si olmadan, uygulama içi göm
 ## Oturum ve güvenlik
 
 - Profil: `QQuickWebEngineProfile("linkedin")`, klasör `core/paths.py::linkedin_profile_dir()` = `%LOCALAPPDATA%\PKM\linkedin_profile` (Roaming değil).
-- Uygulama kodu çerez okumaz/yazmaz/loglamaz; loglarda yalnızca sayılar ve URN'ler (`add_new_resource` logu bu yüzden başlık yazmaz).
+- Uygulama kodu çerez okumaz/yazmaz/loglamaz; loglarda yalnızca sayılar ve URN'ler (`add_new_resource` logu bu yüzden başlık yazmaz; SQL sorguları parametreleriyle yalnızca `SQL_LOG=true` iken loglanır).
 - **Oturumu Kapat:** profil bu süreçte açıldıysa `cookieStore().deleteAllCookies()` + `clearHttpCache()`, açılmadıysa klasör silinir; `full_scan_done` sıfırlanır.
 - `QtWebEngineQuick.initialize()` `main.py`'de `QGuiApplication`'dan önce çağrılır.
 - **Doğrulanacak:** çerezlerin diskte şifreli tutulup tutulmadığı (profil `Cookies` SQLite: `li_at` satırında `value` boş, `encrypted_value` `v10`/`v11` önekli mi). Henüz kontrol edilmedi.
 
 ## Bakım
 
-- LinkedIn arayüzü değişince yalnızca `qml/linkedin/saved_posts.js` başındaki `SELECTORS` güncellenir. Seçiciler canlı sayfada henüz doğrulanmadı.
+- LinkedIn arayüzü değişince yalnızca `qml/linkedin/saved_posts.js` başındaki `SELECTORS` güncellenir. Seçiciler 2026-12-04'te kaydedilmiş gerçek sayfaya göre düzeltildi; `tests/test_qml/fixtures/linkedin_saved_posts.html` o yapıyı (gerçek veri olmadan) taklit eder ve betik WebEngine içinde onun üzerinde sınanır. Yapı değişirse önce bu örneği güncelleyin.
+- Senkron penceresi her turu konsola yalnızca sayılarla yazar (`LinkedIn tur: gonderi=… acilan=… dahaFazlaDugmesi=… sayfaSonu=…`).
 - `lnkd.in` çözümü yönlendirme zincirinin LinkedIn dışına çıktığı ilk adımda durur; hedef sayfa hiç istenmez.
 - Seçici incelemesi: `QTWEBENGINE_REMOTE_DEBUGGING=9222` ile uygulamayı başlatıp `http://localhost:9222`. **Yalnızca geliştirmede:** bu port açıkken oturum açık LinkedIn hesabına yerel her süreç erişebilir; işten sonra uygulamayı kapatın.
 - Testler: `tests/test_utils/test_linkedin_utils.py`, `tests/test_services/test_linkedin_import_service.py`, `tests/test_controllers/test_linkedin_controller.py`, `tests/test_qml/test_linkedin_bridge.py`, `tests/test_qml/test_linkedin_window.py` (WebEngine ayrı süreçte: `tests/test_qml/scripts/linkedin_window_probe.py`).

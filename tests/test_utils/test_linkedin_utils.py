@@ -93,3 +93,11 @@ def test_resolve_short_link_relative_redirect_within_lnkd(monkeypatch):
     _allow_all_hosts(monkeypatch)
     replies = iter([FakeRedirectResponse("/y"), FakeRedirectResponse("https://github.com/a/b")])
     assert resolve_short_link("https://lnkd.in/x", requester=lambda *a, **k: next(replies)) == "https://github.com/a/b"
+
+
+def test_urls_in_text_finds_plain_links_and_trims_punctuation():
+    from utils.linkedin_utils import urls_in_text
+
+    text = "Kaynak (https://lnkd.in/dbcqMhdx). Ayrica https://vellkam.com.tr, ve www.ornek.org/x!"
+    assert urls_in_text(text) == ["https://lnkd.in/dbcqMhdx", "https://vellkam.com.tr", "https://www.ornek.org/x"]
+    assert urls_in_text("") == []

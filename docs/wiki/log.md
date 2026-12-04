@@ -4,6 +4,12 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-04] FIX | LinkedIn seçicileri gerçek sayfaya göre; SQL parametreleri loglanmıyor
+
+İlk canlı senkron 10 gönderi getirdi ama yazar boştu ve hiçbir dış bağlantı bulunamadı. Kaydedilmiş sayfa incelendi: bağlantılar `<a>` değil gönderi metninde düz yazı (`https://lnkd.in/...`), yazar `.entity-result__content-actor` içinde. Metindeki adresler artık bağlantı sayılıyor ve `lnkd.in` çözümünden geçiyor; yazar seçicisi düzeltildi; betik sentetik bir örnek sayfada WebEngine içinde sınanıyor. Ayrıca `APP_ENV` varsayılanı `development` olduğu için kurulu exe dahil SQL sorguları parametreleriyle (kaynak içerikleri, gönderi metinleri) `app.log`'a yazılıyordu; artık yalnızca `SQL_LOG=true` iken. Açık: "Daha fazla sonuç göster" sonrası yeni gönderi gelmemesi; pencere her turu konsola sayılarla yazıyor. Ayrıntı: [[linkedin_senkron]].
+
+---
+
 ## [2026-12-04] FIX | LinkedIn giriş penceresinde açılır pencere desteği
 
 "Google ile giriş" düğmesi tepki vermiyordu: sayfanın açtığı pencere isteği karşılanmıyordu. `LinkedInWindow.qml` artık bu istekleri aynı profille ayrı bir pencerede açıyor (opener bağlantısı korunur), sayfa kapatınca pencere kapanıyor. Google'ın gömülü tarayıcı engeli bu değişiklikle aşılmaz. Ayrıntı: [[linkedin_senkron]].

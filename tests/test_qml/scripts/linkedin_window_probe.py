@@ -108,6 +108,40 @@ if not result["errors"]:
         holder = opener.create()
         result["single_window"] = holder.property("ok")
 
+    # saved_posts.js gercek sayfa yapisini taklit eden ornekte: 1. tur "daha fazla"yi acar, 2. tur okur.
+    reader = QQmlComponent(engine)
+    reader.setData(
+        (
+            "import QtQuick\n"
+            "import QtQuick.Window\n"
+            "import QtWebEngine\n"
+            "Window {\n"
+            "    property var rounds: []\n"
+            "    property string script: ''\n"
+            "    property url page\n"
+            "    visible: true; width: 900; height: 700\n"
+            "    function step() { v.runJavaScript(script, function (res) {\n"
+            "        rounds = rounds.concat([res]); if (rounds.length < 2) step() }) }\n"
+            "    WebEngineView { id: v; anchors.fill: parent; url: page\n"
+            "        onLoadingChanged: function (r) { if (r.status === WebEngineView.LoadSucceededStatus) step() } }\n"
+            "}\n"
+        ).encode(),
+        QUrl.fromLocalFile(str(ROOT / "qml" / "linkedin" / "reader_probe.qml")),
+    )
+    result["reader_errors"] = [e.toString() for e in reader.errors()]
+    fixture = QUrl.fromLocalFile(str(ROOT / "tests" / "test_qml" / "fixtures" / "linkedin_saved_posts.html"))
+    page_reader = reader.createWithInitialProperties({"script": bridge.linkedin.extractScript, "page": fixture})
+
+    def rounds():
+        value = page_reader.property("rounds") if page_reader is not None else []
+        return value.toVariant() if hasattr(value, "toVariant") else (value or [])
+
+    deadline = time.monotonic() + 20
+    while len(rounds()) < 2 and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.05)
+    result["rounds"] = rounds()
+
 result["qml_errors"] = list(qml_errors)
 print("RESULT " + json.dumps(result))
 sys.stdout.flush()

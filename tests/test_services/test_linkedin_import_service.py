@@ -143,3 +143,12 @@ def test_post_text_not_written_to_log(session, monkeypatch):
     monkeypatch.setattr("services.resource_service.log.info", lambda msg, *args: messages.append(msg % args))
     _svc(session).import_post(SavedPost(urn="urn:li:activity:32", text="GIZLI gonderi metni"))
     assert messages and not any("GIZLI" in m for m in messages)
+
+
+def test_from_dict_adds_links_written_in_text():
+    post = SavedPost.from_dict({
+        "urn": "urn:li:activity:40",
+        "text": "Makale: https://lnkd.in/a ve repo https://github.com/a/b",
+        "links": ["https://www.linkedin.com/in/x", "https://github.com/a/b"],
+    })
+    assert post.links == ("https://www.linkedin.com/in/x", "https://github.com/a/b", "https://lnkd.in/a")

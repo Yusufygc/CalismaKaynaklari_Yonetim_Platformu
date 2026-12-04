@@ -47,14 +47,14 @@ def _build_logger(file_handler: RotatingFileHandler) -> logging.Logger:
 
 
 def _configure_sqlalchemy_logging(file_handler: RotatingFileHandler) -> None:
-    """SQLAlchemy/Alembic SQL loglarini konsola degil sadece dosyaya yazar.
+    """SQLAlchemy/Alembic SQL loglarini konsola degil sadece dosyaya yazar (SQL_LOG=true ise).
 
     `create_engine(echo=True)` kendi stdout handler'ini kurup konsolu SQL
     sorgu spam'iyle dolduruyordu (bkz. utils/db_utils.py). Bunun yerine
     logging modulunu burada elle yapilandiriyoruz: kayitlar dosyaya gider,
     konsola veya kok logger'a hic sizmaz.
     """
-    level = logging.INFO if settings.APP_ENV == "development" else logging.WARNING
+    level = logging.INFO if settings.SQL_LOG else logging.WARNING
     for name in ("sqlalchemy.engine", "alembic"):
         sa_logger = logging.getLogger(name)
         sa_logger.setLevel(level)

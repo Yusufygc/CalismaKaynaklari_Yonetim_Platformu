@@ -12,12 +12,24 @@ from utils.url_utils import normalize_url
 
 _ACTIVITY_URN = re.compile(r"urn:li:activity:(\d+)")
 _SHORT_HOST = "lnkd.in"
+# Kaydedilenler listesi gonderi metnini duz yazi olarak verir: baglantilar <a> degil, metnin icinde.
+_TEXT_URL = re.compile(r"(?:https?://|www\.)[^\s<>\"']+", re.IGNORECASE)
+_TRAILING_PUNCT = ".,;:!?)]}'\""
 
 
 def extract_activity_urn(text: str | None) -> str | None:
     """Metin ya da adresteki `urn:li:activity:<id>`; yoksa None (share/ugcPost kabul edilmez)."""
     match = _ACTIVITY_URN.search(text or "")
     return f"urn:li:activity:{match.group(1)}" if match else None
+
+
+def urls_in_text(text: str | None) -> list[str]:
+    """Metne duz yazilmis adresler (sondaki noktalama atilir, `www.` ile baslayana https eklenir)."""
+    result = []
+    for match in _TEXT_URL.findall(text or ""):
+        url = match.rstrip(_TRAILING_PUNCT)
+        result.append(url if "://" in url else f"https://{url}")
+    return result
 
 
 def post_url(urn: str) -> str:

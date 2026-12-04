@@ -29,3 +29,15 @@ def test_linkedin_window_loads_and_routes(tmp_path):
     assert result["single_window"] is True
     assert result["qml_errors"] == []
     assert result["popup_count"] == 1
+
+
+    first, second = result["rounds"]
+    assert first["clicked"] == 1 and [p["urn"] for p in first["posts"]] == ["urn:li:activity:7000000000000000002"]
+    posts = {p["urn"]: p for p in second["posts"]}
+    one = posts["urn:li:activity:7000000000000000001"]
+    assert one["author"] == "Ayse Yilmaz"
+    assert one["author_url"].startswith("https://www.linkedin.com/in/")
+    assert "uzun devami" in one["text"] and "https://lnkd.in/dAbc123" in one["text"]
+    assert posts["urn:li:activity:7000000000000000002"]["author"] == "Ornek Sirket"
+    assert second["clicked"] == 0
+    assert second["canLoadMore"] is True and second["atBottom"] is False

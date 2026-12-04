@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     DATABASE_URL: str = f"sqlite:///{_DB_PATH.as_posix()}"
     LOG_LEVEL: str = ""
     LOG_FILE: str = str(_LOG_PATH)
+    # SQL sorgulari parametreleriyle (kaynak icerigi dahil) app.log'a yazilir: yalnizca acikca istenince.
+    SQL_LOG: bool = False
 
     @model_validator(mode="after")
     def _default_log_level(self) -> "Settings":
