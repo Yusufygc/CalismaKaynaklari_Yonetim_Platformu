@@ -34,7 +34,7 @@ _AUTO_CATEGORY_COLORS = {
 _HOST_RE = re.compile(r"^([\w\-]+\.)+[\w\-]+$")
 
 
-def _is_valid_web_url(url: str) -> bool:
+def is_valid_web_url(url: str) -> bool:
     """http(s) + noktali ana bilgisayar; yol/sorgu serbest (`~`, `[]`, `|` dahil), bosluk/kontrol karakteri ve kullanici bilgisi yok."""
     if any(ch.isspace() or ord(ch) < 32 for ch in url):
         return False
@@ -56,7 +56,7 @@ def _validate_url(url: str) -> None:
         if not parsed.path:
             raise InvalidURLError(f"Gecersiz URL formati: {url!r}")
         return
-    if not _is_valid_web_url(url):
+    if not is_valid_web_url(url):
         raise InvalidURLError(f"Gecersiz URL formati: {url!r}")
 
 
@@ -179,7 +179,7 @@ class ResourceService:
             resource.tags = self._get_or_create_tags(_merge_tag_names(payload.tag_names, resource.url))
 
             self._session.commit()
-            log.info("Yeni kaynak eklendi: id=%d title=%r", resource.id, resource.title)
+            log.info("Yeni kaynak eklendi: id=%d", resource.id)  # baslik gonderi metni olabilir (LinkedIn): loga yazilmaz
         except Exception:
             self._session.rollback()
             log.exception("Kaynak eklenirken hata olustu.")

@@ -22,3 +22,9 @@ def test_linkedin_window_loads_and_routes(tmp_path):
     assert result["syncing_on_saved"] is True
     assert result["connected_after_expired"] is False
     assert result["syncing_after_expired"] is False
+    assert result["timer_on_saved"] is True
+    assert result["timer_after_challenge_batch"] is False
+    assert result["timer_while_pending"] is False
+    assert result["opener_errors"] == []
+    assert result["single_window"] is True
+    assert result["qml_errors"] == []

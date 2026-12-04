@@ -19,9 +19,8 @@ Window {
     property bool done: false
     property bool started: false
     property bool challenge: false
-    property int idleTicks: 0
-    property int lastProcessed: 0
-    readonly property int maxIdleTicks: 3
+    property bool pending: false // bir parti okunuyor/isleniyor: ikinci okuma baslatilmaz
+    property alias timerRunning: scrollTimer.running
 
     width: 1000
     height: 780
@@ -40,6 +39,8 @@ Window {
     }
 
     function armTimer() {
+        if (done || challenge || pending)
+            return
         // Insan hizinda: her kaydirma arasinda 1,5-4 sn rastgele bekleme.
         scrollTimer.interval = 1500 + Math.round(Math.random() * 2500)
         scrollTimer.restart()
@@ -82,36 +83,36 @@ Window {
 
     Connections {
         target: win.mode === "sync" ? bridge.linkedin : null
-        function onBatchProcessed(stop) {
+        function onBatchProcessed(action) {
+            win.pending = false
             if (win.done)
                 return
-            if (stop) {
+            if (action === "stop")
                 win.finish(false)
-                return
-            }
-            var processed = bridge.linkedin.processedCount
-            win.idleTicks = processed === win.lastProcessed ? win.idleTicks + 1 : 0
-            win.lastProcessed = processed
-            if (win.idleTicks >= win.maxIdleTicks)
-                win.finish(true) // liste sonu: art arda yeni gonderi gelmedi
+            else if (action === "end")
+                win.finish(true) // liste sonu: sayfa dibinde art arda yeni gonderi gelmedi
             else
-                win.armTimer()
+                win.armTimer() // dogrulama ekranindaysa armTimer bir sey yapmaz; "saved" adresi yeniden kurar
         }
     }
 
     Timer {
         id: scrollTimer
         repeat: false
-        onTriggered: web.runJavaScript(bridge.linkedin.extractScript, function (result) {
-            if (win.done)
-                return
-            var posts = result && result.posts ? result.posts : []
-            if (result && result.clicked > 0 && posts.length === 0) {
-                win.armTimer() // "...daha fazla" acildi; metin bir sonraki turda okunur
-                return
-            }
-            bridge.linkedin.submitBatch(posts)
-        })
+        onTriggered: {
+            win.pending = true
+            web.runJavaScript(bridge.linkedin.extractScript, function (result) {
+                if (win.done)
+                    return
+                var posts = result && result.posts ? result.posts : []
+                if (result && result.clicked > 0 && posts.length === 0) {
+                    win.pending = false
+                    win.armTimer() // "...daha fazla" acildi; metin bir sonraki turda okunur
+                    return
+                }
+                bridge.linkedin.submitBatch(posts, !!(result && result.atBottom))
+            })
+        }
     }
 
     // Ust bant: durum ve ilerleme

@@ -73,3 +73,23 @@ def test_resolve_short_link_blocked_target_keeps_input(monkeypatch):
 
 def test_resolve_short_link_non_short_untouched():
     assert resolve_short_link("https://github.com/a/b", requester=None) == "https://github.com/a/b"
+
+
+def test_resolve_short_link_stops_at_first_external_hop(monkeypatch):
+    _allow_all_hosts(monkeypatch)
+    requested = []
+
+    def requester(url, **kwargs):
+        requested.append(url)
+        if url == "https://lnkd.in/x":
+            return FakeRedirectResponse("https://arxiv.org/pdf/9.pdf")
+        raise AssertionError("hedef sayfa indirilmemeli (403/404 ya da buyuk PDF olabilir)")
+
+    assert resolve_short_link("https://lnkd.in/x", requester=requester) == "https://arxiv.org/pdf/9.pdf"
+    assert requested == ["https://lnkd.in/x"]
+
+
+def test_resolve_short_link_relative_redirect_within_lnkd(monkeypatch):
+    _allow_all_hosts(monkeypatch)
+    replies = iter([FakeRedirectResponse("/y"), FakeRedirectResponse("https://github.com/a/b")])
+    assert resolve_short_link("https://lnkd.in/x", requester=lambda *a, **k: next(replies)) == "https://github.com/a/b"

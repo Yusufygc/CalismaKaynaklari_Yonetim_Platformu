@@ -124,3 +124,22 @@ def test_sync_should_stop():
     assert not sync_should_stop(["u1"], {"u1"}, full_scan_done=False, processed=10)
     assert not sync_should_stop(["u2"], {"u1"}, full_scan_done=True, processed=10)
     assert sync_should_stop([], set(), full_scan_done=False, processed=300)
+
+
+def test_invalid_first_link_falls_back_to_next(session):
+    _, res = _svc(session).import_post(
+        SavedPost(urn="urn:li:activity:30", links=("https://intranet/x", "https://github.com/a/b"))
+    )
+    assert res.url == "https://github.com/a/b"
+
+
+def test_only_invalid_links_falls_back_to_post_url(session):
+    _, res = _svc(session).import_post(SavedPost(urn="urn:li:activity:31", links=("https://intranet/x",)))
+    assert res.url == "https://www.linkedin.com/feed/update/urn:li:activity:31/"
+
+
+def test_post_text_not_written_to_log(session, monkeypatch):
+    messages = []
+    monkeypatch.setattr("services.resource_service.log.info", lambda msg, *args: messages.append(msg % args))
+    _svc(session).import_post(SavedPost(urn="urn:li:activity:32", text="GIZLI gonderi metni"))
+    assert messages and not any("GIZLI" in m for m in messages)

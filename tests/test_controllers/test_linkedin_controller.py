@@ -29,7 +29,7 @@ def test_import_error_reports_and_skips(session, monkeypatch):
 
     monkeypatch.setattr(ctrl._svc, "import_post", boom)
     try:
-        assert ctrl.import_post(SavedPost(urn="urn:li:activity:2")) == (ImportOutcome.SKIPPED, None)
+        assert ctrl.import_post(SavedPost(urn="urn:li:activity:2")) == (ImportOutcome.ERROR, None)
         assert errors == ["db kilitli"]
     finally:
         event_bus.error_occurred.disconnect(errors.append)

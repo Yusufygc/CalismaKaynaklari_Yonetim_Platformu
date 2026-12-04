@@ -4,6 +4,12 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-04] FIX | LinkedIn senkronu: gözden geçirme bulguları
+
+Dal gözden geçirmesinde bulunanlar düzeltildi: 300'den fazla kaydı olanlarda geçmiş taraması hiç bitmiyordu (bilinen gönderiler sınıra sayılıyordu); liste sonu tahmini (3 boş tur) geçmişi yanlışlıkla "bitti" işaretleyebiliyordu, artık sayfa dibi + 5 tur; doğrulama ekranında ve okuma sürerken zamanlayıcı yeniden kurulmuyor; aynı anda tek pencere; `launcher.js` `.pragma library` içinde tanımsız `Component` yüzünden pencereyi hiç açamıyordu; `lnkd.in` çözümü hedef sayfayı indirmiyor; geçersiz ilk bağlantıda sonrakine düşülüyor; hatalı gönderiler ayrı sayılıyor; `add_new_resource` logu başlık (gönderi metni) yazmıyor. Ayrıntı: [[linkedin_senkron]].
+
+---
+
 ## [2026-12-04] FEAT | LinkedIn kaydedilenler senkronu
 
 LinkedIn API'si olmadığı için kaydedilen gönderiler uygulama içi `WebEngineView` ile çekiliyor: kullanıcı LinkedIn'in kendi sayfasında giriş yapar, oturum `%LOCALAPPDATA%\PKM\linkedin_profile` profilinde kalır, senkronu yalnızca kullanıcı başlatır. Gönderi, paylaştığı ilk dış bağlantıyla kaynağa dönüşür (yoksa gönderinin kendisi); adres zaten varsa yalnızca LinkedIn bilgisi eklenir. Yeni: `utils/linkedin_utils.py`, `services/linkedin_import_service.py`, `controllers/linkedin_controller.py`, `workers/linkedin_resolve_worker.py`, `ui_qml/bridges/linkedin_bridge.py`, `qml/linkedin/`, Ayarlar'da LinkedIn sekmesi. Kopya adres araması `ResourceForm`'dan `ResourceService.find_by_url`'e taşındı. `main.py` artık `QtWebEngineQuick.initialize()` çağırıyor, bu yüzden pakete QtWebEngine girer. Açık: DOM seçicileri ve çerez şifrelemesi canlı hesapla doğrulanmadı. Ayrıntı: [[linkedin_senkron]].

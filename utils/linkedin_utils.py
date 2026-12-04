@@ -7,7 +7,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from core.logger import log
-from core.net_utils import is_blocked_host, safe_http_get
+from core.net_utils import is_blocked_host
 from utils.url_utils import normalize_url
 
 _ACTIVITY_URN = re.compile(r"urn:li:activity:(\d+)")
@@ -59,20 +59,31 @@ def _first_external_anchor(html: str) -> str | None:
     return None
 
 
-def resolve_short_link(url: str, *, requester: Callable[..., Any] | None = None) -> str:
-    """`lnkd.in` kisa baglantisini gercek adrese cozer; her hata ya da engelli hedefte girdiyi aynen dondurur."""
+def resolve_short_link(url: str, *, requester: Callable[..., Any] | None = None, max_hops: int = 5) -> str:
+    """`lnkd.in` kisa baglantisini gercek adrese cozer; her hata ya da engelli hedefte girdiyi aynen dondurur.
+
+    Yonlendirme zinciri `lnkd.in` disina ilk ciktigi adimda durur: hedef sayfa hic istenmez (403/404 veren
+    ya da buyuk PDF olan hedefte cozum kaybolmasin). Govde yalnizca `lnkd.in` ara sayfasi icin okunur.
+    """
     if _host(url) != _SHORT_HOST:
         return url
+    get = requester or requests.get
+    current = url
     try:
-        response = safe_http_get(url, requester=requester)
+        for _ in range(max_hops):
+            if is_blocked_host(current):
+                return url
+            response = get(current, timeout=5, allow_redirects=False)
+            if not response.is_redirect:
+                response.raise_for_status()
+                target = _first_external_anchor(response.text)
+                return target if target and not is_blocked_host(target) else url
+            location = response.headers.get("Location")
+            if not location:
+                return url
+            current = urljoin(current, location)
+            if _host(current) != _SHORT_HOST:
+                return url if is_blocked_host(current) else current
     except (requests.RequestException, OSError):
         log.warning("Kisa baglanti cozulemedi: %s", url)
-        return url
-    if response is None:
-        return url
-    target = response.url
-    if _host(target) == _SHORT_HOST:
-        target = _first_external_anchor(response.text) or url
-    if target != url and is_blocked_host(target):
-        return url
-    return target
+    return url

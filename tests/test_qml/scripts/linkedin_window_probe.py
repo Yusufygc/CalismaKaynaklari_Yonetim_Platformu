@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
-from PySide6.QtCore import QMetaObject, Q_ARG, QUrl  # noqa: E402
+from PySide6.QtCore import QMetaObject, Q_ARG, QUrl, qInstallMessageHandler  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtQml import QQmlComponent, QQmlApplicationEngine  # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
@@ -26,6 +26,8 @@ context.AUTO_INDEX = False
 
 from ui_qml.bridge import QmlBridge  # noqa: E402
 
+qml_errors = []
+qInstallMessageHandler(lambda mode, ctx, msg: qml_errors.append(msg) if "Error" in msg else None)
 QQuickStyle.setStyle("Basic")
 QtWebEngineQuick.initialize()
 app = QGuiApplication([])
@@ -58,6 +60,42 @@ if not result["errors"]:
     result["connected_after_expired"] = bridge.linkedin.connected
     result["syncing_after_expired"] = bridge.linkedin.syncing
 
+    # Dogrulama ekranindayken bekleyen bir partinin sonucu zamanlayiciyi yeniden kurmamali.
+    sync2 = make("sync")
+    bridge.linkedin.markConnected()
+    QMetaObject.invokeMethod(sync2, "handleUrl", Q_ARG("QVariant", "https://www.linkedin.com/my-items/saved-posts/"))
+    result["timer_on_saved"] = sync2.property("timerRunning")
+    QMetaObject.invokeMethod(sync2, "handleUrl", Q_ARG("QVariant", "https://www.linkedin.com/checkpoint/challenge/x"))
+    bridge.linkedin.batchProcessed.emit("continue")
+    result["timer_after_challenge_batch"] = sync2.property("timerRunning")
+    # Parti islenirken ayni sayfada adres degisirse ikinci bir okuma baslatilmamali.
+    QMetaObject.invokeMethod(sync2, "handleUrl", Q_ARG("QVariant", "https://www.linkedin.com/my-items/saved-posts/"))
+    sync2.setProperty("pending", True)
+    sync2.setProperty("timerRunning", False)
+    QMetaObject.invokeMethod(sync2, "handleUrl", Q_ARG("QVariant", "https://www.linkedin.com/my-items/saved-posts/?page=2"))
+    result["timer_while_pending"] = sync2.property("timerRunning")
+
+    # Ayni anda tek senkron penceresi.
+    opener = QQmlComponent(engine)
+    launcher = QUrl.fromLocalFile(str(ROOT / "qml" / "linkedin" / "launcher.js")).toString()
+    opener.setData(
+        (
+            "import QtQuick\n"
+            f'import "{launcher}" as L\n'
+            "QtObject { property bool ok: false; Component.onCompleted: {"
+            ' var a = L.openWindow("sync", {startUrl: "about:blank"});'
+            ' var b = L.openWindow("sync", {startUrl: "about:blank"});'
+            " ok = a !== null && a === b } }"
+        ).encode(),
+        # Gercek kullanim yerindeki gibi baska bir dizinden (views/) cagrilsin: goreli yol cozumu de sinanir.
+        QUrl.fromLocalFile(str(ROOT / "qml" / "views" / "probe.qml")),
+    )
+    result["opener_errors"] = [e.toString() for e in opener.errors()]
+    if not result["opener_errors"]:
+        holder = opener.create()
+        result["single_window"] = holder.property("ok")
+
+result["qml_errors"] = list(qml_errors)
 print("RESULT " + json.dumps(result))
 sys.stdout.flush()
 app.processEvents()

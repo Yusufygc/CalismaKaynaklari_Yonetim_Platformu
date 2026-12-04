@@ -46,8 +46,11 @@
         var node = nodes[i];
         var urn = urnOf(node);
         if (!urn) continue;
+        // Ayni dugme acilinca "daha az"a donusebilir: her gonderi yalnizca bir kez acilir.
         var seeMore = node.querySelector(SELECTORS.seeMore);
-        if (seeMore && seeMore.offsetParent !== null) {
+        if (seeMore && seeMore.offsetParent !== null && !node.hasAttribute("data-pkm-expanded")
+                && seeMore.getAttribute("aria-expanded") !== "true") {
+            node.setAttribute("data-pkm-expanded", "1");
             seeMore.click();
             clicked++;
             continue;
@@ -63,10 +66,14 @@
             preview_title: textOf(node, SELECTORS.previewTitle)
         });
     }
+    var loadMore = document.querySelector(SELECTORS.loadMore);
+    var canLoadMore = !!(loadMore && !loadMore.disabled && loadMore.offsetParent !== null);
+    var scroller = document.scrollingElement || document.documentElement;
+    // Liste sonu sinyali: sayfa dibinde ve "daha fazla sonuc" dugmesi yok.
+    var atBottom = !canLoadMore && scroller.scrollTop + window.innerHeight >= scroller.scrollHeight - 4;
     if (clicked === 0) {
-        var loadMore = document.querySelector(SELECTORS.loadMore);
-        if (loadMore && !loadMore.disabled) loadMore.click();
+        if (canLoadMore) loadMore.click();
         window.scrollBy(0, Math.round(window.innerHeight * 0.8));
     }
-    return { posts: posts, clicked: clicked };
+    return { posts: posts, clicked: clicked, atBottom: atBottom };
 })();

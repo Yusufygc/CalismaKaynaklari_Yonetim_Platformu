@@ -35,9 +35,9 @@ def test_submit_batch_imports_valid_posts(bridge, scheduled):
     li = bridge.linkedin
     stops = _stops(li)
     li.startSync()
-    li.submitBatch([_post(1, ["https://github.com/a/b"]), _post(2), {"text": "urn yok"}])
+    li.submitBatch([_post(1, ["https://github.com/a/b"]), _post(2), {"text": "urn yok"}], False)
 
-    assert stops == [False]
+    assert stops == ["continue"]
     assert li.addedCount == 2 and li.processedCount == 2
     assert scheduled == ["https://github.com/a/b"]  # gonderi-adresi kaynagi icin metadata cekilmez
 
@@ -45,47 +45,47 @@ def test_submit_batch_imports_valid_posts(bridge, scheduled):
 def test_known_urn_stops_after_full_scan(bridge, scheduled):
     li = bridge.linkedin
     li.startSync()
-    li.submitBatch([_post(1)])
+    li.submitBatch([_post(1)], False)
     li.finishSync(True)
     assert bridge.ctx.user_settings.get("linkedin.full_scan_done") is True
 
     stops = _stops(li)
     li.startSync()
-    li.submitBatch([_post(5), _post(1)])
-    assert stops == [True]
+    li.submitBatch([_post(5), _post(1)], False)
+    assert stops == ["stop"]
     assert li.addedCount == 1
 
 
 def test_known_urn_does_not_stop_before_full_scan(bridge, scheduled):
     li = bridge.linkedin
     li.startSync()
-    li.submitBatch([_post(1)])
+    li.submitBatch([_post(1)], False)
     li.finishSync(False)
     assert not bridge.ctx.user_settings.get("linkedin.full_scan_done", False)
 
     stops = _stops(li)
     li.startSync()
-    li.submitBatch([_post(1)])
-    assert stops == [False]
+    li.submitBatch([_post(1)], False)
+    assert stops == ["continue"]
 
 
 def test_same_urn_in_two_batches_processed_once(bridge, scheduled):
     li = bridge.linkedin
     li.startSync()
-    li.submitBatch([_post(1)])
-    li.submitBatch([_post(1), _post(2)])
+    li.submitBatch([_post(1)], False)
+    li.submitBatch([_post(1), _post(2)], False)
     assert li.processedCount == 2 and li.addedCount == 2
 
 
 def test_finish_sync_reports_counts(bridge, scheduled):
     li = bridge.linkedin
     finished, notes = [], []
-    li.syncFinished.connect(lambda a, m, s: finished.append((a, m, s)))
+    li.syncFinished.connect(lambda a, m, s, f: finished.append((a, m, s, f)))
     bridge.notificationEmitted.connect(lambda kind, msg: notes.append(kind))
     li.startSync()
-    li.submitBatch([_post(1)])
+    li.submitBatch([_post(1)], False)
     li.finishSync(False)
-    assert finished == [(1, 0, 0)]
+    assert finished == [(1, 0, 0, 0)]
     assert li.syncing is False
     assert notes == ["info"]
 
@@ -143,3 +143,57 @@ def test_extract_script_is_valid_javascript(bridge):
     result = engine.evaluate(script)
     # Belge (document) yokken calisma hatasi beklenir; sozdizimi hatasi olmamali.
     assert result.toString().startswith("ReferenceError: document")
+
+
+
+def test_known_posts_do_not_count_toward_limit(bridge, scheduled, monkeypatch):
+    """Ilk tarama sinira takildiysa sonraki senkron bilinenleri sayip yine sinirda durmamali."""
+    monkeypatch.setattr("ui_qml.bridges.linkedin_bridge.SYNC_LIMIT", 2)
+    li = bridge.linkedin
+    li.startSync()
+    li.submitBatch([_post(1), _post(2)], False)
+    li.finishSync(False)
+
+    stops = _stops(li)
+    li.startSync()
+    li.submitBatch([_post(1), _post(2), _post(3)], False)
+    assert stops == ["continue"]
+    assert li.addedCount == 1
+
+
+def test_end_detected_only_at_bottom_without_progress(bridge, scheduled):
+    li = bridge.linkedin
+    actions = _stops(li)
+    li.startSync()
+    li.submitBatch([_post(1)], False)
+    for _ in range(10):
+        li.submitBatch([_post(1)], False)  # kaydirilabiliyor: liste sonu degil
+    assert "end" not in actions
+    for _ in range(4):
+        li.submitBatch([_post(1)], True)
+    assert actions[-1] == "continue"
+    li.submitBatch([_post(1)], True)
+    assert actions[-1] == "end"
+
+
+def test_empty_page_never_counts_as_end(bridge, scheduled):
+    """Sayfa yavas yuklenirken / secici bozukken bos partiler gecmisi 'bitti' saydirmamali."""
+    li = bridge.linkedin
+    actions = _stops(li)
+    li.startSync()
+    for _ in range(10):
+        li.submitBatch([], True)
+    assert set(actions) == {"continue"}
+
+
+def test_failed_import_counted(bridge, scheduled, monkeypatch):
+    from services.linkedin_import_service import ImportOutcome
+
+    li = bridge.linkedin
+    finished = []
+    li.syncFinished.connect(lambda a, m, s, f: finished.append((a, m, s, f)))
+    monkeypatch.setattr(bridge.ctx.controllers.linkedin, "import_post", lambda post: (ImportOutcome.ERROR, None))
+    li.startSync()
+    li.submitBatch([_post(1)], False)
+    li.finishSync(False)
+    assert finished == [(0, 0, 0, 1)]

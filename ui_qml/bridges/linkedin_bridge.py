@@ -15,7 +15,7 @@ from PySide6.QtWebEngineQuick import QQuickWebEngineProfile
 
 from core.logger import log
 from core.paths import linkedin_profile_dir, resource_path
-from services.linkedin_import_service import ImportOutcome, SavedPost, sync_should_stop
+from services.linkedin_import_service import SYNC_LIMIT, ImportOutcome, SavedPost, sync_should_stop
 from ui_qml.importers import MetadataScraper
 from utils.linkedin_utils import is_linkedin_host, resolve_short_link
 from workers.linkedin_resolve_worker import LinkedInResolveWorker
@@ -24,6 +24,9 @@ SETTING_CONNECTED = "linkedin.connected"
 SETTING_FULL_SCAN_DONE = "linkedin.full_scan_done"
 _EXTRACT_SCRIPT = ("qml", "linkedin", "saved_posts.js")
 _EXPIRED_PATHS = ("/login", "/uas/login", "/authwall")
+# Liste sonu: sayfa dibindeyken art arda bu kadar turda yeni gonderi gelmedi (yavas yukleme / takilan
+# "daha fazla" dugmesi gecmisi yanlislikla "bitti" saydirmasin diye cömert tutulur).
+END_IDLE_TICKS = 5
 
 
 def url_action(mode: str, url: str) -> str:
@@ -48,8 +51,8 @@ class LinkedInBridge(QObject):
     connectedChanged = Signal()
     syncingChanged = Signal()
     progressChanged = Signal()
-    batchProcessed = Signal(bool)  # True: senkron dursun
-    syncFinished = Signal(int, int, int)  # eklenen, birlestirilen, atlanan
+    batchProcessed = Signal(str)  # "continue" | "stop" (sinir / bilinen gonderi) | "end" (liste sonu)
+    syncFinished = Signal(int, int, int, int)  # eklenen, birlestirilen, atlanan, hatali
 
     def __init__(self, ctx: Any, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -63,7 +66,9 @@ class LinkedInBridge(QObject):
         self._seen: set[str] = set()
         self._known: set[str] = set()
         self._full_scan_done = False
-        self._processed = self._added = self._merged = self._skipped = 0
+        self._processed = self._added = self._merged = self._skipped = self._failed = 0
+        self._idle_ticks = 0
+        self._saw_posts = False
 
     # ------------------------------------------------------------------ #
     # Durum
@@ -153,35 +158,52 @@ class LinkedInBridge(QObject):
         self._set_syncing(True)
         self.progressChanged.emit()
 
-    @Slot("QVariantList")
-    def submitBatch(self, posts: list) -> None:
-        """Sayfadan okunan gorunur gonderiler; bitince `batchProcessed(stop)` yayinlanir."""
+    @Slot("QVariantList", bool)
+    def submitBatch(self, posts: list, at_bottom: bool) -> None:
+        """Sayfadan okunan gorunur gonderiler; bitince `batchProcessed(eylem)` yayinlanir.
+
+        Bu senkronda ilk kez gorulen ama zaten ice alinmis gonderiler ne cozulur ne sinira sayilir:
+        ilk tarama sinira takildiysa sonraki senkron bilinenlerin uzerinden gecip kaldigi yerden devam eder.
+        """
         if not self._syncing:
             return
         batch_urns: list[str] = []
         fresh: list[dict] = []
+        newly_seen = 0
         for raw in posts:
             post = SavedPost.from_dict(raw) if isinstance(raw, dict) else None
             if post is None:
                 continue
             batch_urns.append(post.urn)
-            if post.urn not in self._seen:  # DOM yeniden cizimi ayni gonderiyi tekrar verebilir
-                self._seen.add(post.urn)
+            if post.urn in self._seen:  # DOM yeniden cizimi ayni gonderiyi tekrar verebilir
+                continue
+            self._seen.add(post.urn)
+            newly_seen += 1
+            if post.urn not in self._known:
                 fresh.append({**raw, "urn": post.urn})
+        self._track_idle(newly_seen, at_bottom)
         if not fresh:
-            self._emit_stop(batch_urns)
+            self._emit_action(batch_urns)
             return
         worker = LinkedInResolveWorker(fresh, resolver=resolve_short_link)
         worker.signals.finished.connect(lambda resolved: self._import(resolved, batch_urns))
         self._ctx.thread_pool.start(worker)
+
+    def _track_idle(self, newly_seen: int, at_bottom: bool) -> None:
+        if newly_seen:
+            self._saw_posts = True
+            self._idle_ticks = 0
+        elif at_bottom and self._saw_posts:
+            self._idle_ticks += 1
+        else:
+            self._idle_ticks = 0
 
     def _import(self, resolved: list[dict], batch_urns: list[str]) -> None:
         if not self._syncing:  # pencere kapatildi / oturum dustu
             return
         controller = self._ctx.controllers.linkedin
         for raw in resolved:
-            post = SavedPost.from_dict(raw)
-            outcome, resource = controller.import_post(post)
+            outcome, resource = controller.import_post(SavedPost.from_dict(raw))
             self._processed += 1
             if outcome is ImportOutcome.ADDED:
                 self._added += 1
@@ -189,13 +211,21 @@ class LinkedInBridge(QObject):
                     self._scraper.schedule(resource.id, resource.url)
             elif outcome is ImportOutcome.MERGED:
                 self._merged += 1
+            elif outcome is ImportOutcome.ERROR:
+                self._failed += 1
             else:
                 self._skipped += 1
         self.progressChanged.emit()
-        self._emit_stop(batch_urns)
+        self._emit_action(batch_urns)
 
-    def _emit_stop(self, batch_urns: list[str]) -> None:
-        self.batchProcessed.emit(sync_should_stop(batch_urns, self._known, self._full_scan_done, self._processed))
+    def _emit_action(self, batch_urns: list[str]) -> None:
+        if sync_should_stop(batch_urns, self._known, self._full_scan_done, self._processed, SYNC_LIMIT):
+            action = "stop"
+        elif self._idle_ticks >= END_IDLE_TICKS:
+            action = "end"
+        else:
+            action = "continue"
+        self.batchProcessed.emit(action)
 
     @Slot(bool)
     def finishSync(self, reached_end: bool) -> None:
@@ -204,9 +234,10 @@ class LinkedInBridge(QObject):
         if reached_end:
             self._ctx.user_settings.set(SETTING_FULL_SCAN_DONE, True)
         self._set_syncing(False)
-        self.syncFinished.emit(self._added, self._merged, self._skipped)
-        self._ctx.notify.info(
-            f"LinkedIn senkronu bitti: {self._added} yeni, {self._merged} mevcut kayda bağlandı."
-        )
-        log.info("LinkedIn senkronu: islenen=%d eklenen=%d birlesen=%d atlanan=%d",
-                 self._processed, self._added, self._merged, self._skipped)
+        self.syncFinished.emit(self._added, self._merged, self._skipped, self._failed)
+        message = f"LinkedIn senkronu bitti: {self._added} yeni, {self._merged} mevcut kayda bağlandı"
+        if self._failed:
+            message += f", {self._failed} gönderi eklenemedi"
+        self._ctx.notify.info(message + ".")
+        log.info("LinkedIn senkronu: islenen=%d eklenen=%d birlesen=%d atlanan=%d hatali=%d",
+                 self._processed, self._added, self._merged, self._skipped, self._failed)

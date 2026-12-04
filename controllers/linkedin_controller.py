@@ -24,7 +24,7 @@ class LinkedInController:
         except Exception as exc:
             log.exception("LinkedIn gonderisi ice aktarilamadi: urn=%s", post.urn)
             event_bus.error_occurred.emit(str(exc))
-            return ImportOutcome.SKIPPED, None
+            return ImportOutcome.ERROR, None
         if outcome is ImportOutcome.ADDED:
             event_bus.resource_added.emit(resource.id)
         elif outcome is ImportOutcome.MERGED:

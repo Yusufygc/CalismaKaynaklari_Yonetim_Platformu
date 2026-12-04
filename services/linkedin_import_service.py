@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from core.logger import log
 from models import Resource, ResourceStatus
 from repositories.resource_repo import ResourceRepository
-from services.resource_service import ResourceService
+from services.resource_service import ResourceService, is_valid_web_url
 from services.schemas import ResourceCreateSchema, ResourceUpdateSchema
 from utils.linkedin_utils import extract_activity_urn, external_links, post_url
 
@@ -66,6 +66,7 @@ class ImportOutcome(Enum):
     ADDED = "added"
     MERGED = "merged"
     SKIPPED = "skipped"
+    ERROR = "error"
 
 
 def compose_text(post: SavedPost) -> str:
@@ -112,7 +113,8 @@ class LinkedInImportService:
     def import_post(self, post: SavedPost) -> tuple[ImportOutcome, Resource | None]:
         if post.urn in self.known_urns():
             return ImportOutcome.SKIPPED, None
-        links = external_links(list(post.links))
+        # Gecersiz adres (ornegin noktasiz host) kaydi dusurmesin: sonraki gecerli baglantiya, yoksa gonderiye dus.
+        links = [link for link in external_links(list(post.links)) if is_valid_web_url(link)]
         url = links[0] if links else post_url(post.urn)
         metadata = self._metadata(post, links[1:])
 
