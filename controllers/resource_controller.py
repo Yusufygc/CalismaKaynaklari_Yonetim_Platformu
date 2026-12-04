@@ -16,6 +16,9 @@ class ResourceController:
     def load_resources_with_filters(self, filters: dict) -> list[Resource]:
         return self._svc.query_resources(filters)
 
+    def find_by_url(self, url: str, exclude_id: int = 0) -> Resource | None:
+        return self._svc.find_by_url(url, exclude_id)
+
     def get_resources(self, resource_ids: list[int]) -> dict[int, Resource]:
         """Kimlik -> kaynak, tek sorguyla (toplu okuyanlar icin; N+1 yerine). Hatada bos sozluk."""
         try:

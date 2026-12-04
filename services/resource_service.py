@@ -14,7 +14,7 @@ from repositories.category_repo import CategoryRepository
 from repositories.resource_repo import ResourceFilter, ResourceRepository
 from repositories.tag_repo import TagRepository
 from utils.reading_time import estimate_reading_minutes
-from utils.url_utils import PLATFORM_NAMES, detect_category_name, site_name
+from utils.url_utils import PLATFORM_NAMES, detect_category_name, normalize_url, site_name
 from .schemas import ResourceCreateSchema, ResourceUpdateSchema
 
 _AUTO_CATEGORY_COLORS = {
@@ -152,6 +152,16 @@ class ResourceService:
 
     def query_resources(self, filters: dict) -> list[Resource]:
         return self._resource_repo.query_filtered(_resource_filter_from_dict(filters))
+
+    def find_by_url(self, url: str, exclude_id: int = 0) -> Resource | None:
+        """Ayni adrese (bkz. `normalize_url`) sahip baska bir kaynak; yoksa None."""
+        key = normalize_url(url)
+        if not key:
+            return None
+        for resource in self.query_resources({"urls_only": True}):
+            if resource.id != exclude_id and normalize_url(resource.url) == key:
+                return resource
+        return None
 
     # ------------------------------------------------------------------ #
     # Yazma

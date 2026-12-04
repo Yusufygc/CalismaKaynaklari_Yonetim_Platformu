@@ -163,3 +163,12 @@ def test_set_favorite_returns_none_when_missing(session):
     repo = ResourceRepository(session)
 
     assert repo.set_favorite(999, True) is None
+
+
+def test_linkedin_urns_returns_only_tagged_metadata(session):
+    repo = ResourceRepository(session)
+    repo.create(_make_resource(title="Li", extra_metadata={"linkedin": {"urn": "urn:li:activity:1"}}))
+    repo.create(_make_resource(title="Diger", extra_metadata={"doi": "x"}))
+    repo.create(_make_resource(title="Bos", extra_metadata=None))
+
+    assert repo.linkedin_urns() == {"urn:li:activity:1"}

@@ -106,3 +106,8 @@ class ResourceRepository(BaseRepository[Resource]):
         resource.is_favorite = bool(value)
         self._session.flush()
         return resource
+
+    def linkedin_urns(self) -> set[str]:
+        """LinkedIn'den iceri alinmis kaynaklarin aktivite URN'leri (`extra_metadata.linkedin.urn`)."""
+        urn = func.json_extract(Resource.extra_metadata, "$.linkedin.urn")
+        return {value for (value,) in self._session.query(urn).filter(urn.isnot(None)).all()}
