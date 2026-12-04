@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from controllers.category_controller import CategoryController
 from controllers.highlight_controller import HighlightController
+from controllers.linkedin_controller import LinkedInController
 from controllers.resource_controller import ResourceController
 from controllers.saved_search_controller import SavedSearchController
 from controllers.tag_controller import TagController
@@ -52,6 +53,7 @@ class Controllers:
     highlights: HighlightController
     vocabulary: VocabularyController
     saved_searches: SavedSearchController
+    linkedin: LinkedInController
     session: Session
 
     @classmethod
@@ -63,6 +65,7 @@ class Controllers:
             highlights=HighlightController(session),
             vocabulary=VocabularyController(session),
             saved_searches=SavedSearchController(session),
+            linkedin=LinkedInController(session),
             session=session,
         )
 

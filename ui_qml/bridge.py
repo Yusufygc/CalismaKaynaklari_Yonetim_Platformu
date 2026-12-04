@@ -9,6 +9,7 @@ from ui_qml.bridges.appearance_bridge import AppearanceBridge
 from ui_qml.bridges.citations_bridge import CitationsBridge
 from ui_qml.bridges.discovery_bridge import DiscoveryBridge
 from ui_qml.bridges.library_bridge import LibraryBridge
+from ui_qml.bridges.linkedin_bridge import LinkedInBridge
 from ui_qml.bridges.market_bridge import MarketBridge
 from ui_qml.bridges.reader_bridge import ReaderBridge
 from ui_qml.bridges.searches_bridge import SearchesBridge
@@ -101,6 +102,7 @@ class QmlBridge(QObject):
         self._discovery = DiscoveryBridge(self._ctx, self._library, self)
         self._searches = SearchesBridge(self._ctx, self._market, search_state, self)
         self._update = UpdateBridge(self._ctx, self)
+        self._linkedin = LinkedInBridge(self._ctx, self)
 
         self.refresh_all()  # Ilk veri yuklemesi
 
@@ -111,6 +113,10 @@ class QmlBridge(QObject):
     @Property(QObject, constant=True)
     def library(self) -> QObject:
         return self._library
+
+    @Property(QObject, constant=True)
+    def linkedin(self) -> QObject:
+        return self._linkedin
 
     @Property(QObject, constant=True)
     def reader(self) -> QObject:
