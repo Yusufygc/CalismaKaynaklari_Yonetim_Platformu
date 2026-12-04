@@ -4,6 +4,13 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-04] FIX | Çözülmüş lnkd.in bağlantısı metinden geri ekleniyordu
+- Belirti: okuyucuda kaynak adresi `https://lnkd.in/...` (açılınca LinkedIn'e gidiyor). Kısa bağlantı LinkedIn gönderisine çözülüp dış bağlantı sayılmayınca, `_import` içindeki `SavedPost.from_dict` metindeki çözülmemiş `lnkd.in` adresini yeniden ekliyor ve o adres kaynak oluyordu.
+- `SavedPost.from_dict(..., include_text_links=False)`: çözümden sonra metindeki adresler yeniden eklenmez (zaten `links` içinde ve çözüldü). Kaynak artık gönderinin kendisi olur.
+- Sayfa: [[linkedin_senkron]].
+
+---
+
 ## [2026-12-04] FEAT | Gelen kutusu ayıklama ve tazelik
 - Kütüphanede `Ayıkla (N)` → `TriageView`: siteye göre gruplu kuyruk, K/D/Z/O/Esc tuşları, tut hemen `PLANNED`, silmeler bitişte toplu ve tek bildirimle.
 - Silinen LinkedIn URN'leri `linkedin.dismissed_urns`: senkron geri getirmez. `LibraryBridge.delete_quietly` tekli silmeden ayrıldı.

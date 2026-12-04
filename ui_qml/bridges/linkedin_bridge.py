@@ -214,7 +214,7 @@ class LinkedInBridge(QObject):
             return
         controller = self._ctx.controllers.linkedin
         for raw in resolved:
-            outcome, resource = controller.import_post(SavedPost.from_dict(raw))
+            outcome, resource = controller.import_post(SavedPost.from_dict(raw, include_text_links=False))
             self._processed += 1
             if outcome is ImportOutcome.ADDED:
                 self._added += 1

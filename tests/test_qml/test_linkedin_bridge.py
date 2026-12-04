@@ -248,3 +248,15 @@ def test_dismissed_urns_are_skipped(bridge, scheduled):
     li.startSync()
     li.submitBatch([_post(1), _post(2)], False)
     assert li.addedCount == 1
+
+
+def test_resolved_short_link_is_not_readded_from_text(bridge, scheduled, monkeypatch):
+    """Metindeki lnkd.in cozulup LinkedIn gonderisine gidiyorsa, cozulmemis hali kaynak adresi olmamali."""
+    target = "https://www.linkedin.com/posts/someone_activity-7074419775312928768-Tuzr"
+    monkeypatch.setattr("ui_qml.bridges.linkedin_bridge.resolve_short_link",
+                        lambda url: target if "lnkd.in" in url else url)
+    li = bridge.linkedin
+    li.startSync()
+    li.submitBatch([{"urn": "urn:li:activity:60", "text": "Metrikler: https://lnkd.in/eR4hEQmB", "links": []}], False)
+    resource = bridge.controllers.resources.load_resources_with_filters({})[0]
+    assert resource.url == "https://www.linkedin.com/feed/update/urn:li:activity:60/"

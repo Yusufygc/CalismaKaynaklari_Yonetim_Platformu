@@ -46,18 +46,23 @@ class SavedPost:
     preview_title: str = ""
 
     @classmethod
-    def from_dict(cls, data: dict) -> "SavedPost | None":
-        """Sayfadan gelen sozluk; gecerli aktivite URN'si yoksa None, bilinmeyen anahtarlar yok sayilir."""
+    def from_dict(cls, data: dict, include_text_links: bool = True) -> "SavedPost | None":
+        """Sayfadan gelen sozluk; gecerli aktivite URN'si yoksa None, bilinmeyen anahtarlar yok sayilir.
+
+        `include_text_links=False`: `links` zaten metindeki adresleri iceriyor ve cozuldu; metinden yeniden
+        eklenirse cozulmemis `lnkd.in` adresleri geri gelir.
+        """
         urn = extract_activity_urn(_text(data.get("urn")))
         if urn is None:
             return None
+        text = _text(data.get("text"))
         return cls(
             urn=urn,
             author=_text(data.get("author")),
             author_url=_text(data.get("author_url")),
-            text=_text(data.get("text")),
+            text=text,
             reshare_note=_text(data.get("reshare_note")),
-            links=_merge_links(data.get("links"), _text(data.get("text"))),
+            links=_merge_links(data.get("links"), text if include_text_links else ""),
             preview_title=_text(data.get("preview_title")),
         )
 
