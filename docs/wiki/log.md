@@ -4,6 +4,14 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-04] FEAT | Gelen kutusu ayıklama ve tazelik
+- Kütüphanede `Ayıkla (N)` → `TriageView`: siteye göre gruplu kuyruk, K/D/Z/O/Esc tuşları, tut hemen `PLANNED`, silmeler bitişte toplu ve tek bildirimle.
+- Silinen LinkedIn URN'leri `linkedin.dismissed_urns`: senkron geri getirmez. `LibraryBridge.delete_quietly` tekli silmeden ayrıldı.
+- Tazelik: yayın tarihi URN'den (`activity_published_at`), `freshness()` bantları, `FreshnessBadge` ayıklama ve kütüphane kartında.
+- Sayfa: [[ayiklama]].
+
+---
+
 ## [2026-12-04] FIX | LinkedIn senkronu ilk partiden sonra takılıyordu
 - Asıl neden: `lnkd.in` çözüm işçisinin sonucu lambda'ya bağlıydı. Lambda'nın thread'i olmadığından içe alma işçi thread'inde koşuyor, SQLite oturumu orada hata verip sessizce düşüyordu (`islenen=0`), pencere yanıt beklerken kalıyordu. Artık `LinkedInBridge._on_resolved` (QObject metodu) bağlı: sonuç ana thread'e kuyruklanır. Testler `SyncThreadPool` kullandığı için görünmüyordu; gerçek `QThreadPool` ile test eklendi.
 - Ek: sayfa okuma sırasında yeniden yüklenirse `runJavaScript` yanıtı kaybolabiliyor, `pending` sonsuza dek açık kalıyordu.

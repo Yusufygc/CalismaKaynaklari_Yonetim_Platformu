@@ -25,6 +25,8 @@ Item {
     property string thumbnailUrl: model ? model.thumbnailUrl : ""
     property int readingMinutes: model ? model.readingMinutes : 0
     property string durationLabel: model ? model.durationLabel : ""
+    property string freshnessLabel: model ? model.freshnessLabel : ""
+    property string freshnessBand: model ? model.freshnessBand : "normal"
     property bool isVideo: model ? model.isVideo : false
     property real readingProgress: model ? model.readingProgress : 0
     property var tags: model ? model.tags : []
@@ -358,6 +360,12 @@ Item {
                         font.pixelSize: Theme.fontXs
                         color: Theme.textMuted
                     }
+
+                    FreshnessBadge {
+                        anchors.verticalCenter: parent.verticalCenter
+                        label: root.freshnessLabel
+                        band: root.freshnessBand
+                    }
                 }
 
                 // Başlık
@@ -482,6 +490,13 @@ Item {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontXs
                         color: Theme.textMuted
+                    }
+
+                    FreshnessBadge {
+                        visible: root.isSimple && root.freshnessLabel !== ""
+                        anchors.verticalCenter: parent.verticalCenter
+                        label: root.freshnessLabel
+                        band: root.freshnessBand
                     }
                 }
             }

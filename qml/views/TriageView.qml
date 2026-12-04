@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../components"
 import "../theme"
 
-// Gelen Kutusu ayiklama: kayitlar tek tek; K/→ tut, D/← sil, Z geri al, O baglantiyi ac, Esc bitir.
+// Gelen Kutusu ayiklama: kayitlar tek tek; K/sağ ok tut, D/sol ok sil, Z geri al, O baglantiyi ac, Esc bitir.
 // Durum ve kararlar bridge.triage'ta; bu gorunum yalnizca cizer ve tuslari iletir.
 Item {
     id: root
@@ -175,7 +175,7 @@ Item {
         spacing: 12
 
         AppButton {
-            text: "Sil (D / ←)"
+            text: "Sil (D / sol ok)"
             iconName: "fa5s.trash-alt"
             variant: "danger"
             onClicked: triage.drop()
@@ -188,7 +188,7 @@ Item {
             onClicked: triage.undo()
         }
         AppButton {
-            text: "Tut (K / →)"
+            text: "Tut (K / sağ ok)"
             iconName: "fa5s.check"
             variant: "primary"
             onClicked: triage.keep()

@@ -1,9 +1,12 @@
+from datetime import datetime, timezone
 from typing import Any, Callable
 
 from PySide6.QtCore import Property, QAbstractListModel, QModelIndex, Qt, Signal
 
 from models import Resource, status_label
+from services.triage_service import published_at
 from utils.date_utils import DATE_FORMAT, format_local_datetime
+from utils.freshness import freshness
 from utils.url_utils import format_display_url, is_video_url
 
 DEFAULT_CATEGORY_COLOR = "#64748B"
@@ -36,6 +39,10 @@ def _category_color(resource: Resource) -> str:
     return category.color_hex if category and category.color_hex else DEFAULT_CATEGORY_COLOR
 
 
+def _freshness(resource: Resource) -> tuple[str, str]:
+    return freshness(published_at(resource), datetime.now(timezone.utc))
+
+
 def _status_value(resource: Resource) -> str:
     return resource.status.value if hasattr(resource.status, "value") else str(resource.status)
 
@@ -63,6 +70,8 @@ class ResourceListModel(QAbstractListModel):
     CreatedAtRole = Qt.ItemDataRole.UserRole + 19
     DurationLabelRole = Qt.ItemDataRole.UserRole + 20
     IsVideoRole = Qt.ItemDataRole.UserRole + 22  # YouTube video adresi: okuyucu acilmaz, tarayicida acilir
+    FreshnessLabelRole = Qt.ItemDataRole.UserRole + 23  # yas etiketi: LinkedIn'de yayin, digerlerinde eklenme tarihi
+    FreshnessBandRole = Qt.ItemDataRole.UserRole + 24
     ReadingProgressRole = Qt.ItemDataRole.UserRole + 21  # PDF okuma orani 0..1 (kaynak degil, pdfkit'ten gelir)
 
     # QML `rowCount()` cagrisi degisimi bildirmez (binding bir kez hesaplanip donar);
@@ -103,6 +112,8 @@ class ResourceListModel(QAbstractListModel):
         TagsRole: (b"tags", lambda r: [{"id": t.id, "name": t.name} for t in r.tags]),
         CreatedAtRole: (b"createdAt", lambda r: format_local_datetime(r.created_at, DATE_FORMAT)),
         DurationLabelRole: (b"durationLabel", _duration_label),
+        FreshnessLabelRole: (b"freshnessLabel", lambda r: _freshness(r)[0]),
+        FreshnessBandRole: (b"freshnessBand", lambda r: _freshness(r)[1]),
         IsVideoRole: (b"isVideo", lambda r: is_video_url(r.url)),
     }
 

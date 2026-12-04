@@ -29,7 +29,7 @@ def test_every_role_has_a_unique_qml_name_and_a_getter(qapp):
     model = ResourceListModel()
     names = [bytes(n).decode() for n in model.roleNames().values()]
 
-    assert len(names) == len(set(names)) == 21
+    assert len(names) == len(set(names)) == 23
     # Okuma ilerlemesi kaynaktan degil pdfkit'ten gelir (set_progress); digerlerinin hepsinin getter'i var.
     assert set(model.roleNames()) - {ResourceListModel.ReadingProgressRole} == set(ResourceListModel._ROLES)
 
@@ -135,3 +135,14 @@ def test_reading_progress_role_defaults_to_zero_and_follows_set_progress(qapp):
 
     assert model.data(index, ResourceListModel.ReadingProgressRole) == 0.4
     assert changes == [[ResourceListModel.ReadingProgressRole]]
+
+
+def test_freshness_roles_from_linkedin_publish_date(qapp):
+    from datetime import timedelta, timezone
+
+    published = datetime.now(timezone.utc) - timedelta(days=40)
+    urn = f"urn:li:activity:{int(published.timestamp() * 1000) << 22}"
+    model, index = _model_with(_resource(url="https://github.com/a/b", created_at=datetime(2020, 1, 1),
+                                         extra_metadata={"linkedin": {"urn": urn}}))
+    values = _by_name(model, index)
+    assert values["freshnessLabel"] == "1 ay" and values["freshnessBand"] == "normal"

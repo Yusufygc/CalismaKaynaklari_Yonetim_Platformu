@@ -26,6 +26,7 @@
 |-------|------|
 | [[core_servisler]] | Repository/Service/Controller katmanları, ResourceService.update_resource, TagService CRUD, URL regex, custom exceptions |
 | [[linkedin_senkron]] | LinkedIn kaydedilenlerini gömülü tarayıcıyla kütüphaneye çekme: oturum profili, sayfa okuma betiği, gönderi→kaynak eşlemesi, durma koşulu |
+| [[ayiklama]] | Gelen Kutusu ayıklama (tut/sil, geri alma, toplu silme, silinen LinkedIn URN'leri) ve tazelik rozeti |
 
 ## PDF Modülü
 
