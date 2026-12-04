@@ -25,9 +25,11 @@ def test_linkedin_window_loads_and_routes(tmp_path):
     assert result["timer_on_saved"] is True
     assert result["timer_after_challenge_batch"] is False
     assert result["timer_while_pending"] is False
+    assert result["pending_after_watchdog"] is False
+    assert result["timer_after_watchdog"] is True
     assert result["opener_errors"] == []
     assert result["single_window"] is True
-    assert result["qml_errors"] == []
+    assert result["qml_errors"] == [], result["qml_errors"]
     assert result["popup_count"] == 1
 
 

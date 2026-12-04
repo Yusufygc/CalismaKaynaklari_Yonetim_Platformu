@@ -64,6 +64,7 @@ class LinkedInBridge(QObject):
 
     def _reset_counts(self) -> None:
         self._seen: set[str] = set()
+        self._batch_urns: list[str] = []
         self._known: set[str] = set()
         self._full_scan_done = False
         self._processed = self._added = self._merged = self._skipped = self._failed = 0
@@ -166,6 +167,7 @@ class LinkedInBridge(QObject):
         ilk tarama sinira takildiysa sonraki senkron bilinenlerin uzerinden gecip kaldigi yerden devam eder.
         """
         if not self._syncing:
+            self.batchProcessed.emit("stop")  # pencere yanitsiz kalip beklemesin
             return
         batch_urns: list[str] = []
         fresh: list[dict] = []
@@ -185,9 +187,16 @@ class LinkedInBridge(QObject):
         if not fresh:
             self._emit_action(batch_urns)
             return
+        # Pencere bir parti bitmeden yenisini gondermez (`pending`): tek bekleyen parti yeter.
+        self._batch_urns = batch_urns
         worker = LinkedInResolveWorker(fresh, resolver=resolve_short_link)
-        worker.signals.finished.connect(lambda resolved: self._import(resolved, batch_urns))
+        # Lambda degil QObject metodu: sonuc ana thread'e kuyruklanir (SQLite oturumu yalnizca ana thread'de).
+        worker.signals.finished.connect(self._on_resolved)
         self._ctx.thread_pool.start(worker)
+
+    @Slot(list)
+    def _on_resolved(self, resolved: list) -> None:
+        self._import(resolved, self._batch_urns)
 
     def _track_idle(self, newly_seen: int, at_bottom: bool) -> None:
         if newly_seen:

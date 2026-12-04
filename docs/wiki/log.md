@@ -4,6 +4,14 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-04] FIX | LinkedIn senkronu ilk partiden sonra takılıyordu
+- Asıl neden: `lnkd.in` çözüm işçisinin sonucu lambda'ya bağlıydı. Lambda'nın thread'i olmadığından içe alma işçi thread'inde koşuyor, SQLite oturumu orada hata verip sessizce düşüyordu (`islenen=0`), pencere yanıt beklerken kalıyordu. Artık `LinkedInBridge._on_resolved` (QObject metodu) bağlı: sonuç ana thread'e kuyruklanır. Testler `SyncThreadPool` kullandığı için görünmüyordu; gerçek `QThreadPool` ile test eklendi.
+- Ek: sayfa okuma sırasında yeniden yüklenirse `runJavaScript` yanıtı kaybolabiliyor, `pending` sonsuza dek açık kalıyordu.
+- `LinkedInWindow.qml`: 15 sn'lik `readWatchdog` + `readId` ile geç yanıtlar yok sayılır. `LinkedInBridge.submitBatch` senkron yokken de `stop` yayınlar.
+- Sayfa: [[linkedin_senkron]].
+
+---
+
 ## [2026-12-04] FIX | LinkedIn seçicileri gerçek sayfaya göre; SQL parametreleri loglanmıyor
 
 İlk canlı senkron 10 gönderi getirdi ama yazar boştu ve hiçbir dış bağlantı bulunamadı. Kaydedilmiş sayfa incelendi: bağlantılar `<a>` değil gönderi metninde düz yazı (`https://lnkd.in/...`), yazar `.entity-result__content-actor` içinde. Metindeki adresler artık bağlantı sayılıyor ve `lnkd.in` çözümünden geçiyor; yazar seçicisi düzeltildi; betik sentetik bir örnek sayfada WebEngine içinde sınanıyor. Ayrıca `APP_ENV` varsayılanı `development` olduğu için kurulu exe dahil SQL sorguları parametreleriyle (kaynak içerikleri, gönderi metinleri) `app.log`'a yazılıyordu; artık yalnızca `SQL_LOG=true` iken. Açık: "Daha fazla sonuç göster" sonrası yeni gönderi gelmemesi; pencere her turu konsola sayılarla yazıyor. Ayrıntı: [[linkedin_senkron]].

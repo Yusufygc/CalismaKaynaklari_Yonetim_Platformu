@@ -186,6 +186,38 @@ def test_empty_page_never_counts_as_end(bridge, scheduled):
     assert set(actions) == {"continue"}
 
 
+def test_real_thread_pool_imports_on_main_thread(bridge, scheduled, qapp):
+    """Uretimdeki gibi gercek thread havuzu: ice alma ana thread'de calismali (SQLite oturumu orada)."""
+    import threading
+    import time
+
+    from PySide6.QtCore import QThreadPool
+
+    li = bridge.linkedin
+    bridge.ctx.thread_pool = QThreadPool()
+    threads = []
+    original = li._import
+    li._import = lambda resolved, urns: threads.append(threading.current_thread()) or original(resolved, urns)
+    actions = _stops(li)
+    li.startSync()
+    li.submitBatch([_post(1)], False)
+    deadline = time.monotonic() + 5
+    while not actions and time.monotonic() < deadline:
+        qapp.processEvents()
+        time.sleep(0.01)
+    assert actions == ["continue"]
+    assert threads == [threading.main_thread()]
+    assert li.addedCount == 1
+
+
+def test_batch_without_sync_still_answers(bridge, scheduled):
+    """Senkron yokken gelen parti de yanitlanmali; yoksa pencere sonsuza dek bekler."""
+    li = bridge.linkedin
+    actions = _stops(li)
+    li.submitBatch([], False)
+    assert actions == ["stop"]
+
+
 def test_failed_import_counted(bridge, scheduled, monkeypatch):
     from services.linkedin_import_service import ImportOutcome
 

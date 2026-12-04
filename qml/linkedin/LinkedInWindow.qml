@@ -34,6 +34,7 @@ Window {
             return
         done = true
         scrollTimer.stop()
+        readWatchdog.stop()
         if (mode === "sync")
             bridge.linkedin.finishSync(reachedEnd)
         win.close()
@@ -97,12 +98,33 @@ Window {
         }
     }
 
+    property int readId: 0 // her okumanin kimligi: zaman asimindan sonra gelen gec yanit yok sayilir
+
+    // Sayfa okuma sirasinda yeniden yuklenirse runJavaScript yaniti hic donmez; pencere sonsuza dek beklemesin.
+    Timer {
+        id: readWatchdog
+        objectName: "readWatchdog"
+        interval: 15000
+        repeat: false
+        onTriggered: {
+            console.warn("LinkedIn tur: sayfa okumasi yanit vermedi, yeniden deneniyor")
+            win.readId++
+            win.pending = false
+            win.armTimer()
+        }
+    }
+
     Timer {
         id: scrollTimer
         repeat: false
         onTriggered: {
             win.pending = true
+            var id = ++win.readId
+            readWatchdog.restart()
             web.runJavaScript(bridge.linkedin.extractScript, function (result) {
+                if (id !== win.readId)
+                    return
+                readWatchdog.stop()
                 if (win.done)
                     return
                 var posts = result && result.posts ? result.posts : []

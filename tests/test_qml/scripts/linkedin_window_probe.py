@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
-from PySide6.QtCore import QMetaObject, Q_ARG, QUrl, qInstallMessageHandler  # noqa: E402
+from PySide6.QtCore import QMetaObject, QObject, Q_ARG, QUrl, qInstallMessageHandler  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent, QQmlEngine  # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
@@ -87,6 +87,12 @@ if not result["errors"]:
     sync2.setProperty("timerRunning", False)
     QMetaObject.invokeMethod(sync2, "handleUrl", Q_ARG("QVariant", "https://www.linkedin.com/my-items/saved-posts/?page=2"))
     result["timer_while_pending"] = sync2.property("timerRunning")
+    # Okuma yaniti hic donmezse (sayfa yeniden yuklendi) zaman asimi bekleyisi cozup yeni tur kurmali.
+    sync2.findChild(QObject, "readWatchdog").triggered.emit()
+    result["pending_after_watchdog"] = sync2.property("pending")
+    result["timer_after_watchdog"] = sync2.property("timerRunning")
+    # Kurulan tur about:blank'te calisip sonraki olcumlere karismasin.
+    QMetaObject.invokeMethod(sync2, "finish", Q_ARG("QVariant", False))
 
     # Ayni anda tek senkron penceresi.
     opener = QQmlComponent(engine)
