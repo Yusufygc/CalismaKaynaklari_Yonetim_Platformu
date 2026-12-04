@@ -1,5 +1,6 @@
 """LinkedIn gonderi adresleri: aktivite URN'si, gonderi adresi, dis baglanti suzme ve `lnkd.in` cozumu."""
 import re
+from datetime import datetime, timezone
 from typing import Any, Callable
 from urllib.parse import urljoin, urlparse
 
@@ -34,6 +35,12 @@ def urls_in_text(text: str | None) -> list[str]:
 
 def post_url(urn: str) -> str:
     return f"https://www.linkedin.com/feed/update/{urn}/"
+
+
+def activity_published_at(urn: str | None) -> datetime | None:
+    """Gonderinin yayin zamani (UTC): aktivite kimliginin ust 41 biti Unix milisaniyesidir."""
+    match = _ACTIVITY_URN.search(urn or "")
+    return datetime.fromtimestamp((int(match.group(1)) >> 22) / 1000, timezone.utc) if match else None
 
 
 def _host(url: str) -> str:
