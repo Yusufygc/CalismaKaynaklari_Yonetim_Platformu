@@ -67,6 +67,10 @@ Windows SAC, imzasız her yeni çalıştırılabilir dosyanın SHA-256 özetini 
 
 ---
 
+## 4a. QtWebEngine (LinkedIn senkronu)
+
+`main.py` `QtWebEngineQuick` import ettiği için PyInstaller paketine `QtWebEngineProcess.exe` ve Chromium kaynakları girer; kurulum ve güncelleme indirmesi büyür (fark henüz ölçülmedi). Yeni exe Smart App Control altında ayrıca denenmeli. Bkz. [[linkedin_senkron]].
+
 ## 5. Doğrulama Komutları
 
 ```powershell

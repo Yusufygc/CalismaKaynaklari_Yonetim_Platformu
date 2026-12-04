@@ -4,6 +4,12 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-04] FEAT | LinkedIn kaydedilenler senkronu
+
+LinkedIn API'si olmadığı için kaydedilen gönderiler uygulama içi `WebEngineView` ile çekiliyor: kullanıcı LinkedIn'in kendi sayfasında giriş yapar, oturum `%LOCALAPPDATA%\PKM\linkedin_profile` profilinde kalır, senkronu yalnızca kullanıcı başlatır. Gönderi, paylaştığı ilk dış bağlantıyla kaynağa dönüşür (yoksa gönderinin kendisi); adres zaten varsa yalnızca LinkedIn bilgisi eklenir. Yeni: `utils/linkedin_utils.py`, `services/linkedin_import_service.py`, `controllers/linkedin_controller.py`, `workers/linkedin_resolve_worker.py`, `ui_qml/bridges/linkedin_bridge.py`, `qml/linkedin/`, Ayarlar'da LinkedIn sekmesi. Kopya adres araması `ResourceForm`'dan `ResourceService.find_by_url`'e taşındı. `main.py` artık `QtWebEngineQuick.initialize()` çağırıyor, bu yüzden pakete QtWebEngine girer. Açık: DOM seçicileri ve çerez şifrelemesi canlı hesapla doğrulanmadı. Ayrıntı: [[linkedin_senkron]].
+
+---
+
 ## [2026-10-15] FEAT | Prod hazırlığı: Kararlı exe, Inno Setup, sürümleme ve uygulama içi güncelleme sistemi
 
 `C:\2UYGULAMALAR\D002-HazirPromptlar\Prod hazırlığı` rehberleri doğrultusunda prod dağıtım ve otomatik güncelleme mimarisi entegre edildi:
