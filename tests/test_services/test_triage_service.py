@@ -57,3 +57,23 @@ def test_published_at_falls_back_to_created_at():
     assert published_at(bad) == created.replace(tzinfo=timezone.utc)
     good = Resource(title="t", url="u", created_at=created, extra_metadata={"linkedin": {"urn": _urn(2025, 3)}})
     assert published_at(good) == datetime(2025, 3, 1, tzinfo=timezone.utc)
+
+
+def test_keep_sets_planned(session):
+    r = _add(session, "https://github.com/a/b")
+    assert TriageService(session).set_status(r.id, ResourceStatus.PLANNED) is True
+    assert ResourceService(session).get_by_id(r.id).status is ResourceStatus.PLANNED
+
+
+def test_keep_missing_resource_returns_false(session):
+    assert TriageService(session).set_status(999, ResourceStatus.PLANNED) is False
+
+
+def test_linkedin_urn(session):
+    urn = _urn(2025, 3)
+    linked = _add(session, "https://github.com/a/b", urn)
+    plain = _add(session, "https://x.com/a")
+    svc = TriageService(session)
+    assert svc.linkedin_urn(linked.id) == urn
+    assert svc.linkedin_urn(plain.id) is None
+    assert svc.linkedin_urn(999) is None

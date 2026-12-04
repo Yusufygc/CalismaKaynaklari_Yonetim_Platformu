@@ -240,3 +240,11 @@ def test_short_link_written_in_text_is_resolved(bridge, scheduled, monkeypatch):
     li.startSync()
     li.submitBatch([{"urn": "urn:li:activity:50", "text": "Repo: https://lnkd.in/x)", "links": []}], False)
     assert scheduled == ["https://github.com/a/b"]
+
+
+def test_dismissed_urns_are_skipped(bridge, scheduled):
+    bridge.ctx.user_settings.set("linkedin.dismissed_urns", ["urn:li:activity:1"])
+    li = bridge.linkedin
+    li.startSync()
+    li.submitBatch([_post(1), _post(2)], False)
+    assert li.addedCount == 1

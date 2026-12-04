@@ -238,18 +238,24 @@ class LibraryBridge(QObject):
 
     @Slot(int)
     def deleteResource(self, resource_id: int) -> None:
+        if not self.delete_quietly(resource_id):
+            return
+        self.reload()
+        self._ctx.notify.info(AppStrings.NOTIFICATION_RESOURCE_DELETED)
+
+    def delete_quietly(self, resource_id: int) -> bool:
+        """Kaydi ve ona ait yerel PDF'leri siler; listeyi yenilemez, bildirim gostermez (toplu silme icin)."""
         if self._selected_resource.get("id") == resource_id:
             self.closeDrawer()
         resource = self._resources.get_resource(resource_id)
         pdf_urls = self._ctx.pdf_files.owned_pdf_urls(resource) if resource else []
         # Acik okuyucu `resource_deleted` olayini dinleyip kendini kapatir (bkz. ReaderBridge).
         if not self._resources.delete_resource(resource_id):
-            return
+            return False
         self._ctx.pdf_files.clear_failed(resource_id)
-        self.reload()
         for pdf_url in pdf_urls:
             self._ctx.pdf_files.cleanup_local_pdf(pdf_url)
-        self._ctx.notify.info(AppStrings.NOTIFICATION_RESOURCE_DELETED)
+        return True
 
     @Slot(str, int, result=str)
     def duplicateTitleFor(self, url: str, exclude_id: int = 0) -> str:

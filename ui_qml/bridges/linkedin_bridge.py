@@ -22,6 +22,7 @@ from workers.linkedin_resolve_worker import LinkedInResolveWorker
 
 SETTING_CONNECTED = "linkedin.connected"
 SETTING_FULL_SCAN_DONE = "linkedin.full_scan_done"
+DISMISSED_URNS_SETTING = "linkedin.dismissed_urns"  # ayiklamada silinen gonderiler: senkron geri getirmez
 _EXTRACT_SCRIPT = ("qml", "linkedin", "saved_posts.js")
 _EXPIRED_PATHS = ("/login", "/uas/login", "/authwall")
 # Liste sonu: sayfa dibindeyken art arda bu kadar turda yeni gonderi gelmedi (yavas yukleme / takilan
@@ -154,7 +155,8 @@ class LinkedInBridge(QObject):
         if self._syncing:
             return
         self._reset_counts()
-        self._known = self._ctx.controllers.linkedin.known_urns()
+        dismissed = self._ctx.user_settings.get(DISMISSED_URNS_SETTING, []) or []
+        self._known = self._ctx.controllers.linkedin.known_urns() | set(dismissed)
         self._full_scan_done = self._ctx.user_settings.get(SETTING_FULL_SCAN_DONE, False) is True
         self._set_syncing(True)
         self.progressChanged.emit()

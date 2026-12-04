@@ -5,9 +5,12 @@ from urllib.parse import urlparse
 
 from sqlalchemy.orm import Session
 
+from core.exceptions import ResourceNotFoundError
 from models import Resource, ResourceStatus
 from repositories.resource_repo import ResourceFilter, ResourceRepository
 from services.linkedin_import_service import METADATA_KEY, LinkedInImportService
+from services.resource_service import ResourceService
+from services.schemas import ResourceUpdateSchema
 from utils.linkedin_utils import activity_published_at
 
 POST_GROUP = "LinkedIn gönderisi"
@@ -37,6 +40,19 @@ def group_key(resource: Resource) -> str:
 class TriageService:
     def __init__(self, session: Session) -> None:
         self._repo = ResourceRepository(session)
+        self._resources = ResourceService(session)
+
+    def set_status(self, resource_id: int, status: ResourceStatus) -> bool:
+        """Kaydin durumunu yazar (commit ResourceService'te); kayit bu arada silinmisse False."""
+        try:
+            self._resources.update_resource(resource_id, ResourceUpdateSchema(status=status))
+        except ResourceNotFoundError:
+            return False
+        return True
+
+    def linkedin_urn(self, resource_id: int) -> str | None:
+        resource = self._repo.get_by_id(resource_id)
+        return _linkedin_meta(resource).get("urn") if resource is not None else None
 
     def inbox_queue(self) -> list[Resource]:
         """Gruplar buyukten kucuge (esitlikte ada gore), grup icinde yayin tarihi artan, sonra id."""
