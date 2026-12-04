@@ -51,6 +51,23 @@ def user_data_dir() -> Path:
     return target
 
 
+def local_data_dir() -> Path:
+    """Makineye ozel (dolasmayan) veri dizini: Windows'ta %LOCALAPPDATA%/PKM, digerlerinde user_data_dir()."""
+    if sys.platform != "win32":
+        return user_data_dir()
+    root = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+    target = root / _APP_DIR_NAME
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def linkedin_profile_dir() -> Path:
+    """LinkedIn tarayici profili (cerezler, onbellek). Roaming degil: oturum baska makinelere tasinmasin."""
+    target = local_data_dir() / "linkedin_profile"
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
 def pdf_storage_dir() -> Path:
     """Yerel PDF ice aktarimlarinin kopyalandigi yazilabilir dizin (%APPDATA%/PKM/pdfs)."""
     target = user_data_dir() / "pdfs"

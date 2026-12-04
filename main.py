@@ -8,6 +8,7 @@ if not getattr(sys, "frozen", False):
 
 from PySide6.QtCore import QThreadPool, QTimer
 from PySide6.QtGui import QGuiApplication, QIcon
+from PySide6.QtWebEngineQuick import QtWebEngineQuick
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
 
@@ -50,6 +51,9 @@ def _create_application() -> QGuiApplication:
     # ozellestirmesini yok sayip OS'un kendi acik renkli dropdown'unu gosteriyordu
     # (koyu temayla cakisiyordu). Basic stil tum ozellestirmeleri uyguluyor.
     QQuickStyle.setStyle("Basic")
+
+    # WebEngine (LinkedIn senkron penceresi) uygulama nesnesinden once baslatilmali.
+    QtWebEngineQuick.initialize()
 
     app = QGuiApplication(sys.argv)
     app.setApplicationName("Kaynak Yönetim Platformu")
