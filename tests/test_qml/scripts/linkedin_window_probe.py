@@ -1,6 +1,7 @@
 """LinkedInWindow'u gercek WebEngine ile yukler ve URL yonlendirmesini dener (ayri surecte calisir:
 WebEngine, uygulama nesnesinden once baslatilmali; pytest'in ortak QApplication'i bunu saglayamaz)."""
 import json
+import time
 import sys
 from pathlib import Path
 
@@ -9,7 +10,7 @@ sys.path.insert(0, str(ROOT))
 
 from PySide6.QtCore import QMetaObject, Q_ARG, QUrl, qInstallMessageHandler  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
-from PySide6.QtQml import QQmlComponent, QQmlApplicationEngine  # noqa: E402
+from PySide6.QtQml import QQmlApplicationEngine, QQmlComponent, QQmlEngine  # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 from PySide6.QtWebEngineQuick import QtWebEngineQuick  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
@@ -43,8 +44,11 @@ component = QQmlComponent(engine, QUrl.fromLocalFile(str(ROOT / "qml" / "linkedi
 result = {"errors": [e.toString() for e in component.errors()]}
 
 
-def make(mode):
-    return component.createWithInitialProperties({"mode": mode, "startUrl": QUrl("about:blank")})
+def make(mode, start="about:blank"):
+    # Uretimdeki gibi (launcher.js createObject) JS sahipli: pencere kapaninca kendini destroy() edebilsin.
+    window = component.createWithInitialProperties({"mode": mode, "startUrl": QUrl(start)})
+    QQmlEngine.setObjectOwnership(window, QQmlEngine.ObjectOwnership.JavaScriptOwnership)
+    return window
 
 
 if not result["errors"]:
@@ -59,6 +63,15 @@ if not result["errors"]:
     QMetaObject.invokeMethod(sync, "handleUrl", Q_ARG("QVariant", "https://www.linkedin.com/login"))
     result["connected_after_expired"] = bridge.linkedin.connected
     result["syncing_after_expired"] = bridge.linkedin.syncing
+
+    # Sayfanin actigi acilir pencere (ornegin "Google ile giris") karsilanmali.
+    opener_page = "data:text/html,<script>window.open('about:blank', '_blank')</script>"
+    popup_host = make("login", opener_page)
+    deadline = time.monotonic() + 15
+    while popup_host.property("popupCount") == 0 and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.05)
+    result["popup_count"] = popup_host.property("popupCount")
 
     # Dogrulama ekranindayken bekleyen bir partinin sonucu zamanlayiciyi yeniden kurmamali.
     sync2 = make("sync")

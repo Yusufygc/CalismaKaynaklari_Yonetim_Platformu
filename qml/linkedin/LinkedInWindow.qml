@@ -21,6 +21,7 @@ Window {
     property bool challenge: false
     property bool pending: false // bir parti okunuyor/isleniyor: ikinci okuma baslatilmaz
     property alias timerRunning: scrollTimer.running
+    property int popupCount: 0
 
     width: 1000
     height: 780
@@ -162,5 +163,34 @@ Window {
         profile: bridge.linkedin.profile
         url: win.startUrl
         onUrlChanged: win.handleUrl(url)
+        // Sayfanin actigi pencereler (ornegin "Google ile giris") ayni profille ayri pencerede acilir;
+        // acan sayfayla baglanti (window.opener) korunur ki giris akisi geri donebilsin.
+        onNewWindowRequested: function (request) {
+            var popup = popupComponent.createObject(win)
+            request.openIn(popup.view)
+            win.popupCount++
+        }
+    }
+
+    Component {
+        id: popupComponent
+
+        Window {
+            id: popup
+            property alias view: popupView
+            width: 520
+            height: 680
+            visible: true
+            color: Theme.bgBase
+            title: popupView.title
+            onClosing: Qt.callLater(popup.destroy)
+
+            WebEngineView {
+                id: popupView
+                anchors.fill: parent
+                profile: bridge.linkedin.profile
+                onWindowCloseRequested: popup.close()
+            }
+        }
     }
 }

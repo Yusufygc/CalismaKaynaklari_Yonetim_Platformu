@@ -28,3 +28,4 @@ def test_linkedin_window_loads_and_routes(tmp_path):
     assert result["opener_errors"] == []
     assert result["single_window"] is True
     assert result["qml_errors"] == []
+    assert result["popup_count"] == 1

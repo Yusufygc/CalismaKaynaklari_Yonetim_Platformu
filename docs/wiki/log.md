@@ -4,6 +4,12 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-04] FIX | LinkedIn giriş penceresinde açılır pencere desteği
+
+"Google ile giriş" düğmesi tepki vermiyordu: sayfanın açtığı pencere isteği karşılanmıyordu. `LinkedInWindow.qml` artık bu istekleri aynı profille ayrı bir pencerede açıyor (opener bağlantısı korunur), sayfa kapatınca pencere kapanıyor. Google'ın gömülü tarayıcı engeli bu değişiklikle aşılmaz. Ayrıntı: [[linkedin_senkron]].
+
+---
+
 ## [2026-12-04] FIX | LinkedIn senkronu: gözden geçirme bulguları
 
 Dal gözden geçirmesinde bulunanlar düzeltildi: 300'den fazla kaydı olanlarda geçmiş taraması hiç bitmiyordu (bilinen gönderiler sınıra sayılıyordu); liste sonu tahmini (3 boş tur) geçmişi yanlışlıkla "bitti" işaretleyebiliyordu, artık sayfa dibi + 5 tur; doğrulama ekranında ve okuma sürerken zamanlayıcı yeniden kurulmuyor; aynı anda tek pencere; `launcher.js` `.pragma library` içinde tanımsız `Component` yüzünden pencereyi hiç açamıyordu; `lnkd.in` çözümü hedef sayfayı indirmiyor; geçersiz ilk bağlantıda sonrakine düşülüyor; hatalı gönderiler ayrı sayılıyor; `add_new_resource` logu başlık (gönderi metni) yazmıyor. Ayrıntı: [[linkedin_senkron]].
