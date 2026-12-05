@@ -1,19 +1,29 @@
+from functools import partial
+
 from PySide6.QtCore import Property, QCoreApplication, QObject, QTimer, Signal, Slot
 
-from core.logger import log
-
 from pdfkit.domain.annotations import STATUS_ORPHANED
-from pdfkit.domain.labels import LABELS, effective_color, name_for_label
-from pdfkit.infra.text import locate_text
+from pdfkit.domain.labels import LABELS
 from pdfkit.ui.commands import AnnotationCommands
+from pdfkit.ui.jump import find_text_position, locate_target, polygon_bounds
 from pdfkit.ui.library import PdfLibrary
 from pdfkit.ui.models import AnnotationListModel, NoteListModel
+from pdfkit.ui.notebook import notebook_items, term_item
+from pdfkit.ui.reading_state import ReadingStateKeeper
 from pdfkit.ui.session import DocumentSession
 
 
-_READING_SAVE_DELAY_MS = 1000
 _FOCUS_HIGHLIGHT_MS = 2500  # derin baglantiyla acilan alintinin vurgu suresi
-_JUMP_MARGIN = 40.0  # hedefin ustunde birakilan bosluk (sayfa noktasi)
+
+
+def _document_header(resource_id: int, document, library: PdfLibrary) -> dict:
+    return {
+        "resourceId": resource_id,
+        "documentId": document.id,
+        "fileUrl": library.file_path(document).as_uri(),
+        "pageCount": document.page_count,
+        "hasTextLayer": document.has_text_layer,
+    }
 
 
 class PdfBridge(QObject):
@@ -52,11 +62,8 @@ class PdfBridge(QObject):
         self._focus_timer.setSingleShot(True)
         self._focus_timer.setInterval(_FOCUS_HIGHLIGHT_MS)
         self._focus_timer.timeout.connect(lambda: self._set_focused_annotation(0))
-        self._pending_reading: tuple | None = None  # (belge, sayfa, x, y, zoom, gorulen sayfa): gecikmeli yazilmayi bekler
-        self._reading_timer = QTimer(self)
-        self._reading_timer.setSingleShot(True)
-        self._reading_timer.setInterval(_READING_SAVE_DELAY_MS)
-        self._reading_timer.timeout.connect(self._flush_reading_state)
+        self._reading = ReadingStateKeeper(library, self)
+        self._reading.timer.timeout.connect(self._flush_reading_state)
         app = QCoreApplication.instance()
         if app is not None:
             app.aboutToQuit.connect(self._flush_reading_state)  # uygulama kapanirken son konum kaybolmasin
@@ -80,14 +87,7 @@ class PdfBridge(QObject):
 
     @Property(list, notify=termsChanged)
     def terms(self) -> list:
-        return [
-            {
-                "id": t.id, "uid": t.uid, "word": t.word, "translation": t.translation,
-                "context": t.context_sentence or "", "page": t.segments[0].page if t.segments else -1,
-                "mastery": t.mastery_level,
-            }
-            for t in self._session.terms
-        ]
+        return [term_item(t) for t in self._session.terms]
 
     @Property(dict, notify=readingStateChanged)
     def readingState(self) -> dict:
@@ -132,7 +132,10 @@ class PdfBridge(QObject):
             self._pending_jump = (resource_id, page, ann_uid, find)
 
     def _resolve_jump(self, page: int, ann_uid: str, find: str = "") -> None:
-        target = self._locate(page, ann_uid, find)
+        target = locate_target(
+            page, ann_uid, find, model=self._model, notes=self._notes, session=self._session,
+            find_position=partial(find_text_position, self._library, self._session),
+        )
         if target is None:
             return
         self._jump_token += 1
@@ -141,43 +144,6 @@ class PdfBridge(QObject):
         self._set_focused_annotation(target["annotationId"])
         if target["annotationId"]:
             self._focus_timer.start()
-
-    def _locate(self, page: int, ann_uid: str, find: str = "") -> dict | None:
-        """Hedefin sayfasi ve sayfa ici konumu: once alinti, sonra sayfa notu, sonra kelime; bulunamazsa istenen sayfa."""
-        if ann_uid:
-            found = self._model.find_by_uid(ann_uid)
-            if found:
-                annotation, rect = found
-                where = annotation.page if annotation.page is not None else max(page, 0)
-                y = max(rect[1] - _JUMP_MARGIN, 0.0) if rect else 0.0
-                return {"page": where, "x": 0.0, "y": y, "annotationId": annotation.id}
-            note = next((n for n in self._notes.all_notes() if n.uid == ann_uid), None)
-            if note:
-                return {"page": note.page, "x": 0.0, "y": max(note.y - _JUMP_MARGIN, 0.0), "annotationId": 0}
-            term = next((t for t in self._session.terms if t.uid == ann_uid and t.segments), None)
-            if term:
-                return {"page": term.segments[0].page, "x": 0.0, "y": 0.0, "annotationId": 0}
-        if page >= 0:
-            count = self._session.document.page_count if self._session.document else 0
-            where = min(page, max(count - 1, 0))
-            target = {"page": where, "x": 0.0, "y": 0.0, "annotationId": 0}
-            if find:
-                target["find"] = find
-                found = self._find_position(where, find)
-                if found:
-                    target["y"] = max(found[1] - _JUMP_MARGIN, 0.0)
-            return target
-        return None
-
-    def _find_position(self, page: int, find: str) -> tuple[float, float] | None:
-        document = self._session.document
-        if document is None:
-            return None
-        try:
-            return locate_text(self._library.file_path(document), page, find)
-        except Exception:  # konum bulunamazsa sayfa basina gidilir; atlama asla patlamasin
-            log.warning("Aranan metnin konumu bulunamadi.", exc_info=True)
-            return None
 
     def _set_focused_annotation(self, annotation_id: int) -> None:
         if annotation_id != self._focused_annotation:
@@ -199,31 +165,7 @@ class PdfBridge(QObject):
         """Yan paneldeki 'Notlarim' listesi: alintilar (istenirse tek anlam etiketine, serbest etikete ya da yalniz
         yetim olanlara gore suzulur) ve sayfa notlari, sayfa/konum sirali. Suzgec varken sayfa notlari gizlenir.
         `_revision` kullanilmaz; QML baglamasinin `revision` degisince yeniden calismasi icin gecilir."""
-        items = []
-        for annotation, rect in self._model.rows_with_rect():
-            if label_key and annotation.label_key != label_key:
-                continue
-            if tag and tag not in annotation.tags:
-                continue
-            if only_orphaned and annotation.status != STATUS_ORPHANED:
-                continue
-            items.append(
-                {
-                    "kind": "highlight", "id": annotation.id, "page": annotation.page if annotation.page is not None else -1,
-                    "color": effective_color(annotation.label_key, annotation.color),
-                    "label": name_for_label(annotation.label_key), "text": annotation.quote_exact,
-                    "comment": annotation.comment or "", "status": annotation.status, "tags": annotation.tags,
-                    "x": rect[0] if rect else -1, "y": rect[1] if rect else -1,
-                }
-            )
-        if not (label_key or tag or only_orphaned):
-            items += [
-                {"kind": "note", "id": n.id, "page": n.page, "color": "", "label": "Not", "text": n.text,
-                 "comment": "", "status": "ok", "tags": [], "x": n.x, "y": n.y}
-                for n in self._notes.all_notes()
-            ]
-        items.sort(key=lambda item: (item["page"], item["y"]))
-        return items
+        return notebook_items(self._model.rows_with_rect(), self._notes.all_notes(), label_key, tag, only_orphaned)
 
     @Property(list, constant=True)
     def labels(self) -> list:
@@ -233,18 +175,7 @@ class PdfBridge(QObject):
     def polygonBounds(self, polygons: list) -> dict:
         """QML'in `PdfSelection.geometry` (QPolygonF listesi; JS'ten okunamaz) cokgenlerinin ortak sinir kutusu:
         {x, y, width, height}; cokgen yoksa bos sozluk. Secim araci cubugu bunu secili metne binmemek icin kullanir."""
-        left = top = float("inf")
-        right = bottom = float("-inf")
-        for polygon in polygons or []:
-            try:
-                box = polygon.boundingRect()
-            except AttributeError:
-                continue
-            left, top = min(left, box.left()), min(top, box.top())
-            right, bottom = max(right, box.right()), max(bottom, box.bottom())
-        if left == float("inf"):
-            return {}
-        return {"x": left, "y": top, "width": right - left, "height": bottom - top}
+        return polygon_bounds(polygons)
 
     @Slot(int, result=bool)
     def openDocument(self, resource_id: int) -> bool:
@@ -257,17 +188,7 @@ class PdfBridge(QObject):
         pending, self._pending_jump = self._pending_jump, None
         if opened and pending and pending[0] == resource_id:
             self._resolve_jump(pending[1], pending[2], pending[3])
-        self._set_header(
-            {
-                "resourceId": resource_id,
-                "documentId": document.id,
-                "fileUrl": self._library.file_path(document).as_uri(),
-                "pageCount": document.page_count,
-                "hasTextLayer": document.has_text_layer,
-            }
-            if opened and document
-            else {}
-        )
+        self._set_header(_document_header(resource_id, document, self._library) if opened and document else {})
         self.termsChanged.emit()
         self._bump_revision()
         return opened
@@ -305,32 +226,15 @@ class PdfBridge(QObject):
         """Kalinan yeri kaydeder: gorunumun ustundeki sayfa + sayfa ici konum + yakinlastirma; `seen_page` ilerleme
         icin gorunumun ortasindaki sayfa. Sik cagrilir; yazma 1 sn birlestirilir, belge kapanirken anında yazilir."""
         document = self._session.document
-        if document is None:
-            return
-        self._pending_reading = (document.id, page, x, y, zoom, seen_page)
-        if not self._reading_timer.isActive():
-            self._reading_timer.start()
+        if document is not None:
+            self._reading.schedule(document.id, page, x, y, zoom, seen_page)
 
     def _flush_reading_state(self) -> None:
-        self._reading_timer.stop()
-        pending, self._pending_reading = self._pending_reading, None
-        if pending is None or not self._header:
-            return
-        document_id, page, x, y, zoom, seen_page = pending
-        try:
-            self._library.reading().save(document_id, page, x, y, zoom, seen_page=seen_page)
-        except Exception:
-            log.exception("Okuma durumu kaydedilemedi: belge=%s", document_id)
-            return
-        self.readingProgressChanged.emit(self._header["resourceId"])
+        if self._reading.flush(write=bool(self._header)):
+            self.readingProgressChanged.emit(self._header["resourceId"])
 
     def _load_reading_state(self, document_id: int | None) -> None:
-        state = self._library.reading().get(document_id) if document_id is not None else None
-        self._reading_state = (
-            {"hasState": True, "page": state.last_page, "x": state.loc_x, "y": state.loc_y, "zoom": state.zoom}
-            if state
-            else {"hasState": False, "page": 0, "x": 0.0, "y": 0.0, "zoom": 0.0}
-        )
+        self._reading_state = self._reading.load(document_id)
         self.readingStateChanged.emit()
 
     # ------------------------------------------------------------------ #
