@@ -2,6 +2,7 @@ from PySide6.QtCore import QObject, QRunnable, Signal
 
 from core.logger import log
 from services.scraper_service import ScraperService
+from workers.emit import emit_safely
 
 
 class ScrapeWorkerSignals(QObject):
@@ -27,4 +28,4 @@ class ScrapeWorker(QRunnable):
                 self._url,
             )
             metadata = {}
-        self.signals.finished.emit(self._resource_id, metadata)
+        emit_safely(self.signals, "finished", self._resource_id, metadata)

@@ -2,6 +2,7 @@ from PySide6.QtCore import QObject, QRunnable, Signal
 
 from core.logger import log
 from services.reading_suggestion_service import ReadingSuggestionService
+from workers.emit import emit_safely
 
 
 class ReadingSuggestionWorkerSignals(QObject):
@@ -24,4 +25,4 @@ class ReadingSuggestionWorker(QRunnable):
         except Exception as exc:
             log.exception("Okuma onerileri getirilemedi: %d kaynak", len(self._ids))
             error = str(exc) or exc.__class__.__name__
-        self.signals.finished.emit(suggestions, error)
+        emit_safely(self.signals, "finished", suggestions, error)

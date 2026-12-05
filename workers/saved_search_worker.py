@@ -2,6 +2,7 @@ from PySide6.QtCore import QObject, QRunnable, Signal
 
 from core.logger import log
 from services.paper_market_service import MarketFilters, PaperMarketService
+from workers.emit import emit_safely
 
 
 class SavedSearchCheckWorkerSignals(QObject):
@@ -29,4 +30,4 @@ class SavedSearchCheckWorker(QRunnable):
             seen = set(search["seenIds"])
             new_count = sum(1 for p in page.items if p.openalex_id and p.openalex_id not in seen)
             results.append({"id": search["id"], "newCount": new_count, "error": ""})
-        self.signals.finished.emit(results)
+        emit_safely(self.signals, "finished", results)

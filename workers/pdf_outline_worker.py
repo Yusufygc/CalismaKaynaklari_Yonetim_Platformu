@@ -3,6 +3,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QRunnable, Signal
 
 from pdfkit.api import read_outline
+from workers.emit import emit_safely
 
 
 class PdfOutlineWorkerSignals(QObject):
@@ -21,4 +22,4 @@ class PdfOutlineWorker(QRunnable):
 
     def run(self) -> None:
         outline = read_outline(self._path) if self._path.is_file() else []
-        self.signals.finished.emit(self._file_url, outline)
+        emit_safely(self.signals, "finished", self._file_url, outline)

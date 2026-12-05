@@ -2,6 +2,7 @@ from PySide6.QtCore import QObject, QRunnable, Signal
 
 from core.logger import log
 from services.open_access_service import OpenAccessService
+from workers.emit import emit_safely
 
 
 class OpenAccessWorkerSignals(QObject):
@@ -24,4 +25,4 @@ class OpenAccessWorker(QRunnable):
         except Exception:
             log.exception("Acik erisim aramasi basarisiz: id=%d", self._resource_id)
             url = None
-        self.signals.finished.emit(self._resource_id, url)
+        emit_safely(self.signals, "finished", self._resource_id, url)

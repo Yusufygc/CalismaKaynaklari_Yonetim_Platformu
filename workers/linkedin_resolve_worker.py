@@ -4,6 +4,7 @@ from PySide6.QtCore import QObject, QRunnable, Signal
 
 from core.logger import log
 from utils.linkedin_utils import resolve_short_link
+from workers.emit import emit_safely
 
 
 class LinkedInResolveWorkerSignals(QObject):
@@ -28,4 +29,4 @@ class LinkedInResolveWorker(QRunnable):
 
     def run(self) -> None:
         resolved = [{**post, "links": [self._resolve(link) for link in post.get("links") or []]} for post in self._posts]
-        self.signals.finished.emit(resolved)
+        emit_safely(self.signals, "finished", resolved)

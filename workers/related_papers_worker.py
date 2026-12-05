@@ -2,6 +2,7 @@ from PySide6.QtCore import QObject, QRunnable, Signal
 
 from core.logger import log
 from services.paper_market_service import PaperMarketService
+from workers.emit import emit_safely
 
 
 class RelatedPapersWorkerSignals(QObject):
@@ -25,4 +26,4 @@ class RelatedPapersWorker(QRunnable):
         except Exception as exc:
             log.exception("Iliskili makaleler getirilemedi: %s %s", self._openalex_id, self._kind)
             error = str(exc) or exc.__class__.__name__
-        self.signals.finished.emit(self._openalex_id, self._kind, papers, error)
+        emit_safely(self.signals, "finished", self._openalex_id, self._kind, papers, error)

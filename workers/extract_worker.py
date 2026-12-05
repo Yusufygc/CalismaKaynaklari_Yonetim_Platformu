@@ -2,6 +2,7 @@ from PySide6.QtCore import QObject, QRunnable, Signal
 
 from core.logger import log
 from services.article_extraction_service import ArticleExtractionService
+from workers.emit import emit_safely
 
 
 class ExtractWorkerSignals(QObject):
@@ -32,5 +33,5 @@ class ExtractWorker(QRunnable):
             )
             text = None
         if detected_pdf:
-            self.signals.pdfDetected.emit(self._resource_id)
-        self.signals.finished.emit(self._resource_id, text)
+            emit_safely(self.signals, "pdfDetected", self._resource_id)
+        emit_safely(self.signals, "finished", self._resource_id, text)

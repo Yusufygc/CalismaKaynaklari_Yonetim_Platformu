@@ -2,6 +2,7 @@ from PySide6.QtCore import QObject, QRunnable, Signal
 
 from core.logger import log
 from services.paper_market_service import MarketFilters, MarketPage, PaperMarketService
+from workers.emit import emit_safely
 
 
 class MarketSearchWorkerSignals(QObject):
@@ -44,4 +45,4 @@ class MarketSearchWorker(QRunnable):
             error = str(exc) or exc.__class__.__name__
             kinds = [self._kind] if self._kind else ["recent", "popular", "cited"]
             results = {kind: MarketPage(error=error) for kind in kinds}
-        self.signals.finished.emit(results, self._request_id)
+        emit_safely(self.signals, "finished", results, self._request_id)

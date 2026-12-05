@@ -74,3 +74,17 @@ def test_market_search_worker_reports_error_pages_on_exception(qapp):
 
         assert set(received[0]) == {"recent", "popular", "cited"}
         assert all(page.error == "boom" and page.items == [] for page in received[0].values())
+
+
+def test_worker_survives_deleted_signals(qapp):
+    """Kapanista sinyal nesnesi silinmisse worker sessizce bitmeli (havuz thread'inde RuntimeError yok)."""
+    import shiboken6
+
+    from workers.emit import emit_safely
+
+    with patch("workers.extract_worker.ArticleExtractionService") as mock_svc_cls:
+        mock_svc_cls.return_value.extract_full_text.return_value = "metin"
+        worker = ExtractWorker(1, "https://example.com")
+        shiboken6.delete(worker.signals)
+        worker.run()
+    emit_safely(worker.signals, "finished", 1, "metin")
