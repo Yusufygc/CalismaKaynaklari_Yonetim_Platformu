@@ -45,7 +45,7 @@ def _create_application() -> QGuiApplication:
             import ctypes
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("KaynakYonetimPlatformu.PKM.1.0.0")
         except Exception:
-            pass
+            log.warning("AppUserModelID ayarlanamadi", exc_info=True)
 
     # Native (Windows) stil ComboBox/Popup gibi kontrollerin background/contentItem
     # ozellestirmesini yok sayip OS'un kendi acik renkli dropdown'unu gosteriyordu

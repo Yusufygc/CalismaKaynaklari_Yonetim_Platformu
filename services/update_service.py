@@ -6,20 +6,20 @@ from __future__ import annotations
 import ctypes
 import hashlib
 import json
-import logging
 import os
 import re
 import subprocess
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 from core.exceptions import InstallerBlockedError, UpdateError
+from core.logger import log
 from core.paths import update_download_dir, updates_file_path
 from core.version import (
     INSTALLER_NAME_PREFIX,
@@ -29,8 +29,6 @@ from core.version import (
     format_version,
     parse_version,
 )
-
-logger = logging.getLogger(__name__)
 
 _TIMEOUT_SECONDS = 15
 _CHUNK_BYTES = 64 * 1024
@@ -66,7 +64,7 @@ def load_update_settings() -> dict[str, Any]:
                 "last_checked": data.get("last_checked"),
             }
     except Exception as exc:
-        logger.warning("Güncelleme ayarları okunamadı: %s", exc)
+        log.warning("Güncelleme ayarları okunamadı: %s", exc)
     return {"auto_check": True, "skipped_version": None, "last_checked": None}
 
 
@@ -77,7 +75,7 @@ def save_update_settings(settings: dict[str, Any]) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(settings, indent=2, ensure_ascii=False), encoding="utf-8")
     except Exception as exc:
-        logger.warning("Güncelleme ayarları kaydedilemedi: %s", exc)
+        log.warning("Güncelleme ayarları kaydedilemedi: %s", exc)
 
 
 class UpdateService:
@@ -95,11 +93,10 @@ class UpdateService:
 
     def check_for_update(self, ignore_skipped: bool = False) -> UpdateInfo | None:
         """Yeni sürüm varsa bilgisini döner; yoksa veya hata oluşursa None/UpdateError."""
-        settings = load_update_settings()
-        settings["last_checked"] = datetime.now().isoformat()
-        save_update_settings(settings)
-
         release = self._fetch_latest_release()
+        settings = load_update_settings()
+        settings["last_checked"] = datetime.now(timezone.utc).isoformat()  # yalnizca basarili denetim
+        save_update_settings(settings)
         tag_name = str(release.get("tag_name", ""))
         latest = parse_version(tag_name)
         current = parse_version(self._current_version)
@@ -109,7 +106,7 @@ class UpdateService:
 
         latest_str = format_version(latest)
         if not ignore_skipped and settings.get("skipped_version") == latest_str:
-            logger.info("Sürüm %s kullanıcı tarafından atlanmış.", latest_str)
+            log.info("Sürüm %s kullanıcı tarafından atlanmış.", latest_str)
             return None
 
         asset = self._find_installer_asset(release)
@@ -205,7 +202,7 @@ class UpdateService:
                 if ret > 32:  # 32'den büyükse başarılı
                     return
             except Exception:
-                pass
+                log.warning("ShellExecuteW ile kurulum baslatilamadi", exc_info=True)
 
             raise InstallerBlockedError(
                 f"Windows Akıllı Uygulama Denetimi (SAC) kurulum dosyasını engelledi (WinError {winerror})."
@@ -260,7 +257,7 @@ class UpdateService:
                 if parts:
                     return parts[0].lower()
         except Exception as exc:
-            logger.warning(".sha256 özeti indirilemedi: %s", exc)
+            log.warning(".sha256 özeti indirilemedi: %s", exc)
         return None
 
     def _validated_download_url(self, url: str) -> str:

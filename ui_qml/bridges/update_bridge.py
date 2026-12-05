@@ -25,6 +25,7 @@ from services.update_service import (
     load_update_settings,
     save_update_settings,
 )
+from utils.date_utils import format_local_datetime
 from utils.url_utils import is_safe_external_link
 from workers.update_worker import CheckUpdateWorker, DownloadWorker
 
@@ -119,9 +120,8 @@ class UpdateBridge(QObject):
         if not self._last_checked:
             return "Henüz denetlenmedi"
         try:
-            dt = datetime.fromisoformat(self._last_checked)
-            return dt.strftime("%d.%m.%Y %H:%M")
-        except Exception:
+            return format_local_datetime(datetime.fromisoformat(self._last_checked))  # UTC saklanir
+        except (TypeError, ValueError):
             return str(self._last_checked)
 
     @Property(bool, notify=isWaitingWindowsChanged)

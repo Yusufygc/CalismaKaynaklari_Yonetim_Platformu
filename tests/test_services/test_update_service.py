@@ -195,3 +195,32 @@ def test_sha256_asset_from_untrusted_host_not_fetched():
     release = {"assets": [{"name": "x.exe.sha256", "browser_download_url": "https://evil.example/x.exe.sha256"}]}
     assert service._fetch_sha256_from_release(release, "x.exe") is None
     assert requested == []
+
+@pytest.fixture(autouse=True)
+def _temp_update_settings(tmp_path, monkeypatch):
+    """Testler gercek %APPDATA%/PKM/updates.json dosyasina yazmasin."""
+    monkeypatch.setattr("services.update_service.updates_file_path", lambda: tmp_path / "updates.json")
+
+
+def test_failed_check_keeps_last_checked():
+    from services.update_service import load_update_settings
+
+    def failing_opener(req, timeout=10):
+        raise OSError("ag yok")
+
+    service = UpdateService(current_version="1.0.0", repository="o/r", opener=failing_opener)
+    with pytest.raises(UpdateError):
+        service.check_for_update()
+    assert load_update_settings()["last_checked"] is None
+
+
+def test_successful_check_records_utc_time():
+    from datetime import datetime
+
+    from services.update_service import load_update_settings
+
+    def opener(req, timeout=10):
+        return MockResponse(json.dumps({"tag_name": "v1.0.0"}).encode("utf-8"))
+
+    UpdateService(current_version="1.0.0", repository="o/r", opener=opener).check_for_update()
+    assert datetime.fromisoformat(load_update_settings()["last_checked"]).utcoffset().total_seconds() == 0
