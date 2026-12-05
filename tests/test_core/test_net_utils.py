@@ -77,3 +77,28 @@ def test_blocks_when_url_has_no_hostname(monkeypatch):
 
     assert is_blocked_host("not-a-url") is True
     assert is_blocked_host("") is True
+
+
+@pytest.mark.parametrize("url", ["ftp://example.com/x", "file:///C:/Windows/win.ini", "gopher://example.com/"])
+def test_safe_http_get_rejects_non_http_scheme(monkeypatch, url):
+    monkeypatch.setattr(net_utils.socket, "getaddrinfo", _fake_getaddrinfo("93.184.216.34"))
+    calls = []
+    assert net_utils.safe_http_get(url, requester=lambda *a, **k: calls.append(a)) is None
+    assert calls == []
+
+
+def test_safe_http_get_stops_at_redirect_to_other_scheme(monkeypatch):
+    """Yonlendirme sonrasi hedef http/https degilse istek atilmaz."""
+    monkeypatch.setattr(net_utils.socket, "getaddrinfo", _fake_getaddrinfo("93.184.216.34"))
+    calls = []
+
+    class _Redirect:
+        is_redirect = True
+        headers = {"Location": "ftp://example.com/gizli"}
+
+    def requester(url, **kwargs):
+        calls.append(url)
+        return _Redirect()
+
+    assert net_utils.safe_http_get("https://example.com/", requester=requester) is None
+    assert calls == ["https://example.com/"]

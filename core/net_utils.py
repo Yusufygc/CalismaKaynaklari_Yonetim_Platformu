@@ -35,7 +35,8 @@ def safe_http_get(
 
     current_url = url
     for _ in range(max_redirects + 1):
-        if is_blocked_host(current_url):
+        # Sema her adimda (yonlendirme sonrasi da) denetlenir: ftp/file/gopher gibi hedeflere gidilmez.
+        if urlparse(current_url).scheme.lower() not in ("http", "https") or is_blocked_host(current_url):
             return None
         response = requester(
             current_url,
