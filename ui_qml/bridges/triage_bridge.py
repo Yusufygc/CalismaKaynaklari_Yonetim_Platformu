@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QCoreApplication, QObject, Signal, Slot
 
 from core.logger import log
 from models import Resource, ResourceStatus
@@ -29,6 +29,9 @@ class TriageBridge(QObject):
         self._library = library
         self._active = False
         self._reset()
+        app = QCoreApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(self.finish)  # ayiklama acikken kapanista bekleyen silmeler kaybolmasin
 
     def _reset(self) -> None:
         self._queue: list[dict] = []

@@ -173,3 +173,14 @@ def test_restart_applies_pending_drops(bridge):
     t.drop()
     t.start()  # kullanici ayiklamayi bitirmeden ayrilip yeniden girdi
     assert _status(bridge, rid) is None and t.total == 1
+
+
+def test_pending_drops_applied_when_app_quits(bridge, qapp):
+    """Ayiklama acikken uygulama kapanirsa bekleyen silmeler kaybolmamali."""
+    ids = [_add(bridge, f"https://github.com/q/{n}") for n in range(2)]
+    t = bridge.triage
+    t.start()
+    t.drop()
+    qapp.aboutToQuit.emit()
+    assert _status(bridge, ids[0]) is None
+    assert not t.active
