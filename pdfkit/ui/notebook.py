@@ -3,15 +3,16 @@ from pdfkit.domain.annotations import STATUS_ORPHANED
 from pdfkit.domain.labels import effective_color, name_for_label
 
 
-def notebook_items(rows_with_rect, notes, label_key: str, tag: str, only_orphaned: bool) -> list[dict]:
-    """Suzgec (anlam etiketi, serbest etiket ya da yalniz yetimler) varken sayfa notlari gizlenir."""
+def notebook_items(rows_with_rect, load_notes, label_key: str, tag: str, only_orphaned: bool) -> list[dict]:
+    """Suzgec (anlam etiketi, serbest etiket ya da yalniz yetimler) varken sayfa notlari gizlenir; `load_notes` o
+    durumda hic cagrilmaz (gereksiz veritabani okumasi yok)."""
     items = [
         _highlight_item(annotation, rect)
         for annotation, rect in rows_with_rect
         if _passes(annotation, label_key, tag, only_orphaned)
     ]
     if not (label_key or tag or only_orphaned):
-        items += [_note_item(note) for note in notes]
+        items += [_note_item(note) for note in load_notes()]
     items.sort(key=lambda item: (item["page"], item["y"]))
     return items
 

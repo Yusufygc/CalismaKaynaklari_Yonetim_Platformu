@@ -165,7 +165,7 @@ class PdfBridge(QObject):
         """Yan paneldeki 'Notlarim' listesi: alintilar (istenirse tek anlam etiketine, serbest etikete ya da yalniz
         yetim olanlara gore suzulur) ve sayfa notlari, sayfa/konum sirali. Suzgec varken sayfa notlari gizlenir.
         `_revision` kullanilmaz; QML baglamasinin `revision` degisince yeniden calismasi icin gecilir."""
-        return notebook_items(self._model.rows_with_rect(), self._notes.all_notes(), label_key, tag, only_orphaned)
+        return notebook_items(self._model.rows_with_rect(), self._notes.all_notes, label_key, tag, only_orphaned)
 
     @Property(list, constant=True)
     def labels(self) -> list:

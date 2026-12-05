@@ -3,7 +3,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
-from PySide6.QtGui import QDesktopServices
 
 from core.constants.strings import AppStrings
 from core.events import event_bus
@@ -163,7 +162,7 @@ class ReaderBridge(QObject):
 
         if is_video_url(resource.url):
             # Videonun okunacak metni yok: okuyucu acilmaz, video varsayilan tarayicida acilir (ayrinti paneli ve notlar kalir).
-            QDesktopServices.openUrl(QUrl(resource.url.strip()))
+            open_external_link(resource.url, self._ctx.notify)
             return
 
         pdf_files = self._ctx.pdf_files

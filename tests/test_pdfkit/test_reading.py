@@ -153,7 +153,7 @@ def test_saves_are_merged_into_one_delayed_write_and_announce_progress(bridge, f
     assert bridge._library.reading().get(document.id) is None  # henuz yazilmadi: UI yolunu bloklamaz
     wait_until(lambda: announced, timeout_ms=5000)
 
-    assert announced == [resource.id]
+    assert announced == [resource.id] and not bridge._reading.timer.isActive()  # baska yazma planlanmadi
     assert bridge._library.reading().get(document.id).last_page == 3
 
 

@@ -113,6 +113,7 @@ def test_many_marks_in_a_burst_are_merged_into_one_sync_after_the_debounce(sync,
         sync.mark_resource(resource.id)
     assert sync.status()["state"] == STATE_PENDING and reports == []  # henuz yazilmadi: UI yolunu bloklamaz
     wait_until(lambda: reports)
+    QTest.qWait(80)  # debounce 20 ms: ikinci bir esitleme gelecekse bu surede gelir
 
     assert len(reports) == 1 and reports[0].created == 1
 
@@ -261,9 +262,10 @@ def test_unchanged_summaries_are_not_rewritten(sync, library, vault, doc):
 def test_summaries_wait_for_a_full_sync_so_a_partial_index_never_replaces_a_complete_one(sync, vault, doc):
     resource, _document = doc
     sync.set_root(vault)
+    reports = _reports(sync)
 
     sync.mark_resource(resource.id)  # tam esitleme yok: onbellek eksik olabilir
-    wait_until(lambda: _notes(vault))
+    wait_until(lambda: reports)
 
     assert _notes(vault) == ["lecun2015deep.md"] and _summary(vault, "_Index.md") is None
 

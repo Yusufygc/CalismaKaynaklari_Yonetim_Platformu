@@ -30,5 +30,9 @@ def test_console_stream_writes_turkish_text_on_a_legacy_code_page_without_losing
     assert raw.getvalue().decode("utf-8") == "İçerik şöyle: ğüöç ✓\n"
 
 
-def test_console_stream_tolerates_a_missing_stdout():
-    assert logger_module._console_stream(object()) is not None  # reconfigure'u olmayan akis oldugu gibi kalir
+def test_console_stream_tolerates_a_missing_stdout(monkeypatch):
+    monkeypatch.setattr(logger_module.sys, "stdout", None)  # paketli pencereli uygulama / pythonw
+
+    assert logger_module._console_stream() is None
+    plain = object()
+    assert logger_module._console_stream(plain) is plain  # reconfigure'u olmayan akis oldugu gibi kalir

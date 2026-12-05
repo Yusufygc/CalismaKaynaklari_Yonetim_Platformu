@@ -2,7 +2,6 @@
 cekmece ozeti ve Markdown disa aktarimi: uygulama genelindeki tuketiciler pdfkit verisini goruyor mu?"""
 import pytest
 from PySide6.QtPdf import QPdfDocument
-from PySide6.QtTest import QTest
 
 from core.constants.strings import AppStrings
 from tests.pdf_factory import write_text_pdf
@@ -58,9 +57,8 @@ def test_writing_in_the_reader_refreshes_the_pool_once_after_a_short_delay(env):
     bridge.pdf.addHighlight(selection_of(reader, "tembel"), "method")
     assert changes == []  # hemen degil: yazma yolunu bloklamaz
     wait_until(lambda: changes)
-    QTest.qWait(50)  # birlesme: arkadan ikinci bir tazeleme gelmez
 
-    assert len(changes) == 1  # art arda yazmalar tek tazelemeye birlesti
+    assert len(changes) == 1 and not bridge.annotations._refresh_timer.isActive()  # tek tazeleme, ardinda bekleyen yok
     assert len([h for h in bridge.annotations.highlights if h["key"].startswith("pdf:")]) == 2
 
 
