@@ -1,7 +1,7 @@
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from core.paths import resource_path, user_data_dir
+from core.paths import is_frozen, resource_path, user_data_dir
 
 _USER_DIR = user_data_dir()
 _DB_PATH = _USER_DIR / "pkm_app.db"
@@ -16,7 +16,8 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    APP_ENV: str = "development"
+    # Paketlenmis exe .env tasimaz: varsayilan production (DEBUG log ve icerik sizmasin).
+    APP_ENV: str = Field(default_factory=lambda: "production" if is_frozen() else "development")
     DATABASE_URL: str = f"sqlite:///{_DB_PATH.as_posix()}"
     LOG_LEVEL: str = ""
     LOG_FILE: str = str(_LOG_PATH)
