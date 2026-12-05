@@ -122,7 +122,7 @@ class LinkedInImportService:
         return bool(meta.get("post_url")) and resource.url == meta["post_url"]
 
     def import_post(self, post: SavedPost) -> tuple[ImportOutcome, Resource | None]:
-        if post.urn in self.known_urns():
+        if self._repo.has_linkedin_urn(post.urn):
             return ImportOutcome.SKIPPED, None
         # Gecersiz adres (ornegin noktasiz host) kaydi dusurmesin: sonraki gecerli baglantiya, yoksa gonderiye dus.
         links = [link for link in external_links(list(post.links)) if is_valid_web_url(link)]

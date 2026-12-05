@@ -152,3 +152,25 @@ def test_from_dict_adds_links_written_in_text():
         "links": ["https://www.linkedin.com/in/x", "https://github.com/a/b"],
     })
     assert post.links == ("https://www.linkedin.com/in/x", "https://github.com/a/b", "https://lnkd.in/a")
+
+
+def test_import_does_not_load_whole_library(session):
+    """Her gonderide tum kaynaklar (icerik + etiketlerle) yuklenmemeli: URN ve adres kontrolu hafif sorgular."""
+    from sqlalchemy import event
+
+    for n in range(20):
+        ResourceService(session).add_new_resource(ResourceCreateSchema(title=f"k{n}", url=f"https://ex.com/{n}",
+                                                                        content="uzun metin " * 50, tag_names=["t"]))
+    statements = []
+    engine = session.get_bind()
+    listener = lambda conn, cursor, sql, params, context, many: statements.append(" ".join(sql.split()))
+    event.listen(engine, "before_cursor_execute", listener)
+    try:
+        _svc(session).import_post(SavedPost(urn="urn:li:activity:9", author="Ada", text="t",
+                                            links=("https://ex.com/yeni",)))
+    finally:
+        event.remove(engine, "before_cursor_execute", listener)
+    full_scans = [s for s in statements if s.startswith("SELECT") and "resources.content" in s and "WHERE" not in s]
+    url_scans = [s for s in statements if "resources.content" in s and "resources.url IS NOT NULL" in s]
+    urn_scans = [s for s in statements if "json_extract" in s and "IS NOT NULL" in s]
+    assert full_scans == [] and url_scans == [] and urn_scans == []

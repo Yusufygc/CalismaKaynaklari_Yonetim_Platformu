@@ -111,3 +111,13 @@ class ResourceRepository(BaseRepository[Resource]):
         """LinkedIn'den iceri alinmis kaynaklarin aktivite URN'leri (`extra_metadata.linkedin.urn`)."""
         urn = func.json_extract(Resource.extra_metadata, "$.linkedin.urn")
         return {value for (value,) in self._session.query(urn).filter(urn.isnot(None)).all()}
+
+    def has_linkedin_urn(self, urn: str) -> bool:
+        """Bu aktivite URN'siyle iceri alinmis kaynak var mi (tek satirlik sorgu)."""
+        found = func.json_extract(Resource.extra_metadata, "$.linkedin.urn") == urn
+        return self._session.query(Resource.id).filter(found).first() is not None
+
+    def id_url_pairs(self) -> list[tuple[int, str]]:
+        """Adresi olan kaynaklarin yalnizca (id, url) ikilileri: adres karsilastirmasi icin hafif tarama."""
+        rows = self._session.query(Resource.id, Resource.url).filter(Resource.url.isnot(None), Resource.url != "")
+        return [(rid, url) for rid, url in rows.all()]

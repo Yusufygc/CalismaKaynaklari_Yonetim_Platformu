@@ -158,9 +158,9 @@ class ResourceService:
         key = normalize_url(url)
         if not key:
             return None
-        for resource in self.query_resources({"urls_only": True}):
-            if resource.id != exclude_id and normalize_url(resource.url) == key:
-                return resource
+        for resource_id, resource_url in self._resource_repo.id_url_pairs():  # icerik/etiket yuklemeden
+            if resource_id != exclude_id and normalize_url(resource_url) == key:
+                return self._resource_repo.get_by_id(resource_id)
         return None
 
     # ------------------------------------------------------------------ #
