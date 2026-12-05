@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -8,10 +9,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _check_tag(tag: str) -> subprocess.CompletedProcess:
-    # CI'daki gibi betik yolu ile çalıştırılır: sys.path[0] tools/ olur
+    # CI'daki gibi betik yolu ile ve runner'ın cp1252 konsoluyla çalıştırılır: sys.path[0] tools/ olur, "Ğ" yazılamaz
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"}
+    env["PYTHONIOENCODING"] = "cp1252"
     return subprocess.run(
         [sys.executable, str(ROOT / "tools" / "release.py"), "--check-tag", tag],
-        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
 
 

@@ -63,6 +63,7 @@ def update_readme_badge(new_version: str) -> None:
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # CI konsolu cp1252: "Ğ" yazdırmak çökertir
     parser = argparse.ArgumentParser(description="KaynakYonetimPlatformu Sürüm Aracı")
     parser.add_argument("version", nargs="?", help="Yayınlanacak yeni sürüm (MAJOR.MINOR.PATCH)")
     parser.add_argument("--check-tag", help="CI kontrolü: etiket ile version.py sürümünü doğrular")

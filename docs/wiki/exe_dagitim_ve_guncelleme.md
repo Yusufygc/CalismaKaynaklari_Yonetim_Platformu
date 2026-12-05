@@ -42,7 +42,7 @@ Windows SAC, imzasız her yeni çalıştırılabilir dosyanın SHA-256 özetini 
 3. **GitHub Actions (`.github/workflows/release.yml`):**
    - `v*` etiketi push edildiğinde tetiklenir (`windows-latest`).
    - `tools/release.py --check-tag` ile etiket ve sürüm uyumunu doğrular. Betik `python tools/release.py` ile çalıştığından `sys.path[0]` `tools/` olur; `core` içe aktarımı için kök dizini kendisi ekler (`tests/test_core/test_release_tool.py` betik olarak çalıştırıp dener).
-   - İş akışı `PYTHONUTF8=1` ile koşar: runner konsolu cp1252'dir, `release.py`/`build_installer.py` Türkçe çıktısı ("Ğ", "ş") aksi halde `UnicodeEncodeError` ile çöker. İki hata da ilk etikete (`v1.0.1`, 2026-12-06) kadar hiç etiket push edilmediği için görünmemişti.
+   - Runner konsolu cp1252'dir; Türkçe çıktı ("Ğ", "ş") `UnicodeEncodeError` ile çöker. `release.py` stdout'u kendisi UTF-8'e çevirir (Tests iş akışı da betiği bu koşulla çalıştıran testi koşar), release iş akışı `build_installer.py` için ayrıca `PYTHONUTF8=1` ile koşar. İki hata da ilk etikete (`v1.0.1`, 2026-12-06) kadar hiç etiket push edilmediği için görünmemişti.
    - Proje commit kuralı Türkçe olduğundan sürüm commit'i elle atılabilir (`Sürüm X.Y.Z`); `tools/release.py` İngilizce `chore(release)` mesajı yazar.
    - Testleri (`pytest`) ve bağımlılık taramasını (`pip-audit`) koşar. Tarama 2026-12-05'ten beri **engelleyicidir** (`continue-on-error` kalktı). Yok sayılan tek kimlikler soupsieve CVE-2026-126190/126191/126193: düzeltmeleri Python ≥ 3.11.5 ister (proje 3.10) ve uygulama CSS seçici (`select`) kullanmaz. Python yükseltilince kaldırın.
    - `python build_installer.py` ile uygulamayı derler, onay kapısını (`launcher.sha256`) denetler, Inno Setup kurulum dosyasını ve `.sha256` özetini üretir.
