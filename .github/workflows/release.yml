@@ -36,8 +36,8 @@ jobs:
           pip install -r requirements.lock -r requirements-dev.txt -r requirements-build.txt
 
       - name: Bağımlılık Güvenlik Taraması (pip-audit)
-        continue-on-error: true
-        run: pip-audit -r requirements.lock --no-deps --disable-pip
+        # soupsieve duzeltmeleri Python >= 3.11.5 ister (proje 3.10); uygulama CSS secici (select) kullanmaz.
+        run: pip-audit -r requirements.lock --no-deps --disable-pip --ignore-vuln CVE-2026-126190 --ignore-vuln CVE-2026-126191 --ignore-vuln CVE-2026-126193
 
       - name: Testleri Çalıştır
         env:
