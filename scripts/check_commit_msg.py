@@ -23,6 +23,8 @@ def problems(message: str) -> list[str]:
         return []
     found = []
     title = lines[0].rstrip()
+    if title.startswith("﻿"):  # PowerShell 5.1 Set-Content -Encoding utf8 BOM ekler
+        found.append("Mesaj BOM (U+FEFF) ile basliyor: dosyayi BOM'suz UTF-8 yazin")
     if len(title) > MAX_TITLE and not _GENERATED_TITLE.match(title):
         found.append(f"Baslik {len(title)} karakter (en cok {MAX_TITLE}): {title}")
     for line in lines:

@@ -89,7 +89,7 @@ Aşağıdaki maddeler gerçekten yaşanmış hatalardan çıkarıldı; kod yazar
 - Wiki'de kalıntı referans bırakma: silinen/yeniden adlandırılan üye için `docs/wiki` taranır, kırık link 0 olmalı.
 
 ## 8. Commit
-yapılan işlmeler uygun ve detaylı açıklamalarla commit edilecek. Türkçe harflere dikkat et. ve claude code referansı verme.
+yapılan işlmeler uygun ve detaylı açıklamalarla commit edilecek. Türkçe harflere dikkat et. ve claude code referansı verme. Kural `.githooks/commit-msg` (`scripts/check_commit_msg.py`) ile denetlenir: başlık ≤ 50 karakter, AI aracı referansı yok. Her klonda bir kez: `git config core.hooksPath .githooks`.
 
 ---
 

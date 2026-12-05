@@ -4,6 +4,14 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-05] FIX | Denetim: küçük paket (13, 18a, 19, 15 döngüsel importlar)
+- 13 yeniden üretilemedi: PySide 6.11 bağlı metotları zayıf tutuyor, `LibraryIndexCache` sahibi gidince toplanıyor. Kod değişmedi, test eklendi.
+- 18a: `safe_http_get` http/https dışı şemaya (yönlendirme sonrası da) gitmiyor. DNS rebinding açık. Bkz. [[core_servisler]].
+- 19: `.githooks/commit-msg` başlık ≤ 50 ve AI referansı yasağını denetliyor. Eski commit'ler yeniden yazılmadı. Bkz. [[rules]].
+- 15: üç "döngüsel import" yalnızca `TYPE_CHECKING` altında; çalışma anında döngü yok, değişiklik yapılmadı.
+
+---
+
 ## [2026-12-05] FIX | Denetim raporu: kritik ve yüksek bulgular
 - Güncelleme denetimi sonucu lambda yüzünden worker thread'inde işleniyor ya da kayboluyordu → bağlı metotlar + `ctx.thread_pool`.
 - CVE: `lxml_html_clean` 0.4.7, `certifi` 2026.11.20; soupsieve gerekçeli yok sayıldı (Python 3.10); `pip-audit` CI'da engelleyici. Bkz. [[exe_dagitim_ve_guncelleme]].

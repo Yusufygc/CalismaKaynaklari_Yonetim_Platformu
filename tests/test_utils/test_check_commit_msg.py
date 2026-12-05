@@ -23,3 +23,7 @@ def test_ai_reference_rejected():
 def test_git_generated_and_comment_lines_ignored():
     assert check.problems("Merge branch 'fix/denetim-2026-12' into main with a very long generated title\n") == []
     assert check.problems("Kısa başlık\n# Please enter the commit message for Claude\n") == []
+
+
+def test_bom_rejected():
+    assert check.problems('\ufeffBaslik\n')
