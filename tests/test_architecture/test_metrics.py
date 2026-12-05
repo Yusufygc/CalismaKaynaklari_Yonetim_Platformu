@@ -1,18 +1,27 @@
 """Metrik ratchet'i (denetim bulgusu 15): esik asimlari yalnizca azalabilir.
 
 Yeni bir asim ya da buyume test kirar. Bir asim azalinca/kalkinca da kirar: ALLOWED'i yeni degere indirin
-ki kazanilan zemin geri kaybedilmesin. Esikler `scripts/code_metrics.py::THRESHOLDS`.
+ki kazanilan zemin geri kaybedilmesin. Parametre sayisina keyword-only (`*` sonrasi) parametreler de
+girer: `*` eklemek asimi gizlemez. Esikler `scripts/code_metrics.py::THRESHOLDS`.
 """
 
 ALLOWED = {
+    "core/net_utils.py:safe_http_get": {"params": 6},
     "pdfkit/app/annotations.py:AnnotationService": {"methods": 26},
+    "pdfkit/app/annotations.py:AnnotationService.create_highlight": {"params": 11},
+    "pdfkit/app/annotations.py:AnnotationService.create_term": {"params": 6},
+    "pdfkit/app/annotations.py:AnnotationService.relink": {"params": 6},
+    "pdfkit/app/reading.py:ReadingService.save": {"params": 7},
     "pdfkit/app/synthesis.py:SynthesisService._rows_of": {"cc": 11},
     "pdfkit/domain/anchoring.py:_resolve_segment": {"cc": 11},
     "pdfkit/domain/search.py:make_snippet": {"cc": 13},
     "pdfkit/domain/vault_note.py:_annotation_lines": {"cc": 11},
     "pdfkit/domain/vault_summary.py:_entry_line": {"cc": 11},
     "pdfkit/ui/bridge.py:PdfBridge": {"methods": 42},
+    "pdfkit/ui/jump.py:locate_target": {"params": 7},
     "pdfkit/ui/library.py:PdfLibrary": {"methods": 31},
+    "pdfkit/ui/library.py:PdfLibrary.__init__": {"params": 8},
+    "pdfkit/ui/reading_state.py:ReadingStateKeeper.schedule": {"params": 6},
     "services/linkedin_import_service.py:LinkedInImportService.import_post": {"cc": 12},
     "services/resource_service.py:ResourceService": {"methods": 22},
     "services/update_service.py:UpdateService.check_for_update": {"cc": 12},

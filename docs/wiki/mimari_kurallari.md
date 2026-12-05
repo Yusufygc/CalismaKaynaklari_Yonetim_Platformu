@@ -4,7 +4,7 @@
 
 ## Yazılım Prensipleri
 - **SOLID:** Tek sorumluluk, genişlemeye açık/değişime kapalı. Dependency Inversion için `typing.Protocol` **yalnızca sınırda** (ikinci uygulama ya da test sahtesi gereken yer): `pdfkit/app/ports.py`, `services/ports.py::ResourceStore` (`TriageService`, `LinkedInImportService` isteğe bağlı `repo=` alır). Her repository için ABC yazılmaz.
-- **Metrik ratchet:** `scripts/code_metrics.py` (eşikler: dosya 500, sınıf 300 satır / 20 metot, fonksiyon 50 satır, 5 konumsal parametre, CC 10) + `tests/test_architecture/`: yeni ya da büyüyen aşım ve `ui_qml/`'de yeni çalışma anı `models`/`sqlalchemy` importu testi kırar; küçülen aşım kabul listesinin güncellenmesini ister. Yalnız tip için importlar `TYPE_CHECKING` altına, açıklama tırnaklı (`"Resource"`).
+- **Metrik ratchet:** `scripts/code_metrics.py` (eşikler: dosya 500, sınıf 300 satır / 20 metot, fonksiyon 50 satır, 5 parametre (keyword-only dahil; `*` eklemek aşımı gizlemez), CC 10) + `tests/test_architecture/`: yeni ya da büyüyen aşım ve `ui_qml/`'de yeni çalışma anı `models`/`sqlalchemy` importu testi kırar; küçülen aşım kabul listesinin güncellenmesini ister. Yalnız tip için importlar `TYPE_CHECKING` altına, açıklama tırnaklı (`"Resource"`).
 - **Clean Code:** İsimler self-documenting (`extract_metadata_from_url()` > `process_data()`). Yorumlar sadece "Neden?" için.
 - **DRY:** Ortak mantık `utils/` veya `helpers/` altına taşınır.
 - **Teknik Borç Yasağı:** "Şimdilik çalışsın" (hack) yaklaşımı yasaktır.

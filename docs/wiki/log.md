@@ -4,6 +4,13 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-05] REFACTOR | Metrik keyword-only parametreleri de sayıyor
+- Gözden geçirme: parametre eşiği yalnız konumsal parametreyi sayınca `*` eklemek aşımı gizliyordu. Artık keyword-only da sayılıyor; 8 aşım (`create_highlight` 11, `PdfLibrary.__init__` 8, `ReadingService.save` 7, `locate_target` 7, `relink`/`create_term`/`safe_http_get`/`ReadingStateKeeper.schedule` 6) kabul listesinde açıkça duruyor. `HighlightDraft` yine yapılmadı (~45 çağrı yeri, kazanç düşük). Bkz. [[mimari_kurallari]].
+- Vekil yolundaki DNS rebinding açığı kabul edilen risk olarak yazıldı. Bkz. [[core_servisler]].
+- `LinkedInController` guard'a çevrilmedi: tek blok, tekrar yok; log mesajı `urn` bağlamı taşıyor.
+
+---
+
 ## [2026-12-05] REFACTOR | Denetim 15/16/20: metrik ratchet, katmanlar, test sağlığı
 - 15: `scripts/code_metrics.py` + `tests/test_architecture/` (metrik ve `ui_qml` katman ratchet'i; yeni/büyüyen aşım testi kırar). `reflow_page`, `serialize_matrix`, `parse_open_link`, `notebookItems`, `_locate`, `make_matrix`, `ensure_geometry`, `_AnnotationRow.of` CC ≤ 10 (CC > 10 fonksiyon: 20 → 15); `PdfBridge` ve `ReaderBridge` < 300 satır (`pdfkit/ui/jump.py`, `notebook.py`, `reading_state.py`, `ui_qml/open_access.py`, `link_opener.py`); `main` ve `QmlBridge.__init__` < 50 satır. Parametre eşiği yalnız konumsal parametreyi sayar; `relink`/`create_term`/`PdfLibrary.__init__` keyword-only oldu. Plandan sapma: `HighlightDraft` yapılmadı (`create_highlight` zaten keyword-only, ~45 çağrı yeri değişmeden kaldı). Bkz. [[mimari_kurallari]], [[pdfkit]].
 - 16: `controllers/_guard.py::guarded` 6 controller'daki try/log/emit/varsayılan tekrarını topladı. Ayıklama kartı servis katmanında (`triage_card`), köprü ORM görmüyor; `ui_qml` ORM importu kabul listesi 11 → 6 dosya. `services/ports.py::ResourceStore` Protocol'ü, sahte depolu testler; kural metni "ABC" → "Protocol yalnız sınırda". Bkz. [[ayiklama]], [[rules]].
