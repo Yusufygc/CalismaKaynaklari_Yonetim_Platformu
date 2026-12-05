@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from core.logger import log
 from models import Resource, ResourceStatus
 from repositories.resource_repo import ResourceRepository
+from services.ports import ResourceStore
 from services.resource_service import ResourceService, is_valid_web_url
 from services.schemas import ResourceCreateSchema, ResourceUpdateSchema
 from utils.linkedin_utils import extract_activity_urn, external_links, post_url, urls_in_text
@@ -107,9 +108,11 @@ def sync_should_stop(
 
 
 class LinkedInImportService:
-    def __init__(self, session: Session, clock: Callable[[], datetime] = _utc_now) -> None:
+    def __init__(
+        self, session: Session, clock: Callable[[], datetime] = _utc_now, *, repo: ResourceStore | None = None
+    ) -> None:
         self._resources = ResourceService(session)
-        self._repo = ResourceRepository(session)
+        self._repo = repo if repo is not None else ResourceRepository(session)
         self._clock = clock
 
     def known_urns(self) -> set[str]:

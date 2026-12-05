@@ -5,12 +5,15 @@ bu alanlari pdfkit verisiyle dolduran hafif bir kopya verilir; diger kaynaklar (
 Gecici: Faz 8'de eski tablolar kalkinca sadelesir.
 """
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
-from models import Resource
 from pdfkit.api import PdfLibrary, effective_color, obsidian_tag
 
+if TYPE_CHECKING:
+    from models import Resource
 
-def export_view(resource: Resource, pdf_library: PdfLibrary):
+
+def export_view(resource: "Resource", pdf_library: PdfLibrary):
     data = pdf_library.annotations_of(resource.id)
     if data is None:
         return resource

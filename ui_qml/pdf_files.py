@@ -11,10 +11,10 @@ from PySide6.QtCore import QObject, QTimer, QUrl, Signal
 
 from core.logger import log
 from core.paths import pdf_storage_dir
-from models import Resource
 from services.pdf_download_service import looks_like_remote_pdf
 
 if TYPE_CHECKING:
+    from models import Resource
     from ui_qml.context import BridgeContext
 
 
@@ -38,7 +38,7 @@ class PdfFileManager(QObject):
         return pdf_storage_dir()
 
     @staticmethod
-    def pdf_file_url(resource: Resource) -> str | None:
+    def pdf_file_url(resource: "Resource") -> str | None:
         """Kaynagin native okuyucuda acilabilecek yerel PDF dosyasi (file:// URI).
 
         Ya kaynagin kendisi yerel PDF'tir ya da web PDF'inin indirilmis
@@ -51,7 +51,7 @@ class PdfFileManager(QObject):
         return None
 
     @staticmethod
-    def owned_pdf_urls(resource: Resource) -> list[str]:
+    def owned_pdf_urls(resource: "Resource") -> list[str]:
         """Kaynaga bagli, uygulamanin depoladigi yerel PDF dosyalari (file:// URI)."""
         urls = []
         if resource.url and resource.url.startswith("file://") and resource.url.lower().endswith(".pdf"):
@@ -61,7 +61,7 @@ class PdfFileManager(QObject):
             urls.append(Path(local).as_uri())
         return urls
 
-    def state(self, resource: Resource, pdf_file_url: str | None) -> str:
+    def state(self, resource: "Resource", pdf_file_url: str | None) -> str:
         """Kaynagin yerel PDF durumu: ready | downloading | failed | '' (PDF degil)."""
         if pdf_file_url:
             return "ready"
@@ -88,7 +88,7 @@ class PdfFileManager(QObject):
     # ------------------------------------------------------------------ #
 
     @staticmethod
-    def remote_pdf_url(resource: Resource) -> str | None:
+    def remote_pdf_url(resource: "Resource") -> str | None:
         """Kaynagin indirilecek web PDF adresi: URL'nin kendisi PDF'e benziyorsa o; degilse bulunmus acik erisimli kopya
         (`extra_metadata["oa_pdf_url"]`) ya da cikarimin PDF oldugunu gordugu URL (`extra_metadata["remote_pdf"]`)."""
         meta = resource.extra_metadata or {}
@@ -98,7 +98,7 @@ class PdfFileManager(QObject):
             return str(meta["oa_pdf_url"])
         return resource.url if meta.get("remote_pdf") and resource.url else None
 
-    def start_download(self, resource: Resource, url: str | None = None) -> None:
+    def start_download(self, resource: "Resource", url: str | None = None) -> None:
         """Web PDF'ini indirir; `url` verilmezse `remote_pdf_url(resource)`."""
         target = url or self.remote_pdf_url(resource) or resource.url
         if resource.id in self._downloads_in_progress or not target:

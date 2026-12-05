@@ -7,7 +7,6 @@ import html
 from typing import TYPE_CHECKING
 
 from core.constants.highlight_labels import label_for_color
-from models import Highlight, Resource, Vocabulary
 from pdfkit.api import (
     STATUS_ORPHANED,
     Annotation,
@@ -24,6 +23,7 @@ from utils.date_utils import format_local_datetime
 from utils.url_utils import format_display_url, is_video_url
 
 if TYPE_CHECKING:
+    from models import Highlight, Resource, Vocabulary
     from pdfkit.api import PdfLibrary
     from ui_qml.pdf_files import PdfFileManager
 
@@ -31,7 +31,7 @@ DEFAULT_HIGHLIGHT_COLOR = "#B45309"
 DEFAULT_CATEGORY_COLOR = "#64748B"
 
 
-def serialize_highlight(highlight: Highlight) -> dict:
+def serialize_highlight(highlight: "Highlight") -> dict:
     """HTML makale alintisi (PDF belgelerinin alintilari pdfkit'ten gelir, bkz. `serialize_pdf_highlight`)."""
     return {
         "id": highlight.id,
@@ -93,7 +93,7 @@ def serialize_pool_pdf_term(entry) -> dict:
     }
 
 
-def serialize_pool_highlight(highlight: Highlight) -> dict:
+def serialize_pool_highlight(highlight: "Highlight") -> dict:
     """Bilgi Havuzu'ndaki alinti satiri (kaynak basligi ve olusturma zamani ile)."""
     return {
         "key": f"html:{highlight.id}",
@@ -110,7 +110,7 @@ def serialize_pool_highlight(highlight: Highlight) -> dict:
     }
 
 
-def serialize_pool_vocabulary(entry: Vocabulary) -> dict:
+def serialize_pool_vocabulary(entry: "Vocabulary") -> dict:
     """Bilgi Havuzu'ndaki kelime satiri (kaynak basligi ve olusturma zamani ile)."""
     return {
         "key": f"html:{entry.id}",
@@ -135,7 +135,7 @@ def serialize_paper_metadata(meta: dict) -> dict:
     }
 
 
-def _category_fields(resource: Resource) -> dict:
+def _category_fields(resource: "Resource") -> dict:
     category = resource.category
     return {
         "categoryId": resource.category_id or 0,
@@ -144,7 +144,7 @@ def _category_fields(resource: Resource) -> dict:
     }
 
 
-def _display_fields(resource: Resource) -> dict:
+def _display_fields(resource: "Resource") -> dict:
     meta = resource.extra_metadata or {}
     return {
         "domain": format_display_url(resource.url) if resource.url else "",
@@ -154,7 +154,7 @@ def _display_fields(resource: Resource) -> dict:
     }
 
 
-def _core_fields(resource: Resource) -> dict:
+def _core_fields(resource: "Resource") -> dict:
     return {
         "id": resource.id,
         "title": resource.title or "",
@@ -171,7 +171,7 @@ def _core_fields(resource: Resource) -> dict:
     }
 
 
-def _annotation_fields(resource: Resource, pdf_data: ResourceAnnotations | None) -> dict:
+def _annotation_fields(resource: "Resource", pdf_data: ResourceAnnotations | None) -> dict:
     """Cekmecedeki alintilar: PDF belgesi olan kaynaklarda pdfkit'ten, digerlerinde (HTML makale) eski `highlights`
     tablosundan. Geometri burada hesaplanmaz (PDF okuyucu `bridge.pdf` modellerini kullanir)."""
     if pdf_data is not None:
@@ -179,12 +179,12 @@ def _annotation_fields(resource: Resource, pdf_data: ResourceAnnotations | None)
     return {"highlights": [serialize_highlight(h) for h in (resource.highlights or [])]}
 
 
-def _relation_fields(resource: Resource) -> dict:
+def _relation_fields(resource: "Resource") -> dict:
     return {"tags": [{"id": tag.id, "name": tag.name} for tag in resource.tags]}
 
 
 def serialize_resource(
-    resource: Resource, *, pdf_data: ResourceAnnotations | None, pdf_file_url: str, pdf_state: str
+    resource: "Resource", *, pdf_data: ResourceAnnotations | None, pdf_file_url: str, pdf_state: str
 ) -> dict:
     return {
         **_core_fields(resource),
@@ -206,7 +206,7 @@ class ResourceSerializer:
         self._pdf_files = pdf_files
         self._pdf_library = pdf_library
 
-    def serialize(self, resource: Resource) -> dict:
+    def serialize(self, resource: "Resource") -> dict:
         pdf_file_url = self._pdf_files.pdf_file_url(resource)
         return serialize_resource(
             resource,

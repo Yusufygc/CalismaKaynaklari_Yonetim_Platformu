@@ -1,5 +1,6 @@
+from typing import TYPE_CHECKING
+
 from PySide6.QtCore import Property, QObject, Signal, Slot, QTimer
-from sqlalchemy.orm import Session
 
 from core.constants.appearance import SETTING_DARK
 from core.events import event_bus
@@ -24,8 +25,11 @@ from ui_qml.context import BridgeContext, Controllers
 from ui_qml.deep_links import DeepLinkRouter
 from ui_qml.saved_search_state import SavedSearchState
 
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
-def _resolve_controllers(session: Session | None, controllers: Controllers | None) -> Controllers:
+
+def _resolve_controllers(session: "Session | None", controllers: Controllers | None) -> Controllers:
     if controllers is not None:
         return controllers
     if session is None:
@@ -69,7 +73,7 @@ class QmlBridge(QObject):
 
     def __init__(
         self,
-        session: Session | None = None,
+        session: "Session | None" = None,
         controllers: Controllers | None = None,
         parent: QObject | None = None,
     ) -> None:

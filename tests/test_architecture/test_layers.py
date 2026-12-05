@@ -1,21 +1,16 @@
 """Katman ratchet'i (denetim bulgusu 16): QML koprusu ORM'e ve veritabani kutuphanesine dogrudan uzanmaz.
 
-Listedekiler bilincli istisnalar (oturum kuran baglam, ORM nesnesini sozluge ceviren serilestiriciler); yeni dosya
+Listedekiler bilincli istisnalar (oturum fabrikasi kuran baglam, durum enum'unu/etiketini calisirken kullananlar); yeni dosya
 eklenemez, listeden dusen dosya listeden de silinmelidir. Yalnizca tip icin gereken importlar `TYPE_CHECKING` altina.
 """
 
 ALLOWED_UI_IMPORTS = {
-    "ui_qml/bridge.py": {"sqlalchemy"},
     "ui_qml/bridges/library_bridge.py": {"models"},
-    "ui_qml/bridges/triage_bridge.py": {"models"},
     "ui_qml/context.py": {"sqlalchemy"},
-    "ui_qml/export_view.py": {"models"},
     "ui_qml/market_saver.py": {"models"},
     "ui_qml/models/resource_list_model.py": {"models"},
     "ui_qml/pdf_catalog.py": {"models"},
-    "ui_qml/pdf_files.py": {"models"},
     "ui_qml/resource_form.py": {"models"},
-    "ui_qml/serializers.py": {"models"},
 }
 
 

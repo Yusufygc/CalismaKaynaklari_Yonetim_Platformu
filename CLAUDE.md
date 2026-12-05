@@ -38,7 +38,8 @@ QML UI (qml/ views, components, theme)
 ## Hard Rules
 
 **Code principles:**
-- **SOLID:** Every class has single responsibility. Open/Closed: extend, don't modify. Use ABCs for Dependency Inversion.
+- **SOLID:** Every class has single responsibility. Open/Closed: extend, don't modify. Dependency Inversion via `typing.Protocol` only at boundaries that have a second implementation or a test fake (`pdfkit/app/ports.py`, `services/ports.py`); no ABC per repository.
+- **Metric ratchet:** `tests/test_architecture/` fails on any new or grown metric violation and on new `models`/`sqlalchemy` runtime imports in `ui_qml/` (see `docs/wiki/rules.md` §1).
 - **DRY:** No repeated logic. Common functions go to `utils/` or `helpers/`.
 - **No hacks:** "Works for now" shortcuts are forbidden. Every module must be testable and isolated when written.
 

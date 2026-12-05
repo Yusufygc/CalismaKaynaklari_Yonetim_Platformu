@@ -10,13 +10,7 @@ from typing import Any
 from PySide6.QtCore import Property, QCoreApplication, QObject, Signal, Slot
 
 from core.logger import log
-from models import Resource, ResourceStatus
-from services.linkedin_import_service import METADATA_KEY
-from services.triage_service import group_key, published_at
 from ui_qml.bridges.linkedin_bridge import DISMISSED_URNS_SETTING
-from utils.freshness import freshness
-
-_PREVIEW_LINES = 8
 
 
 class TriageBridge(QObject):
@@ -107,8 +101,7 @@ class TriageBridge(QObject):
     def start(self) -> None:
         self.finish()  # bitirilmeden ayrilinmis onceki oturumun kararlari kaybolmasin
         self._reset()
-        now = datetime.now(timezone.utc)
-        self._queue = [_card(resource, now) for resource in self._ctx.controllers.triage.inbox_queue()]
+        self._queue = self._ctx.controllers.triage.inbox_cards(datetime.now(timezone.utc))
         self._active = True
         self.changed.emit()
 
@@ -117,7 +110,7 @@ class TriageBridge(QObject):
         if self.done:
             return
         resource_id = self.current["id"]
-        if self._ctx.controllers.triage.set_status(resource_id, ResourceStatus.PLANNED):
+        if self._ctx.controllers.triage.keep(resource_id):
             self._history.append(("keep", resource_id))
         self._advance()
 
@@ -136,7 +129,7 @@ class TriageBridge(QObject):
             return
         action, resource_id = self._history.pop()
         if action == "keep":
-            self._ctx.controllers.triage.set_status(resource_id, ResourceStatus.INBOX)
+            self._ctx.controllers.triage.return_to_inbox(resource_id)
         else:
             self._pending_drops.discard(resource_id)
         # Grup atlamalari yuzunden karar verilen kart hemen geride olmayabilir: kartin kendisine don.
@@ -186,19 +179,3 @@ class TriageBridge(QObject):
         if deleted:
             self._ctx.user_settings.set(DISMISSED_URNS_SETTING, dismissed)
         return deleted
-
-
-def _card(resource: Resource, now: datetime) -> dict:
-    meta = (resource.extra_metadata or {}).get(METADATA_KEY) or {}
-    label, band = freshness(published_at(resource), now)
-    return {
-        "id": resource.id,
-        "title": resource.title or "",
-        "url": resource.url or "",
-        "site": group_key(resource),
-        "content": "\n".join((resource.content or "").splitlines()[:_PREVIEW_LINES]),
-        "author": meta.get("author") or "",
-        "postUrl": meta.get("post_url") or "",
-        "freshnessLabel": label,
-        "freshnessBand": band,
-    }

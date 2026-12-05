@@ -9,12 +9,15 @@ from core.exceptions import ResourceNotFoundError
 from models import Resource, ResourceStatus
 from repositories.resource_repo import ResourceFilter, ResourceRepository
 from services.linkedin_import_service import METADATA_KEY, LinkedInImportService
+from services.ports import ResourceStore
 from services.resource_service import ResourceService
 from services.schemas import ResourceUpdateSchema
+from utils.freshness import freshness
 from utils.linkedin_utils import activity_published_at
 
 POST_GROUP = "LinkedIn gönderisi"
 OTHER_GROUP = "diğer"
+PREVIEW_LINES = 8  # kartta gosterilen icerik satiri
 
 
 def _linkedin_meta(resource: Resource) -> dict:
@@ -40,9 +43,26 @@ def group_key(resource: Resource) -> str:
     return host.removeprefix("www.") or OTHER_GROUP
 
 
+def triage_card(resource: Resource, now: datetime) -> dict:
+    """Ayiklama karti (QML icin duz sozluk): site grubu, kisa icerik, LinkedIn yazari/gonderisi, tazelik."""
+    meta = _linkedin_meta(resource)
+    label, band = freshness(published_at(resource), now)
+    return {
+        "id": resource.id,
+        "title": resource.title or "",
+        "url": resource.url or "",
+        "site": group_key(resource),
+        "content": "\n".join((resource.content or "").splitlines()[:PREVIEW_LINES]),
+        "author": meta.get("author") or "",
+        "postUrl": meta.get("post_url") or "",
+        "freshnessLabel": label,
+        "freshnessBand": band,
+    }
+
+
 class TriageService:
-    def __init__(self, session: Session) -> None:
-        self._repo = ResourceRepository(session)
+    def __init__(self, session: Session, repo: ResourceStore | None = None) -> None:
+        self._repo = repo if repo is not None else ResourceRepository(session)
         self._resources = ResourceService(session)
 
     def set_status(self, resource_id: int, status: ResourceStatus) -> bool:
