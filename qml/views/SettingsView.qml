@@ -52,7 +52,7 @@ Item {
                 spacing: 16
 
                 Rectangle {
-                    width: 920
+                    width: Math.min(root.width - 48, 920)  // kucuk pencerede tasmasin
                     height: 36
                     radius: Theme.radiusSm
                     color: Theme.bgElevated
@@ -65,7 +65,7 @@ Item {
                         spacing: 4
 
                         Rectangle {
-                            width: (parent.width - 24) / 8
+                            width: (parent.width - 28) / 8
                             height: parent.height
                             radius: Theme.radiusXs
                             color: root.activeTab === 0 ? Theme.bgSurface : "transparent"
@@ -77,6 +77,7 @@ Item {
                                 spacing: 6
                                 AppIcon {
                                     anchors.verticalCenter: parent.verticalCenter
+                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
                                     name: "fa5s.folder"
                                     size: 11
                                     color: root.activeTab === 0 ? Theme.accentText : Theme.textSecondary
@@ -99,7 +100,7 @@ Item {
                         }
 
                         Rectangle {
-                            width: (parent.width - 24) / 8
+                            width: (parent.width - 28) / 8
                             height: parent.height
                             radius: Theme.radiusXs
                             color: root.activeTab === 1 ? Theme.bgSurface : "transparent"
@@ -111,6 +112,7 @@ Item {
                                 spacing: 6
                                 AppIcon {
                                     anchors.verticalCenter: parent.verticalCenter
+                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
                                     name: "fa5s.tag"
                                     size: 11
                                     color: root.activeTab === 1 ? Theme.accentText : Theme.textSecondary
@@ -134,7 +136,7 @@ Item {
 
                         Rectangle {
                             objectName: "vaultTab"
-                            width: (parent.width - 24) / 8
+                            width: (parent.width - 28) / 8
                             height: parent.height
                             radius: Theme.radiusXs
                             color: root.activeTab === 2 ? Theme.bgSurface : "transparent"
@@ -146,6 +148,7 @@ Item {
                                 spacing: 6
                                 AppIcon {
                                     anchors.verticalCenter: parent.verticalCenter
+                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
                                     name: "fa5s.gem"
                                     size: 11
                                     color: root.activeTab === 2 ? Theme.accentText : Theme.textSecondary
@@ -169,7 +172,7 @@ Item {
 
                         Rectangle {
                             objectName: "metadataTab"
-                            width: (parent.width - 24) / 8
+                            width: (parent.width - 28) / 8
                             height: parent.height
                             radius: Theme.radiusXs
                             color: root.activeTab === 3 ? Theme.bgSurface : "transparent"
@@ -181,6 +184,7 @@ Item {
                                 spacing: 6
                                 AppIcon {
                                     anchors.verticalCenter: parent.verticalCenter
+                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
                                     name: "fa5s.id-card"
                                     size: 11
                                     color: root.activeTab === 3 ? Theme.accentText : Theme.textSecondary
@@ -204,7 +208,7 @@ Item {
 
                         Rectangle {
                             objectName: "matrixSettingsTab"
-                            width: (parent.width - 24) / 8
+                            width: (parent.width - 28) / 8
                             height: parent.height
                             radius: Theme.radiusXs
                             color: root.activeTab === 4 ? Theme.bgSurface : "transparent"
@@ -216,6 +220,7 @@ Item {
                                 spacing: 6
                                 AppIcon {
                                     anchors.verticalCenter: parent.verticalCenter
+                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
                                     name: "fa5s.table"
                                     size: 11
                                     color: root.activeTab === 4 ? Theme.accentText : Theme.textSecondary
@@ -239,7 +244,7 @@ Item {
 
                         Rectangle {
                             objectName: "appearanceTab"
-                            width: (parent.width - 24) / 8
+                            width: (parent.width - 28) / 8
                             height: parent.height
                             radius: Theme.radiusXs
                             color: root.activeTab === 5 ? Theme.bgSurface : "transparent"
@@ -251,6 +256,7 @@ Item {
                                 spacing: 6
                                 AppIcon {
                                     anchors.verticalCenter: parent.verticalCenter
+                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
                                     name: "fa5s.palette"
                                     size: 11
                                     color: root.activeTab === 5 ? Theme.accentText : Theme.textSecondary
@@ -274,7 +280,7 @@ Item {
 
                         Rectangle {
                             objectName: "updateTab"
-                            width: (parent.width - 24) / 8
+                            width: (parent.width - 28) / 8
                             height: parent.height
                             radius: Theme.radiusXs
                             color: root.activeTab === 6 ? Theme.bgSurface : "transparent"
@@ -286,6 +292,7 @@ Item {
                                 spacing: 6
                                 AppIcon {
                                     anchors.verticalCenter: parent.verticalCenter
+                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
                                     name: "fa5s.sync-alt"
                                     size: 11
                                     color: root.activeTab === 6 ? Theme.accentText : Theme.textSecondary
@@ -309,7 +316,7 @@ Item {
 
                         Rectangle {
                             objectName: "linkedInTab"
-                            width: (parent.width - 24) / 8
+                            width: (parent.width - 28) / 8
                             height: parent.height
                             radius: Theme.radiusXs
                             color: root.activeTab === 7 ? Theme.bgSurface : "transparent"
@@ -321,6 +328,7 @@ Item {
                                 spacing: 6
                                 AppIcon {
                                     anchors.verticalCenter: parent.verticalCenter
+                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
                                     name: "fa5b.linkedin"
                                     size: 11
                                     color: root.activeTab === 7 ? Theme.accentText : Theme.textSecondary
