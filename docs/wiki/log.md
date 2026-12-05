@@ -5,7 +5,7 @@ En yeni girdi her zaman en üstte olmalıdır.
 ---
 
 ## [2026-12-06] FEAT | Eski sürüm kalıntısı bırakmama
-- Kurulum: `[InstallDelete]` yalnız `{app}\_internal`'ı yeniler (kullanıcı verisi `%APPDATA%\PKM`). Güncelleme: `cleanup_update_dir` açılışta ve her indirme öncesi `%TEMP%\KaynakYonetimPlatformuUpdate`'te yalnız yeni kurulum dosyası + `install.log` bırakır. Geliştirici: `prune_old_installers`, `launch_check` `proc.wait`. Hepsi testli. Yükseltme artık testi (eski sürümü kurup üstüne yenisi) yapılmadı. Bkz. [[exe_dagitim_ve_guncelleme]].
+- Kurulum: `[InstallDelete]` yalnız `{app}\_internal`'ı yeniler (kullanıcı verisi `%APPDATA%\PKM`). Güncelleme: `cleanup_update_dir` açılışta ve her indirme öncesi `%TEMP%\KaynakYonetimPlatformuUpdate`'te yalnız yeni kurulum dosyası + `install.log` bırakır. Geliştirici: `prune_old_installers`, `launch_check` `proc.wait`. Hepsi testli. Yükseltme artık testi v1.0.0 → v1.0.2 ile yapıldı ve geçti (yapay artık silindi, kök dosyası durdu). Bkz. [[exe_dagitim_ve_guncelleme]].
 
 ---
 
