@@ -42,7 +42,8 @@ Item {
                 anchors.left: parent.left
                 anchors.leftMargin: 24
                 anchors.verticalCenter: parent.verticalCenter
-                width: 280
+                // Kucuk pencerede sagdaki dugmeleri ortmesin: kategori kutusuna en az 110 px birakarak daralir.
+                width: Math.max(140, Math.min(280, rightActionsRow.x - 24 - 6 - 32 - 12 - 110 - 24))
                 placeholder: "Kaynaklarda ara (başlık, not veya URL)..."
                 // Yazarken her tuşta değil, duraklayınca süzülür (liste ve PDF içi arama her seferinde yeniden kurulmasın)
                 onSearchChanged: function(q) {
@@ -177,7 +178,7 @@ Item {
                 anchors.leftMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
                 height: 32
-                width: 220
+                width: Math.max(110, Math.min(220, rightActionsRow.x - x - 12))
                 radius: Theme.radiusSm
                 color: categoryPopup.visible ? Theme.accentSubtle : (dropdownMouse.containsMouse ? Theme.bgHover : Theme.bgSurface)
                 border.width: 1

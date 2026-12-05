@@ -99,3 +99,11 @@ def test_long_card_keeps_decisions_on_screen(qapp, session, monkeypatch):
     bottom = keep.mapToScene(QPointF(0, keep.height())).y()
     assert keep.isVisible() and bottom <= window.height()
     assert engine.captured_warnings == []
+
+def test_triage_button_not_covered_in_small_window(qapp, session, monkeypatch):
+    """960x600'de kategori kutusu sagdaki Ayikla dugmesini ortmemeli; tiklayinca ayiklama acilir."""
+    bridge, _ids = _bridge(session, monkeypatch, 1)
+    engine, window = open_window(qapp, bridge, "showcase", width=960, height=600)
+    click(qapp, window, _button(window))
+    assert bridge.currentView == "triage"
+    assert engine.captured_warnings == []
