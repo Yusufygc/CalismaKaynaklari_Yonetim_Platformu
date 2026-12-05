@@ -36,3 +36,15 @@ def test_console_stream_tolerates_a_missing_stdout(monkeypatch):
     assert logger_module._console_stream() is None
     plain = object()
     assert logger_module._console_stream(plain) is plain  # reconfigure'u olmayan akis oldugu gibi kalir
+
+
+def test_tests_never_write_to_the_real_app_log():
+    """Testlerin bilerek urettigi hatalar ("ag yok" vb.) kullanicinin gercek %APPDATA%\PKM\app.log'una dusmesin."""
+    from pathlib import Path
+
+    from core.paths import user_data_dir
+
+    real_dir = user_data_dir().resolve()
+    log_file = Path(logger_module._file_handler.baseFilename).resolve()
+
+    assert real_dir not in log_file.parents

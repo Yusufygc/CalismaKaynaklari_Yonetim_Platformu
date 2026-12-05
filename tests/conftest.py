@@ -1,6 +1,14 @@
+import logging
 import os
+import shutil
+import tempfile
 
-import pytest
+# core.logger ice aktarilirken log dosyasini acar: ilk importtan ONCE ayarlanmali, yoksa testlerin bilerek
+# urettigi hatalar kullanicinin gercek %APPDATA%\PKM\app.log'una yazilir. Klasor oturum sonunda silinir.
+_LOG_DIR = tempfile.mkdtemp(prefix="pkm_test_log_")
+os.environ["LOG_FILE"] = os.path.join(_LOG_DIR, "app.log")
+
+import pytest  # noqa: E402
 from PySide6.QtWidgets import QApplication
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
@@ -60,3 +68,12 @@ def session():
         db_session.close()
         Base.metadata.drop_all(engine)
         engine.dispose()
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """Gecici log klasorunu sil: once dosyayi acik tutan handler'lar kapanir (Windows'ta acik dosya silinemez,
+    `ignore_errors` bunu sessizce yutardi)."""
+    logging.shutdown()
+    shutil.rmtree(_LOG_DIR, ignore_errors=True)
+    if os.path.exists(_LOG_DIR):
+        print(f"\n[UYARI] Gecici test log klasoru silinemedi: {_LOG_DIR}")
