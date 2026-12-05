@@ -238,10 +238,10 @@ class UpdateBridge(QObject):
     def openDownloadFolder(self) -> None:
         """İndirilen kurulum dosyasını Windows Gezgini'nde seçili gösterir."""
         if self._downloaded_installer and self._downloaded_installer.exists():
-            subprocess.run(["explorer.exe", f"/select,{self._downloaded_installer}"])
+            subprocess.Popen(["explorer.exe", f"/select,{self._downloaded_installer}"])  # GUI thread beklemesin
         else:
             folder = update_download_dir()
-            subprocess.run(["explorer.exe", str(folder)])
+            subprocess.Popen(["explorer.exe", str(folder)])
 
     # ── Dahili İşleyiciler ─────────────────────────────────────────────────────
 

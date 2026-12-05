@@ -28,6 +28,11 @@ def _library_stats(resources: list) -> dict:
     }
 
 
+def _positive_id(value: str) -> int | None:
+    """QML'den gelen kimlik metni; bos, "0" ya da sayisal olmayan deger filtre yok demektir."""
+    return int(value) if value and value.isdigit() and value != "0" else None
+
+
 class LibraryBridge(QObject):
     """Kaynak kutuphanesi: vitrin listesi/filtreleri, detay cekmecesi, kaynak ekleme-duzenleme-silme,
     yerel PDF iceri aktarma ve istatistikler."""
@@ -188,8 +193,8 @@ class LibraryBridge(QObject):
         status_str: str,
         favorite_only: bool,
     ) -> None:
-        category_id = int(category_id_str) if category_id_str and category_id_str != "0" else None
-        tag_id = int(tag_id_str) if tag_id_str and tag_id_str != "0" else None
+        category_id = _positive_id(category_id_str)
+        tag_id = _positive_id(tag_id_str)
         status = None
         if status_str and status_str != "ALL":
             status = ResourceStatus.__members__.get(status_str)

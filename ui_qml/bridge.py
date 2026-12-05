@@ -29,7 +29,7 @@ class QmlBridge(QObject):
     """Python backend ile QML arasindaki kok kopru (composition root).
 
     Yalnizca uygulama kabugunu (tema, sade mod, aktif sayfa, tek toast kanali) tasir; is alanlari
-    dort alt-bridge'e bolunmustur ve QML'e sabit property olarak sunulur:
+    alanina gore alt-bridge'lere bolunmustur ve QML'e sabit property olarak sunulur:
 
     - `bridge.library`  -- kaynak listesi/filtre, detay cekmecesi, kaynak ekle-duzenle-sil, PDF iceri aktarma
     - `bridge.reader`   -- okuyucuyu ac/kapat, PDF indirme/anahat, Markdown disa aktarim
@@ -45,6 +45,9 @@ class QmlBridge(QObject):
     - `bridge.discovery` -- Market kart kesfi (referans/atif/benzer/yazar) ve kutuphaneden oneriler
     - `bridge.searches` -- kayitli aramalar ve yeni yayin takibi
     - `bridge.settings` -- kategori ve etiket yonetimi
+    - `bridge.update`   -- surum denetimi, kurulum indirme/baslatma
+    - `bridge.linkedin` -- LinkedIn kaydedilenler senkronu
+    - `bridge.triage`   -- Gelen Kutusu ayiklama oturumu
 
     Alt-bridge'ler birbirini dogrudan cagirmaz; kaynak/kategori/etiket degisiklikleri `core.events.event_bus`
     uzerinden akar. Bagimliliklar `BridgeContext` ile (DI) verilir.

@@ -53,3 +53,9 @@ def test_an_empty_keyword_or_a_failing_content_search_never_breaks_the_list(brid
     _filter(bridge, "belge")  # baslik eslesmesi yine calisir
     assert _count(bridge) == 1
     QTest.qWait(10)
+
+
+def test_apply_filter_ignores_non_numeric_ids(bridge):
+    """QML'den bozuk kimlik gelirse ValueError yerine o suzgec yok sayilir."""
+    bridge.library.applyFilter("", "abc", "-1", "ALL", False)
+    assert bridge.library.filters["category_id"] is None and bridge.library.filters["tag_ids"] is None

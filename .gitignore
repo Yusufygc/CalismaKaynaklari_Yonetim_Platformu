@@ -74,3 +74,9 @@ docs/*
 # === Test kapsami ===
 .coverage
 htmlcov/
+
+# === Yerel calisma dosyalari (kisisel yol / gecici gorev listesi) ===
+verify.py
+tasks.json
+tasks/
+*_TODO.txt
