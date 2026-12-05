@@ -12,7 +12,7 @@ pytestmark = pytest.mark.usefixtures("fake_dns")
 def _extract_metadata(monkeypatch, html: str) -> dict:
     """`requests.get`i verilen HTML'i donduren sahteyle degistirip ornek sayfanin metadatasini cikarir."""
     monkeypatch.setattr(
-        "services.scraper_service.requests.get",
+        "core.net_utils.guarded_get",
         lambda *args, **kwargs: FakeResponse(html),
     )
     return ScraperService().extract_metadata("https://example.com/page")
@@ -68,7 +68,7 @@ def test_extract_metadata_returns_youtube_fallback_on_request_error(monkeypatch)
     def _raise_timeout(*args, **kwargs):
         raise requests.Timeout("timeout")
 
-    monkeypatch.setattr("services.scraper_service.requests.get", _raise_timeout)
+    monkeypatch.setattr("core.net_utils.guarded_get", _raise_timeout)
 
     assert ScraperService().extract_metadata("https://youtu.be/abc123") == {
         "thumbnail": "https://img.youtube.com/vi/abc123/hqdefault.jpg",
@@ -81,14 +81,14 @@ def test_extract_metadata_returns_empty_dict_on_request_error(monkeypatch):
     def _raise_timeout(*args, **kwargs):
         raise requests.Timeout("timeout")
 
-    monkeypatch.setattr("services.scraper_service.requests.get", _raise_timeout)
+    monkeypatch.setattr("core.net_utils.guarded_get", _raise_timeout)
 
     assert ScraperService().extract_metadata("https://example.com") == {}
 
 
 def test_extract_metadata_returns_empty_dict_for_html_without_metadata(monkeypatch):
     monkeypatch.setattr(
-        "services.scraper_service.requests.get",
+        "core.net_utils.guarded_get",
         lambda *args, **kwargs: FakeResponse("<html><head></head></html>"),
     )
 
@@ -108,7 +108,7 @@ def _refuse_network_call(*args, **kwargs):
     ],
 )
 def test_extract_metadata_blocks_internal_addresses(monkeypatch, resolved_ip):
-    monkeypatch.setattr("services.scraper_service.requests.get", _refuse_network_call)
+    monkeypatch.setattr("core.net_utils.guarded_get", _refuse_network_call)
     monkeypatch.setattr(
         "core.net_utils.socket.getaddrinfo",
         lambda host, *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (resolved_ip, 0))],
@@ -133,7 +133,7 @@ def test_extract_metadata_blocks_redirect_to_internal_address(monkeypatch):
             return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 0))]
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
 
-    monkeypatch.setattr("services.scraper_service.requests.get", _fake_get)
+    monkeypatch.setattr("core.net_utils.guarded_get", _fake_get)
     monkeypatch.setattr("core.net_utils.socket.getaddrinfo", _fake_getaddrinfo)
 
     assert ScraperService().extract_metadata("https://external.example/start") == {}
@@ -145,13 +145,13 @@ def test_extract_metadata_stops_after_max_redirects(monkeypatch):
         n = int(url.rsplit("/", 1)[-1])
         return FakeRedirectResponse(f"https://external.example/{n + 1}")
 
-    monkeypatch.setattr("services.scraper_service.requests.get", _fake_get)
+    monkeypatch.setattr("core.net_utils.guarded_get", _fake_get)
 
     assert ScraperService().extract_metadata("https://external.example/0") == {}
 
 
 def test_extract_metadata_blocks_when_dns_resolution_fails(monkeypatch):
-    monkeypatch.setattr("services.scraper_service.requests.get", _refuse_network_call)
+    monkeypatch.setattr("core.net_utils.guarded_get", _refuse_network_call)
 
     def _raise_gaierror(host, *args, **kwargs):
         raise socket.gaierror("cozumlenemedi")

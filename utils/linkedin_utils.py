@@ -8,7 +8,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from core.logger import log
-from core.net_utils import is_blocked_host
+from core.net_utils import guarded_get, is_blocked_host
 from utils.url_utils import normalize_url
 
 _ACTIVITY_URN = re.compile(r"urn:li:activity:(\d+)")
@@ -91,7 +91,7 @@ def resolve_short_link(url: str, *, requester: Callable[..., Any] | None = None,
     """
     if _host(url) != _SHORT_HOST:
         return url
-    get = requester or requests.get
+    get = requester or guarded_get
     current = url
     try:
         for _ in range(max_hops):

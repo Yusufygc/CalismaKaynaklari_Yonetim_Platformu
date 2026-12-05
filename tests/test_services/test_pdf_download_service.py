@@ -40,7 +40,7 @@ def test_stream_fetch_requests_with_stream_enabled(monkeypatch):
         seen.update(kwargs)
         return _Response()
 
-    monkeypatch.setattr("services.pdf_download_service.requests.get", _get)
+    monkeypatch.setattr("core.net_utils.guarded_get", _get)
 
     assert stream_fetch("https://example.com/x.pdf") is not None
     assert seen["stream"] is True and seen["allow_redirects"] is False
@@ -50,7 +50,7 @@ def test_stream_fetch_propagates_network_errors(monkeypatch):
     def _boom(*a, **k):
         raise requests.ConnectionError("down")
 
-    monkeypatch.setattr("services.pdf_download_service.requests.get", _boom)
+    monkeypatch.setattr("core.net_utils.guarded_get", _boom)
 
     with pytest.raises(requests.ConnectionError):
         stream_fetch("https://example.com/x.pdf")
@@ -65,6 +65,6 @@ def test_stream_fetch_blocks_internal_addresses(monkeypatch):
     def _refuse(*a, **k):
         raise AssertionError("ic ag'a istek atilmamali")
 
-    monkeypatch.setattr("services.pdf_download_service.requests.get", _refuse)
+    monkeypatch.setattr("core.net_utils.guarded_get", _refuse)
 
     assert stream_fetch("http://internal.example/x.pdf") is None

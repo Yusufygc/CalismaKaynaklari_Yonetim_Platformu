@@ -11,7 +11,7 @@ pytestmark = pytest.mark.usefixtures("fake_dns")
 
 def test_extract_full_text_returns_extracted_html(monkeypatch):
     monkeypatch.setattr(
-        "services.article_extraction_service.requests.get",
+        "core.net_utils.guarded_get",
         lambda *args, **kwargs: FakeResponse("<html><body><h1>B</h1><p>Metin</p></body></html>"),
     )
     monkeypatch.setattr(
@@ -32,7 +32,7 @@ def test_extract_full_text_requests_html_output(monkeypatch):
         return "<p>Makale govde metni.</p>"
 
     monkeypatch.setattr(
-        "services.article_extraction_service.requests.get",
+        "core.net_utils.guarded_get",
         lambda *args, **kwargs: FakeResponse("<html><body><p>x</p></body></html>"),
     )
     monkeypatch.setattr("services.article_extraction_service.trafilatura.extract", _fake_extract)
@@ -50,7 +50,7 @@ def test_extract_full_text_passes_configured_timeout(monkeypatch):
         captured.update(kwargs)
         return FakeResponse("<html><body><p>x</p></body></html>")
 
-    monkeypatch.setattr("services.article_extraction_service.requests.get", _fake_get)
+    monkeypatch.setattr("core.net_utils.guarded_get", _fake_get)
     monkeypatch.setattr(
         "services.article_extraction_service.trafilatura.extract",
         lambda downloaded, **kwargs: "<p>Makale govde metni.</p>",
@@ -69,7 +69,7 @@ def test_extract_full_text_returns_none_on_http_error(monkeypatch):
             raise requests.HTTPError("404")
 
     monkeypatch.setattr(
-        "services.article_extraction_service.requests.get",
+        "core.net_utils.guarded_get",
         lambda *args, **kwargs: _FailingResponse(),
     )
 
@@ -80,7 +80,7 @@ def test_extract_full_text_returns_none_on_exception(monkeypatch):
     def _raise(*args, **kwargs):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr("services.article_extraction_service.requests.get", _raise)
+    monkeypatch.setattr("core.net_utils.guarded_get", _raise)
 
     assert ArticleExtractionService().extract_full_text("https://example.com/article") is None
 
@@ -89,7 +89,7 @@ def test_extract_full_text_blocks_internal_addresses(monkeypatch):
     def _refuse_network_call(*args, **kwargs):
         raise AssertionError("requests.get cagrilmamali - SSRF korumasi engellemeliydi")
 
-    monkeypatch.setattr("services.article_extraction_service.requests.get", _refuse_network_call)
+    monkeypatch.setattr("core.net_utils.guarded_get", _refuse_network_call)
     monkeypatch.setattr(
         "core.net_utils.socket.getaddrinfo",
         lambda host, *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 0))],
@@ -107,7 +107,7 @@ def test_extract_full_text_follows_redirect_and_rechecks_ssrf(monkeypatch):
             return FakeRedirectResponse("https://example.com/final")
         return FakeResponse("<html><body><p>x</p></body></html>", url=url)
 
-    monkeypatch.setattr("services.article_extraction_service.requests.get", _fake_get)
+    monkeypatch.setattr("core.net_utils.guarded_get", _fake_get)
     monkeypatch.setattr(
         "services.article_extraction_service.trafilatura.extract",
         lambda downloaded, **kwargs: "<p>Makale govde metni.</p>",
@@ -121,7 +121,7 @@ def test_extract_full_text_follows_redirect_and_rechecks_ssrf(monkeypatch):
 
 def test_extract_full_text_extracts_pdf_pages_with_page_numbers(monkeypatch):
     monkeypatch.setattr(
-        "services.article_extraction_service.requests.get",
+        "core.net_utils.guarded_get",
         lambda *args, **kwargs: FakeResponse(content=build_text_pdf(["Birinci   sayfa   metni."])),
     )
 
@@ -133,7 +133,7 @@ def test_extract_full_text_extracts_pdf_pages_with_page_numbers(monkeypatch):
 def test_extract_full_text_treats_pdf_extension_as_pdf_not_html(monkeypatch):
     """`.pdf` uzantili URL trafilatura'ya (HTML) verilmez; bozuk icerik sessizce None olur."""
     monkeypatch.setattr(
-        "services.article_extraction_service.requests.get",
+        "core.net_utils.guarded_get",
         lambda *args, **kwargs: FakeResponse(
             content=b"not-actually-pdf-bytes-but-url-ends-in-pdf",
             url="https://example.com/paper.pdf",
@@ -152,7 +152,7 @@ def test_extract_full_text_reads_local_pdf_without_network(tmp_path, monkeypatch
     def _refuse_network_call(*args, **kwargs):
         raise AssertionError("Yerel PDF icin ag istegi atilmamali")
 
-    monkeypatch.setattr("services.article_extraction_service.requests.get", _refuse_network_call)
+    monkeypatch.setattr("core.net_utils.guarded_get", _refuse_network_call)
     pdf_path = write_text_pdf(tmp_path / "makale.pdf", ["Yerel sayfa metni."])
 
     result = ArticleExtractionService().extract_full_text(pdf_path.as_uri())
@@ -176,7 +176,7 @@ def test_extract_full_text_sanitizes_lone_surrogates_from_broken_pdf_fonts(monke
         lambda content: ["bozuk font " + chr(0xD835) + " sembolu"],
     )
     monkeypatch.setattr(
-        "services.article_extraction_service.requests.get",
+        "core.net_utils.guarded_get",
         lambda *args, **kwargs: FakeResponse(content=b"%PDF-1.4 fake pdf bytes"),
     )
 
@@ -190,7 +190,7 @@ def test_extract_full_text_sanitizes_lone_surrogates_from_broken_pdf_fonts(monke
 def test_a_pdf_served_from_a_page_url_is_detected_as_pdf_and_reflowed(monkeypatch):
     """DergiPark gibi sitelerde `.pdf` uzantisi olmayan adres dogrudan PDF dosyasi verebilir."""
     monkeypatch.setattr(
-        "services.article_extraction_service.requests.get",
+        "core.net_utils.guarded_get",
         lambda *args, **kwargs: FakeResponse(content=build_text_pdf(["Birinci cumle burada biter.", "Ikinci cumle devam eder."]), url="https://dergipark.org.tr/tr/download/article-file/1"),
     )
     service = ArticleExtractionService()
@@ -202,7 +202,7 @@ def test_a_pdf_served_from_a_page_url_is_detected_as_pdf_and_reflowed(monkeypatc
 
 
 def test_a_normal_html_page_is_not_flagged_as_pdf(monkeypatch):
-    monkeypatch.setattr("services.article_extraction_service.requests.get", lambda *args, **kwargs: FakeResponse(text="<html></html>"))
+    monkeypatch.setattr("core.net_utils.guarded_get", lambda *args, **kwargs: FakeResponse(text="<html></html>"))
     monkeypatch.setattr("services.article_extraction_service.trafilatura.extract", lambda *args, **kwargs: "<p>metin</p>")
     service = ArticleExtractionService()
 

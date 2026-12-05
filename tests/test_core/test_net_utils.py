@@ -102,3 +102,36 @@ def test_safe_http_get_stops_at_redirect_to_other_scheme(monkeypatch):
 
     assert net_utils.safe_http_get("https://example.com/", requester=requester) is None
     assert calls == ["https://example.com/"]
+
+@pytest.fixture
+def local_server():
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"ic ag")
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}/"
+    server.shutdown()
+
+
+def test_dns_rebinding_blocked_at_connect(monkeypatch, local_server):
+    # On denetim "dis ag" dese bile (rebinding), baglanilan gercek IP loopback: istek gonderilmez.
+    monkeypatch.setattr(net_utils, "is_blocked_host", lambda url: False)
+    monkeypatch.setenv("NO_PROXY", "*")
+    with pytest.raises(net_utils.requests.ConnectionError):
+        net_utils.safe_http_get(local_server)
+
+
+def test_guarded_get_allows_permitted_peer(monkeypatch, local_server):
+    monkeypatch.setattr(net_utils, "_is_blocked_ip", lambda address: False)
+    monkeypatch.setenv("NO_PROXY", "*")
+    assert net_utils.guarded_get(local_server, timeout=5).text == "ic ag"

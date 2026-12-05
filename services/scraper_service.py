@@ -55,7 +55,6 @@ class ScraperService:
             timeout=self._TIMEOUT_SECONDS,
             max_redirects=self._MAX_REDIRECTS,
             headers=self._HEADERS,
-            requester=requests.get,
         )
 
     def _parse_html(self, html: str, base_url: str) -> dict:

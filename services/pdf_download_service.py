@@ -1,4 +1,3 @@
-from functools import partial
 from urllib.parse import urlparse
 
 import requests
@@ -41,5 +40,5 @@ def stream_fetch(url: str) -> requests.Response | None:
         timeout=_TIMEOUT_SECONDS,
         max_redirects=_MAX_REDIRECTS,
         headers=_HEADERS,
-        requester=partial(requests.get, stream=True),
+        stream=True,
     )

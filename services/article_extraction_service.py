@@ -107,5 +107,4 @@ class ArticleExtractionService:
             timeout=_TIMEOUT_SECONDS,
             max_redirects=_MAX_REDIRECTS,
             headers=_HEADERS,
-            requester=requests.get,
         )
