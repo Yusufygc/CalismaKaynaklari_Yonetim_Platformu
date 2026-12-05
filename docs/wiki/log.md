@@ -4,6 +4,12 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-05] FIX | Denetim: sessiz except'ler (17) ve DNS rebinding (18b)
+- 17: 97 geniş `except` tarandı; log ya da raise içermeyen yalnızca iki blok vardı (`IndexService.available`, `UpdateBridge` SAC yeniden denemesi), ikisi de artık `log.warning`. Diğer adaylar hatayı çağırana iletiyor ya da çağrılan yerde log'luyor. Geniş `except`'leri özel istisnalara çevirmek ayrı iş.
+- 18b: `core/net_utils.guarded_get` bağlantı anında karşı IP'yi denetliyor; `safe_http_get` ve `resolve_short_link` varsayılan olarak kullanıyor. Bkz. [[core_servisler]].
+
+---
+
 ## [2026-12-05] FIX | Denetim: küçük paket (13, 18a, 19, 15 döngüsel importlar)
 - 13 yeniden üretilemedi: PySide 6.11 bağlı metotları zayıf tutuyor, `LibraryIndexCache` sahibi gidince toplanıyor. Kod değişmedi, test eklendi.
 - 18a: `safe_http_get` http/https dışı şemaya (yönlendirme sonrası da) gitmiyor. DNS rebinding açık. Bkz. [[core_servisler]].
