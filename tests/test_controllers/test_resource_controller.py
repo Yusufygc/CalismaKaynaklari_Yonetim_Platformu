@@ -56,3 +56,13 @@ def test_toggle_pin_flips_value_and_emits_resource_updated(qapp, session):
 
         assert received == [(resource.id,)]
         assert controller.get_resource(resource.id).is_pinned is True
+
+
+def test_merge_metadata_keeps_other_keys_and_skips_missing_resource(qapp, session):
+    controller = ResourceController(session)
+    resource = controller.add_resource({"title": "PDF", "extra_metadata": {"doi": "10.1/x"}})
+
+    merged = controller.merge_metadata(resource.id, {"local_pdf": "C:/a.pdf"})
+
+    assert merged.extra_metadata == {"doi": "10.1/x", "local_pdf": "C:/a.pdf"}
+    assert controller.merge_metadata(999, {"local_pdf": "x"}) is None

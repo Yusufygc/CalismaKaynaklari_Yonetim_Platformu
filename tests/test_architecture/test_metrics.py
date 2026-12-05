@@ -5,7 +5,6 @@ ki kazanilan zemin geri kaybedilmesin. Esikler `scripts/code_metrics.py::THRESHO
 """
 
 ALLOWED = {
-    "main.py:main": {"func_lines": 52},
     "pdfkit/app/annotations.py:AnnotationService": {"methods": 26},
     "pdfkit/app/synthesis.py:SynthesisService._rows_of": {"cc": 11},
     "pdfkit/domain/anchoring.py:_resolve_segment": {"cc": 11},
@@ -21,12 +20,10 @@ ALLOWED = {
     "services/resource_service.py:ResourceService": {"methods": 22},
     "services/update_service.py:UpdateService.check_for_update": {"cc": 12},
     "ui_qml/bridge.py:QmlBridge": {"methods": 30},
-    "ui_qml/bridge.py:QmlBridge.__init__": {"func_lines": 51},
     "ui_qml/bridges/library_bridge.py:LibraryBridge": {"methods": 26},
     "ui_qml/bridges/library_bridge.py:LibraryBridge.saveResource": {"cc": 13},
     "ui_qml/bridges/linkedin_bridge.py:LinkedInBridge": {"methods": 21},
-    "ui_qml/bridges/reader_bridge.py:ReaderBridge": {"class_lines": 351, "methods": 31},
-    "ui_qml/bridges/reader_bridge.py:ReaderBridge.openReader": {"cc": 14},
+    "ui_qml/bridges/reader_bridge.py:ReaderBridge": {"methods": 31},
     "ui_qml/bridges/synthesis_bridge.py:SynthesisBridge": {"methods": 34},
     "ui_qml/bridges/triage_bridge.py:TriageBridge": {"methods": 22},
     "ui_qml/bridges/update_bridge.py:UpdateBridge": {"methods": 32},

@@ -17,7 +17,10 @@ _SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
 
 
 def production_files() -> list[str]:
-    tracked = subprocess.check_output(["git", "ls-files", "*.py"], cwd=ROOT, text=True).split()
+    # Henuz eklenmemis yeni dosyalar da olculur: asim commit'ten once yakalansin.
+    tracked = subprocess.check_output(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.py"], cwd=ROOT, text=True
+    ).split()
     return [f for f in tracked if not f.startswith(EXCLUDED_DIRS) and not f.startswith("build_")]
 
 

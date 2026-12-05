@@ -51,19 +51,28 @@ def polygon_bounds(polygons: list) -> dict:
 
 
 def _locate_uid(page: int, ann_uid: str, model, notes, session) -> dict | None:
-    found = model.find_by_uid(ann_uid)
-    if found:
-        annotation, rect = found
-        where = annotation.page if annotation.page is not None else max(page, 0)
-        y = max(rect[1] - JUMP_MARGIN, 0.0) if rect else 0.0
-        return {"page": where, "x": 0.0, "y": y, "annotationId": annotation.id}
-    note = next((n for n in notes.all_notes() if n.uid == ann_uid), None)
-    if note:
-        return {"page": note.page, "x": 0.0, "y": max(note.y - JUMP_MARGIN, 0.0), "annotationId": 0}
-    term = next((t for t in session.terms if t.uid == ann_uid and t.segments), None)
-    if term:
-        return {"page": term.segments[0].page, "x": 0.0, "y": 0.0, "annotationId": 0}
-    return None
+    return (
+        _annotation_target(page, model.find_by_uid(ann_uid))
+        or _note_target(next((n for n in notes.all_notes() if n.uid == ann_uid), None))
+        or _term_target(next((t for t in session.terms if t.uid == ann_uid and t.segments), None))
+    )
+
+
+def _annotation_target(page: int, found) -> dict | None:
+    if not found:
+        return None
+    annotation, rect = found
+    where = annotation.page if annotation.page is not None else max(page, 0)
+    y = max(rect[1] - JUMP_MARGIN, 0.0) if rect else 0.0
+    return {"page": where, "x": 0.0, "y": y, "annotationId": annotation.id}
+
+
+def _note_target(note) -> dict | None:
+    return {"page": note.page, "x": 0.0, "y": max(note.y - JUMP_MARGIN, 0.0), "annotationId": 0} if note else None
+
+
+def _term_target(term) -> dict | None:
+    return {"page": term.segments[0].page, "x": 0.0, "y": 0.0, "annotationId": 0} if term else None
 
 
 def _page_target(page: int, find: str, session, find_position: FindPosition) -> dict:

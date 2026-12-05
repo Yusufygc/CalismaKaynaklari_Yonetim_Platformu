@@ -7,16 +7,37 @@ from PySide6.QtGui import QDesktopServices
 
 from core.constants.strings import AppStrings
 from core.events import event_bus
-from core.logger import log
 from services.export_service import ExportService
 from ui_qml.bridges.library_bridge import LibraryBridge
 from ui_qml.context import BridgeContext
 from ui_qml.export_view import export_view
 from ui_qml.file_export import write_export
+from ui_qml.link_opener import open_external_link, open_resource_url
+from ui_qml.open_access import OpenAccessFinder
 from utils.doi_utils import doi_from_url, normalize_doi
 from utils.html_highlights import apply_highlights
-from utils.url_utils import LOCAL_OPEN_EXTENSIONS, detect_category_name, is_safe_external_link, is_video_url
-from workers import OpenAccessWorker, PdfOutlineWorker
+from utils.url_utils import detect_category_name, is_video_url
+from workers import PdfOutlineWorker
+
+
+def _text_state(has_text: bool, open_access: str | None, extraction: str | None) -> str:
+    """Metin okuyucusunun icerik durumu; metin yoksa acik erisim aramasi cikarimdan once gelir."""
+    if has_text:
+        return "ready"
+    if open_access == "searching":
+        return "searching"
+    if extraction == "pending":
+        return "pending"
+    if open_access == "none":
+        return "noOpenAccess"
+    return "failed" if extraction == "failed" else "empty"
+
+
+def _needs_text_extraction(resource) -> bool:
+    """Tam metin yoksa ya da PDF'ten eski bicimle (tum sayfa tek paragraf) cikarilmissa ve adres varsa."""
+    text = resource.full_text
+    stale = bool(text) and text.startswith("<h3>Sayfa ") and (resource.extra_metadata or {}).get("reflow") != 2
+    return bool((not text or stale) and resource.url)
 
 
 class ReaderBridge(QObject):
@@ -43,8 +64,9 @@ class ReaderBridge(QObject):
         # PDF anahatlari (dosya URL'si -> liste) arka planda okunur; yuklenirken anahtar yoktur.
         self._pdf_outlines: dict[str, list] = {}
         self._pdf_outlines_loading: set[str] = set()
-        # Acik erisimli PDF aramasi (DOI'li kaynak): kaynak kimligi -> "searching" | "none" | "found"
-        self._open_access: dict[int, str] = {}
+        self._open_access = OpenAccessFinder(ctx, self)
+        self._open_access.changed.connect(self.extractionStateChanged)
+        self._open_access.found.connect(self._on_open_access_found)
 
         ctx.pdf_files.downloadFinished.connect(self._on_pdf_download_finished)
         ctx.pdf_files.documentReleased.connect(self._on_document_released)
@@ -71,17 +93,8 @@ class ReaderBridge(QObject):
         resource_id = self._current.get("id")
         if not resource_id:
             return ""
-        if self._current.get("fullText") or self._current.get("content"):
-            return "ready"
-        searching = self._open_access.get(resource_id)
-        if searching == "searching":
-            return "searching"
-        extraction = self._ctx.extractor.state(resource_id)
-        if extraction == "pending":
-            return "pending"
-        if searching == "none":
-            return "noOpenAccess"
-        return "failed" if extraction == "failed" else "empty"
+        has_text = bool(self._current.get("fullText") or self._current.get("content"))
+        return _text_state(has_text, self._open_access.state(resource_id), self._ctx.extractor.state(resource_id))
 
     @Property(str, notify=currentReaderResourceChanged)
     def readerHtml(self) -> str:
@@ -168,11 +181,8 @@ class ReaderBridge(QObject):
             self._navigate("reader")
         self._library.closeDrawer()
 
-        # Eger tam metin bossa ve url varsa arka planda cikar. Indirilecek web
-        # PDF'inde cikarim indirme bitince yerel dosyadan yapilir (cift indirme yok).
-        stale = bool(resource.full_text) and resource.full_text.startswith("<h3>Sayfa ") and (resource.extra_metadata or {}).get("reflow") != 2
-        if (not resource.full_text or stale) and resource.url and not pdf_files.is_downloading(resource.id):
-            # `stale`: PDF'ten cikarilmis eski bicimli metin (tum sayfa tek paragraf); yeni paragraf bicimiyle yeniden olusturulur.
+        # Indirilecek web PDF'inde cikarim indirme bitince yerel dosyadan yapilir (cift indirme yok).
+        if _needs_text_extraction(resource) and not pdf_files.is_downloading(resource.id):
             self._ctx.extractor.schedule(resource.id, pdf_files.pdf_file_url(resource) or resource.url)
 
     @Slot()
@@ -196,20 +206,13 @@ class ReaderBridge(QObject):
             self._on_pdf_download_failed(resource_id)
 
     def _on_pdf_downloaded(self, resource_id: int, path: str) -> None:
-        resources = self._ctx.controllers.resources
-        resource = resources.get_resource(resource_id)
-        if resource is None:
-            Path(path).unlink(missing_ok=True)
-            return
-        metadata = dict(resource.extra_metadata or {})
-        metadata["local_pdf"] = path
-        if resources.update_resource(resource_id, {"extra_metadata": metadata}) is None:
+        resource = self._ctx.controllers.resources.merge_metadata(resource_id, {"local_pdf": path})
+        if resource is None:  # kaynak silinmis ya da kayit yazilamadi: sahipsiz dosya birakilmaz
             Path(path).unlink(missing_ok=True)
             return
         self._library.reload()
         self._library.update_selected_if_matches(resource_id)
-        if self._current.get("id") == resource_id:
-            self.refresh_current(resource_id)
+        self.refresh_if_open(resource_id)
         if not resource.full_text:
             self._ctx.extractor.schedule(resource_id, Path(path).as_uri())
 
@@ -233,7 +236,7 @@ class ReaderBridge(QObject):
             return
         self.extractionStateChanged.emit()
         failed = self._ctx.extractor.state(resource_id) == "failed"
-        if failed and self.canFindOpenAccess and resource_id not in self._open_access:
+        if failed and self.canFindOpenAccess and self._open_access.state(resource_id) is None:
             self._start_open_access(resource_id)  # yayinci sayfasi acilmadi: acik erisimli kopya kendiliginden aranir
 
     def _on_pdf_detected(self, resource_id: int) -> None:
@@ -243,11 +246,8 @@ class ReaderBridge(QObject):
         resource = resources.get_resource(resource_id)
         if resource is None:
             return
-        metadata = dict(resource.extra_metadata or {})
-        if not metadata.get("remote_pdf"):
-            metadata["remote_pdf"] = True
-            resources.update_resource(resource_id, {"extra_metadata": metadata})
-            resource = resources.get_resource(resource_id) or resource
+        if not (resource.extra_metadata or {}).get("remote_pdf"):
+            resource = resources.merge_metadata(resource_id, {"remote_pdf": True}) or resource
         pdf_files = self._ctx.pdf_files
         if self._current.get("id") == resource_id and not pdf_files.pdf_file_url(resource) and not pdf_files.has_failed(resource_id):
             self._navigate("pdfReader")
@@ -259,7 +259,7 @@ class ReaderBridge(QObject):
         resource_id = self._current.get("id")
         url = self._current.get("url")
         if resource_id and url:
-            self._open_access.pop(resource_id, None)
+            self._open_access.forget(resource_id)
             self._ctx.extractor.schedule(resource_id, url)
 
     @Slot()
@@ -270,32 +270,14 @@ class ReaderBridge(QObject):
             self._start_open_access(resource_id)
 
     def _start_open_access(self, resource_id: int) -> None:
-        if self._open_access.get(resource_id) == "searching":
-            return
-        self._open_access[resource_id] = "searching"
-        self.extractionStateChanged.emit()
-        worker = OpenAccessWorker(resource_id, self.readerDoi, str(self._current.get("title") or ""))
-        worker.signals.finished.connect(self._on_open_access_result)
-        self._ctx.thread_pool.start(worker)
+        self._open_access.start(resource_id, self.readerDoi, str(self._current.get("title") or ""))
 
-    def _on_open_access_result(self, resource_id: int, pdf_url: str | None) -> None:
-        resources = self._ctx.controllers.resources
-        resource = resources.get_resource(resource_id)
-        if not pdf_url or resource is None:
-            self._open_access[resource_id] = "none"
-            self.extractionStateChanged.emit()
-            return
-        self._open_access[resource_id] = "found"
-        metadata = dict(resource.extra_metadata or {})
-        metadata["oa_pdf_url"] = pdf_url
-        resources.update_resource(resource_id, {"extra_metadata": metadata})
-        pdf_files = self._ctx.pdf_files
-        pdf_files.clear_failed(resource_id)
-        if self._current.get("id") == resource_id:
+    def _on_open_access_found(self, resource_id: int, pdf_url: str) -> None:
+        resource = self._ctx.controllers.resources.get_resource(resource_id)
+        if self._current.get("id") == resource_id and resource is not None:
             self._navigate("pdfReader")
-            pdf_files.start_download(resources.get_resource(resource_id) or resource, pdf_url)
+            self._ctx.pdf_files.start_download(resource, pdf_url)
             self._ctx.notify.info("Açık erişimli PDF bulundu, indiriliyor.")
-        self.extractionStateChanged.emit()
 
     def _on_full_text_extracted(self, resource_id: int, full_text: str) -> None:
         if self._current.get("id") == resource_id:
@@ -329,24 +311,13 @@ class ReaderBridge(QObject):
 
     @Slot(str)
     def openExternalLink(self, url: str) -> None:
-        """PDF icindeki baglantiyi varsayilan uygulamada acar; yalnizca guvenli semalar (http/https/mailto)."""
-        if not is_safe_external_link(url):
-            log.warning("Baglanti engellendi (izin verilmeyen sema): %s", url)
-            self._ctx.notify.error(AppStrings.NOTIFICATION_LINK_BLOCKED)
-            return
-        QDesktopServices.openUrl(QUrl(url.strip()))
+        """PDF icindeki baglantiyi varsayilan uygulamada acar; yalnizca guvenli semalar (bkz. `ui_qml/link_opener.py`)."""
+        open_external_link(url, self._ctx.notify)
 
     @Slot(str)
     def openResourceUrl(self, url: str) -> None:
-        """Kaynak adresini dis uygulamada acar: guvenli semalar (http/https/mailto) ya da var olan yerel belge/medya
-        dosyasi (LOCAL_OPEN_EXTENSIONS). Kayittaki adres disaridan gelir (ice alma, senkron); `file:///x.exe` ya da
-        `ms-msdt:` gibi adresler acilmaz."""
-        target = QUrl((url or "").strip())
-        local = target.toLocalFile() if target.isLocalFile() else ""
-        if local and Path(local).suffix.lower() in LOCAL_OPEN_EXTENSIONS and Path(local).is_file():
-            QDesktopServices.openUrl(target)
-            return
-        self.openExternalLink(url or "")
+        """Kaynak adresini dis uygulamada acar: guvenli sema ya da var olan yerel belge/medya dosyasi."""
+        open_resource_url(url, self._ctx.notify)
 
     # ------------------------------------------------------------------ #
     # Markdown disa aktarim
@@ -362,10 +333,8 @@ class ReaderBridge(QObject):
 
     @Slot(str)
     def exportLibraryMarkdown(self, file_url: str) -> None:
-        resources = [
-            export_view(r, self._ctx.pdf_library)
-            for r in self._ctx.controllers.resources.load_resources_with_filters({})
-        ]
+        library = self._ctx.controllers.resources.load_resources_with_filters({})
+        resources = [export_view(r, self._ctx.pdf_library) for r in library]
         if not any(ExportService.has_content(r) for r in resources):
             self._ctx.notify.info(AppStrings.NOTIFICATION_EXPORT_EMPTY)
             return

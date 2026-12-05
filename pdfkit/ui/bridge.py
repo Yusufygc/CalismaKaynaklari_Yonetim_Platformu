@@ -227,7 +227,7 @@ class PdfBridge(QObject):
         icin gorunumun ortasindaki sayfa. Sik cagrilir; yazma 1 sn birlestirilir, belge kapanirken anında yazilir."""
         document = self._session.document
         if document is not None:
-            self._reading.schedule(document.id, page, x, y, zoom, seen_page)
+            self._reading.schedule(document.id, page, x, y, zoom, seen_page=seen_page)
 
     def _flush_reading_state(self) -> None:
         if self._reading.flush(write=bool(self._header)):

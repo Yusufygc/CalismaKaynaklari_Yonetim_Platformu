@@ -17,7 +17,7 @@ class ReadingStateKeeper:
         self.timer.setSingleShot(True)
         self.timer.setInterval(_SAVE_DELAY_MS)
 
-    def schedule(self, document_id: int, page: int, x: float, y: float, zoom: float, seen_page: int) -> None:
+    def schedule(self, document_id: int, page: int, x: float, y: float, zoom: float, *, seen_page: int) -> None:
         self._pending = (document_id, page, x, y, zoom, seen_page)
         if not self.timer.isActive():
             self.timer.start()

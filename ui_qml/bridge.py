@@ -25,6 +25,14 @@ from ui_qml.deep_links import DeepLinkRouter
 from ui_qml.saved_search_state import SavedSearchState
 
 
+def _resolve_controllers(session: Session | None, controllers: Controllers | None) -> Controllers:
+    if controllers is not None:
+        return controllers
+    if session is None:
+        raise ValueError("QmlBridge requires either a controllers container or a session.")
+    return Controllers.build(session)
+
+
 class QmlBridge(QObject):
     """Python backend ile QML arasindaki kok kopru (composition root).
 
@@ -66,11 +74,7 @@ class QmlBridge(QObject):
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
-        if controllers is None:
-            if session is None:
-                raise ValueError("QmlBridge requires either a controllers container or a session.")
-            controllers = Controllers.build(session)
-
+        controllers = _resolve_controllers(session, controllers)
         self._is_dark_theme = True
         self._is_simple_mode = False
         self._current_view = "showcase"

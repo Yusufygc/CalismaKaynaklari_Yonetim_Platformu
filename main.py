@@ -84,20 +84,24 @@ def _create_engine(bridge: QmlBridge) -> QQmlApplicationEngine:
     return engine
 
 
-def main() -> None:
-    _install_global_exception_hook()
-    app = _create_application()
-    log.info("Uygulama baslatiliyor (QML Arayuzu)...")
-
-    # Tek ornek: ikinci baslatma (ornegin Obsidian'daki bir pkm:// baglantisi) calisan ornege iletilip kapanir; bu ayni
-    # SQLite dosyasinin iki surecte birlikte acilmasini da onler.
-    link = extract_link_arg(sys.argv)
+def _claim_single_instance(link: str | None) -> SingleInstance:
+    """Tek ornek: ikinci baslatma (ornegin Obsidian'daki bir pkm:// baglantisi) calisan ornege iletilip kapanir; bu ayni
+    SQLite dosyasinin iki surecte birlikte acilmasini da onler."""
     if send_message(default_name(), link or ACTIVATE_MESSAGE):
         log.info("Uygulama zaten calisiyor; istek calisan ornege iletildi.")
         sys.exit(0)
     instance = SingleInstance()
     if not instance.listen():
         log.warning("Tek ornek sunucusu baslatilamadi: %s", instance.name)
+    return instance
+
+
+def main() -> None:
+    _install_global_exception_hook()
+    app = _create_application()
+    log.info("Uygulama baslatiliyor (QML Arayuzu)...")
+    link = extract_link_arg(sys.argv)
+    instance = _claim_single_instance(link)
 
     init_db()
     snapshot_database_daily()

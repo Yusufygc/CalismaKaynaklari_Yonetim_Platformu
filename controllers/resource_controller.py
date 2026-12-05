@@ -58,6 +58,13 @@ class ResourceController:
             event_bus.error_occurred.emit(str(exc))
             return None
 
+    def merge_metadata(self, resource_id: int, changes: dict) -> Resource | None:
+        """`extra_metadata`'ya alan ekler/gunceller (digerleri korunur); kaynak yoksa ya da yazilamazsa None."""
+        resource = self.get_resource(resource_id)
+        if resource is None:
+            return None
+        return self.update_resource(resource_id, {"extra_metadata": {**(resource.extra_metadata or {}), **changes}})
+
     def toggle_pin(self, resource_id: int) -> bool:
         try:
             self._svc.toggle_pin(resource_id)
