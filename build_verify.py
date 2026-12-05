@@ -50,6 +50,11 @@ def launch_check(exe_path: Path, seconds: float = 6.0) -> None:
         if proc.poll() is None:
             # Süreç ağacını zorla sonlandır
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+            # Süreç ölmeden kurulum klasörü silinirse açık log dosyası rmtree(ignore_errors=True)'yu sessizce bozar.
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                print(f"  [UYARI] Süreç 10 sn içinde kapanmadı (PID {proc.pid}).")
 
 
 class RegistrationGuard:

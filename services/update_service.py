@@ -35,6 +35,36 @@ _CHUNK_BYTES = 64 * 1024
 _MAX_FILE_SIZE = 400 * 1024 * 1024  # 400 MB sınır
 
 ProgressCallback = Callable[[int], None]
+INSTALL_LOG_NAME = "install.log"
+
+
+def _is_pending_installer(name: str, current: tuple[int, int, int]) -> bool:
+    """Çalışan sürümden yeni, indirilmiş ama henüz kurulmamış kurulum dosyası mı (ad sıkı desene uymalı)."""
+    match = INSTALLER_PATTERN.match(name)
+    return bool(match) and (parse_version(match.group(1)) or (0, 0, 0)) > current
+
+
+def _remove_quietly(path: Path, rmdir: bool = False) -> None:
+    try:
+        path.rmdir() if rmdir else path.unlink()
+    except OSError as exc:  # kurulum hâlâ çalışıyorsa kilitli / klasör boş değil: sonraki açılışta yeniden denenir
+        log.debug("Güncelleme artığı silinemedi: %s (%s)", path.name, exc)
+
+
+def cleanup_update_dir(current_version: str = __version__, directory: Path | None = None) -> None:
+    """Eski/yarım indirmeleri siler; yalnız çalışan sürümden YENİ (indirilmiş, kurulmamış) kurulum dosyası ve
+    `install.log` (teşhis; her kurulumda üzerine yazılır) kalır. Boş kalan klasör de kaldırılır."""
+    target_dir = directory or update_download_dir()
+    current = parse_version(current_version) or (0, 0, 0)
+    try:
+        entries = list(target_dir.iterdir())
+    except OSError:  # yok ya da okunamıyor; açılışta çağrılır, temizlik hatası uygulamayı düşürmez
+        return
+    for entry in entries:
+        if entry.is_file() and entry.name != INSTALL_LOG_NAME and not _is_pending_installer(entry.name, current):
+            _remove_quietly(entry)
+    if not any(target_dir.iterdir()):
+        _remove_quietly(target_dir, rmdir=True)
 
 
 @dataclass(frozen=True)
@@ -140,6 +170,7 @@ class UpdateService:
         Özet uyuşmazlığında veya eksik olduğunda dosya DERHAL silinir ve UpdateError fırlatılır.
         """
         target_dir = update_download_dir()
+        cleanup_update_dir(directory=target_dir)
         target_dir.mkdir(parents=True, exist_ok=True)
 
         if not INSTALLER_PATTERN.match(info.asset_name):

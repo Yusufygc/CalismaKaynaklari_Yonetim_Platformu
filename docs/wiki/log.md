@@ -4,6 +4,11 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-06] FEAT | Eski sürüm kalıntısı bırakmama
+- Kurulum: `[InstallDelete]` yalnız `{app}\_internal`'ı yeniler (kullanıcı verisi `%APPDATA%\PKM`). Güncelleme: `cleanup_update_dir` açılışta ve her indirme öncesi `%TEMP%\KaynakYonetimPlatformuUpdate`'te yalnız yeni kurulum dosyası + `install.log` bırakır. Geliştirici: `prune_old_installers`, `launch_check` `proc.wait`. Hepsi testli. Yükseltme artık testi (eski sürümü kurup üstüne yenisi) yapılmadı. Bkz. [[exe_dagitim_ve_guncelleme]].
+
+---
+
 ## [2026-12-06] FIX | İlk sürüm (v1.0.1) ve yayın hattı düzeltmeleri
 - Hiç etiket push edilmemişti; uygulama içi güncelleme denetimi bu yüzden 404 alıyordu. `core/version.py` 1.0.1, etiket `v1.0.1`.
 - Yayın hattı ilk etikette düşecekti: `tools/release.py --check-tag` `core`'u bulamıyordu (sys.path), Türkçe `print` cp1252 konsolda çöküyordu. Kök dizin sys.path'e ekleniyor, iş akışı `PYTHONUTF8=1`. Bkz. [[exe_dagitim_ve_guncelleme]].

@@ -17,6 +17,7 @@ from core.logger import log
 from core.paths import pdf_storage_dir, resource_path
 from core.single_instance import SingleInstance, default_name, send_message
 from services.pdf_storage_service import PdfStorageService
+from services.update_service import cleanup_update_dir
 from ui_qml.bridge import QmlBridge
 from ui_qml.context import Controllers
 from ui_qml.deep_links import ACTIVATE_MESSAGE, extract_link_arg
@@ -109,6 +110,7 @@ def main() -> None:
     controllers = Controllers.build(session)
     # Onceki oturumda Windows dosya kilidi yuzunden silinememis PDF'leri temizle.
     PdfStorageService(pdf_storage_dir()).sweep_orphans(controllers.resources.load_resources_with_filters({}))
+    cleanup_update_dir()  # eski/yarim guncelleme indirmeleri %TEMP%'te birikmesin (denetim kapali olsa da)
     bridge = QmlBridge(controllers=controllers)
     engine = _create_engine(bridge)
 

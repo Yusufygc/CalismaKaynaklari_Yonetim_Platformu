@@ -81,6 +81,17 @@ def write_sha256_file(target_file: Path) -> Path:
     return sha_file
 
 
+def prune_old_installers(keep: Path) -> list[Path]:
+    """`dist/installer` içinde yalnız güncel kurulum dosyası ve özeti kalır; yayınlanmış sürümler GitHub Release'te durur."""
+    keep_names = {keep.name, keep.name + ".sha256"}
+    removed = []
+    for entry in keep.parent.glob("KaynakYonetimPlatformu-Setup-*.exe*"):
+        if entry.is_file() and entry.name not in keep_names:
+            entry.unlink()
+            removed.append(entry)
+    return removed
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="KaynakYonetimPlatformu kurulum paketi derleyicisi")
     parser.add_argument("--skip-build", action="store_true", help="PyInstaller derlemesini atlar, mevcut dist'i kullanır")
@@ -127,6 +138,8 @@ def main() -> None:
 
     # 5. SHA-256 Dosyası Üretimi
     write_sha256_file(installer_path)
+    for old in prune_old_installers(installer_path):
+        print(f"[Temizlik] Eski kurulum dosyası silindi: {old.name}")
 
     print("\n" + "=" * 70)
     print("TÜM PAKETLEME ADIMLARI BAŞARIYLA TAMAMLANDI!")

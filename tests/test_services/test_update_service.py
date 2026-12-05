@@ -224,3 +224,56 @@ def test_successful_check_records_utc_time():
 
     UpdateService(current_version="1.0.0", repository="o/r", opener=opener).check_for_update()
     assert datetime.fromisoformat(load_update_settings()["last_checked"]).utcoffset().total_seconds() == 0
+
+def _touch(directory, *names):
+    for name in names:
+        (directory / name).write_bytes(b"x")
+
+
+def test_cleanup_update_dir_keeps_only_a_newer_installer_and_the_install_log(tmp_path):
+    from services.update_service import cleanup_update_dir
+
+    _touch(
+        tmp_path,
+        "KaynakYonetimPlatformu-Setup-1.0.0.exe",  # eski
+        "KaynakYonetimPlatformu-Setup-1.0.1.exe",  # calisan surum: zaten kurulu
+        "KaynakYonetimPlatformu-Setup-1.0.2.exe.part",  # yarim indirme
+        "yabanci.exe",
+        "KaynakYonetimPlatformu-Setup-1.1.0.exe",  # indirildi, henuz kurulmadi
+        "install.log",
+    )
+
+    cleanup_update_dir("1.0.1", tmp_path)
+
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["KaynakYonetimPlatformu-Setup-1.1.0.exe", "install.log"]
+
+
+def test_cleanup_update_dir_removes_the_folder_once_empty_and_tolerates_a_missing_one(tmp_path):
+    from services.update_service import cleanup_update_dir
+
+    folder = tmp_path / "KaynakYonetimPlatformuUpdate"
+    folder.mkdir()
+    _touch(folder, "KaynakYonetimPlatformu-Setup-1.0.0.exe")
+
+    cleanup_update_dir("1.0.1", folder)
+    assert not folder.exists()
+    cleanup_update_dir("1.0.1", folder)  # yok: hata yok
+
+
+def test_download_installer_clears_old_installers_first(tmp_path, monkeypatch):
+    content = b"Binary content"
+    info = UpdateInfo(
+        version="99.0.0",
+        notes="",
+        download_url="https://github.com/Yusufygc/CalismaKaynaklari_Yonetim_Platformu/releases/download/v99.0.0/KaynakYonetimPlatformu-Setup-99.0.0.exe",
+        size=len(content),
+        sha256=hashlib.sha256(content).hexdigest(),
+        asset_name="KaynakYonetimPlatformu-Setup-99.0.0.exe",
+        html_url="https://github.com",
+    )
+    _touch(tmp_path, "KaynakYonetimPlatformu-Setup-0.9.0.exe")
+    monkeypatch.setattr("services.update_service.update_download_dir", lambda: tmp_path)
+
+    UpdateService(opener=lambda req, timeout=10: MockResponse(content)).download_installer(info)
+
+    assert [p.name for p in tmp_path.iterdir()] == ["KaynakYonetimPlatformu-Setup-99.0.0.exe"]

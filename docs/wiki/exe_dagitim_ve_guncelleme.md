@@ -26,6 +26,7 @@ Windows SAC, imzasız her yeni çalıştırılabilir dosyanın SHA-256 özetini 
 - **Kullanıcı Yetkisi (`PrivilegesRequired=lowest`):** Kurulum `%LOCALAPPDATA%\Programs\KaynakYonetimPlatformu` altına yapılır. UAC şifresi sormaz, standart kullanıcı yetkisiyle sessiz güncellenebilir.
 - **Sessiz Yeniden Başlatma (`Check: RelaunchAfterUpdate`):** Uygulama içi güncelleme `/SILENT` ile çalıştığında kurulum bitiminde uygulamayı kendiliğinden açar; test amaçlı `/VERYSILENT` kurulumlarında açmaz.
 - **Çalışan Uygulamayı Kapatma (`CloseApplications=yes`):** Güncelleme sırasında dosya kilidi hatası oluşmaması için Inno Setup çalışan eski uygulamayı kapatır.
+- **Kod klasörü her kurulumda yenilenir (`[InstallDelete]` → `{app}\_internal`):** Inno yalnız yeni dosyaları yazar, sürümde adı değişen/kalkan dosyaları (eski `pythonXY.dll`, `*.pyd`, kalkan paketler) silmez. Yalnız kod klasörü silinir; kullanıcı verisi `%APPDATA%\PKM` / `%LOCALAPPDATA%\PKM`'dedir, `{app}` kökü asla silinmez (`test_inno_setup_renews_only_the_code_folder_on_upgrade`). Eski sürümü kurup üstüne yenisini kurma denemesi (yükseltme artık testi) henüz **yapılmadı**.
 
 ---
 
@@ -69,7 +70,16 @@ Windows SAC, imzasız her yeni çalıştırılabilir dosyanın SHA-256 özetini 
   - Ayarlar ekranında açılışta otomatik denetleme tercihi ve "Şimdi Denetle" butonu.
   - `UpdateBridge` worker sinyallerini bağlı metotlara bağlar (lambda değil) ve `ctx.thread_pool` kullanır: sonuç ana thread'de işlenir. `openReleasePage` yalnız http/https/mailto adresini açar.
   - Paketli exe'de (`is_frozen`) `APP_ENV` varsayılanı `production` → `LOG_LEVEL` INFO (bkz. `core/config.py`).
+  - **Kalıntı temizliği (`cleanup_update_dir`):** `%TEMP%\KaynakYonetimPlatformuUpdate` içinde yalnız çalışan sürümden yeni (indirilmiş, kurulmamış) kurulum dosyası ve `install.log` kalır; eski/yarım/yabancı dosyalar silinir, boş klasör kaldırılır. Açılışta (`main.py`, denetim kapalı olsa da; UI fabrikasında değil ki testler gerçek `%TEMP%`'e dokunmasın) ve her `download_installer` başında çalışır. Kilitli dosya `debug` log'la atlanır.
   - Açılışta 3 saniye sonra arka planda sessiz denetim (`QTimer.singleShot(3000, bridge.update.startupCheck)`). `PKM_NO_UPDATE_CHECK=1` ortam değişkeniyle testlerde devre dışı bırakılabilir.
+
+---
+
+## 4b. Geliştirici makinesinde kalıntı
+
+- `build_installer.py::prune_old_installers`: yeni kurulum dosyası üretilince `dist/installer`'daki eski `Setup-*.exe` ve `.sha256` silinir (yayınlanmış sürüm GitHub Release'te durur).
+- `build_verify.launch_check`: `taskkill` sonrası `proc.wait(timeout=10)`; süreç ölmeden geçici kurulum klasörü silinirse açık log dosyası `rmtree(ignore_errors=True)`'yu sessizce bozar.
+- Testler geçici dosyayı yalnız `tmp_path` ile açar; tam takım öncesi/sonrası `%TEMP%` listesi aynı kalmalı.
 
 ---
 

@@ -27,6 +27,11 @@ SolidCompression=yes
 WizardStyle=modern
 SetupIconFile=..\assets\icon.ico
 
+[InstallDelete]
+; Güncellemede önceki sürümün artıkları kalmasın: Inno yalnızca yeni dosyaları yazar, sürümde adı değişen/kalkan
+; dosyaları silmez. Kod klasörü tamamen yenilenir; kullanıcı verisi %APPDATA%\PKM'dedir, {app} kökü silinmez.
+Type: filesandordirs; Name: "{app}\_internal"
+
 [Files]
 Source: "..\dist\KaynakYonetimPlatformu\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
