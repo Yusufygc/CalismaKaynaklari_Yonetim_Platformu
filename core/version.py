@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 
 RELEASE_REPO = "Yusufygc/CalismaKaynaklari_Yonetim_Platformu"
 APP_NAME = "KaynakYonetimPlatformu"
