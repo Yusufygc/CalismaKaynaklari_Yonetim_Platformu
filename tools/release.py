@@ -25,6 +25,7 @@ def run_git(*args: str, check: bool = True) -> str:
 
 def check_tag_matches_version(tag: str) -> None:
     """CI adımı: Verilen git etiketinin core/version.py ile birebir eşleştiğini doğrular."""
+    sys.path.insert(0, str(ROOT))  # `python tools/release.py` ile çalışınca sys.path[0] tools/ olur, core bulunamaz
     from core.version import __version__
 
     clean_tag = tag.strip().lstrip("v")

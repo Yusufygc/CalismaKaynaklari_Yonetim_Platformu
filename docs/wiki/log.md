@@ -4,6 +4,12 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-06] FIX | İlk sürüm (v1.0.1) ve yayın hattı düzeltmeleri
+- Hiç etiket push edilmemişti; uygulama içi güncelleme denetimi bu yüzden 404 alıyordu. `core/version.py` 1.0.1, etiket `v1.0.1`.
+- Yayın hattı ilk etikette düşecekti: `tools/release.py --check-tag` `core`'u bulamıyordu (sys.path), Türkçe `print` cp1252 konsolda çöküyordu. Kök dizin sys.path'e ekleniyor, iş akışı `PYTHONUTF8=1`. Bkz. [[exe_dagitim_ve_guncelleme]].
+
+---
+
 ## [2026-12-06] FIX | Form perdesi ve çekmece silme onayı
 - `ResourceFormModal`: pencere içi tıklama formu kapatmıyor (yutan `MouseArea`). `InspectorDrawer`: "Emin misin?" kaynak değişince ve 4 sn sonra sıfırlanıyor. Üç yeni QML testi; takım 1365 geçti. Bkz. [[qml_arayuz]] 8aa1.
 

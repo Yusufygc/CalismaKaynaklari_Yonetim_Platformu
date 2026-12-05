@@ -12,6 +12,8 @@ jobs:
   release:
     name: Build & Publish Windows Release
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"  # runner konsolu cp1252; release.py / build_installer.py Türkçe çıktısı (Ğ, ş) aksi halde çöker
     steps:
       - name: Depoyu Klonla
         uses: actions/checkout@v4
