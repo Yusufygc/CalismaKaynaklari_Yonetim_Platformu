@@ -16,6 +16,7 @@ from repositories.tag_repo import TagRepository
 from utils.reading_time import estimate_reading_minutes
 from utils.url_utils import PLATFORM_NAMES, detect_category_name, normalize_url, site_name
 from .schemas import ResourceCreateSchema, ResourceUpdateSchema
+from utils.text_utils import lower_tr
 
 _AUTO_CATEGORY_COLORS = {
     "YouTube": "#EF4444",
@@ -88,7 +89,7 @@ def _normalize_tag_names(tag_names: list[str]) -> list[str]:
     normalized: list[str] = []
     seen: set[str] = set()
     for tag_name in tag_names:
-        name = tag_name.lower().strip()
+        name = lower_tr(tag_name).strip()
         if name and name not in seen:
             normalized.append(name)
             seen.add(name)

@@ -6,6 +6,7 @@ from core.exceptions import DuplicateRecordError, ResourceNotFoundError, Validat
 from core.logger import log
 from models import SavedSearch
 from repositories.saved_search_repo import SavedSearchRepository
+from utils.text_utils import lower_tr
 
 # QML'in gonderebilecegi filtre anahtarlari (bkz. MarketFilters.from_dict) + gorunen yazar adi.
 _FILTER_KEYS = ("yearFrom", "yearTo", "openAccess", "workType", "language", "authorId", "authorName")
@@ -23,7 +24,7 @@ def _clean_filters(filters: dict | None) -> dict:
 
 def _identity(topic: str, filters: dict) -> tuple:
     """Iki aramanin ayni sayilmasi icin karsilastirma anahtari (yazar adi gorunumluktur)."""
-    return topic.lower(), tuple(sorted((k, str(v)) for k, v in filters.items() if k != "authorName"))
+    return lower_tr(topic), tuple(sorted((k, str(v)) for k, v in filters.items() if k != "authorName"))
 
 
 class SavedSearchService:
@@ -48,7 +49,7 @@ class SavedSearchService:
             search = SavedSearch(
                 topic=topic,
                 filters=clean,
-                tag_name=(tag_name or "").strip().lower() or None,
+                tag_name=lower_tr((tag_name or "").strip()) or None,
                 seen_ids=list(dict.fromkeys(seen_ids or []))[:_MAX_SEEN_IDS],
                 new_count=0,
                 last_checked_at=_utcnow(),

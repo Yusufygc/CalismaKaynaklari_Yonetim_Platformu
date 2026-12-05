@@ -30,6 +30,7 @@ from pdfkit.infra.annotation_repository import (
 )
 from pdfkit.infra.orm import PdfAnnotationRow, PdfPageNoteRow, PdfTermRow
 from pdfkit.infra.repository import DocumentRepository
+from pdfkit.domain.text import lower_tr
 
 T = TypeVar("T")
 
@@ -332,7 +333,7 @@ class AnnotationService:
 def _clean_tags(tags: list[str] | None) -> list[str]:
     seen: list[str] = []
     for tag in tags or []:
-        name = tag.strip().lstrip("#").strip().lower()
+        name = lower_tr(tag.strip().lstrip("#").strip())
         if name and name not in seen:
             seen.append(name)
     return seen

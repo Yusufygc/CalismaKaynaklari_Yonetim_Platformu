@@ -1,5 +1,11 @@
 
 
+def lower_tr(text: str) -> str:
+    """Etiket/anahtar icin kucuk harf: 'İ' -> 'i' (str.lower() 'i' + birlesik nokta uretir, gorunmez kopya etiket
+    dogar). 'I' -> 'i' kalir: Ingilizce etiketler ('AI', 'PDF') mevcut kayitlarla ayni anahtari korur."""
+    return text.replace("İ", "i").lower()
+
+
 def sanitize_utf8(text: str) -> str:
     """Gecersiz tek-basina UTF-16 surrogate kod noktalarini temizler.
 

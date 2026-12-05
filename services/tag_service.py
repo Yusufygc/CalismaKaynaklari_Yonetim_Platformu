@@ -4,6 +4,7 @@ from core.exceptions import DuplicateRecordError, ResourceNotFoundError, Validat
 from core.logger import log
 from models import Tag
 from repositories.tag_repo import TagRepository
+from utils.text_utils import lower_tr
 
 
 class TagService:
@@ -14,7 +15,7 @@ class TagService:
 
     def create_tag(self, name: str) -> Tag:
         """Kullanici niyetli olusturma — zaten varsa DuplicateRecordError."""
-        normalized = name.lower().strip()
+        normalized = lower_tr(name).strip()
         if not normalized:
             raise ValidationError("Etiket adi bos olamaz.")
         if self._repo.get_by_name(normalized):
@@ -31,7 +32,7 @@ class TagService:
             raise
 
     def update_tag(self, tag_id: int, new_name: str) -> Tag:
-        normalized = new_name.lower().strip()
+        normalized = lower_tr(new_name).strip()
         if not normalized:
             raise ValidationError("Etiket adi bos olamaz.")
         tag = self._repo.get_by_id(tag_id)

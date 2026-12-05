@@ -12,6 +12,7 @@ from pdfkit.domain.labels import GENERAL_KEY, GENERAL_NAME, LABELS, is_known_lab
 from pdfkit.domain.models import Document, SourceInfo
 from pdfkit.domain.search import fold
 from pdfkit.domain.vault_note import annotation_sort_key, inline_text, page_link
+from pdfkit.domain.text import lower_tr
 
 MAX_QUOTE_LENGTH = 220
 CELL_SEPARATOR = "<br>"
@@ -126,7 +127,7 @@ def with_provisional_citekeys(rows: Iterable[MatrixRow]) -> list[MatrixRow]:
 
 
 def _normalize_tag(tag: str | None) -> str:
-    return (tag or "").strip().lstrip("#").strip().lower()
+    return lower_tr((tag or "").strip().lstrip("#").strip())
 
 
 def make_matrix(rows: Iterable[MatrixRow], matrix_filter: MatrixFilter | None = None, order: Sequence[str] | None = None) -> Matrix:

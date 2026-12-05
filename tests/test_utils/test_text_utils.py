@@ -57,3 +57,26 @@ def test_format_display_url_hides_storage_uuid_prefix():
     # 8 hex olmayan/onek olmayan adlara dokunulmaz
     assert format_display_url("file:///C:/data/pdfs/rapor_2024.pdf") == "rapor_2024.pdf"
 
+
+
+def test_lower_tr_turkish_capital_dotted_i():
+    from pdfkit.domain.text import lower_tr as pdfkit_lower_tr
+    from utils.text_utils import lower_tr
+
+    for raw, expected in (("İSTANBUL", "istanbul"), ("İzmir Notları", "izmir notları"), ("AI", "ai")):
+        assert lower_tr(raw) == expected
+        assert pdfkit_lower_tr(raw) == expected
+
+
+def test_turkish_tag_names_collapse_to_one_tag(session):
+    from services.tag_service import TagService
+
+    service = TagService(session)
+    first = service.create_tag("İSTANBUL")
+    assert first.name == "istanbul"
+    import pytest
+
+    from core.exceptions import DuplicateRecordError
+
+    with pytest.raises(DuplicateRecordError):
+        service.create_tag("istanbul")

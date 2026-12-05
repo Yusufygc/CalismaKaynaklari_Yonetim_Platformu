@@ -21,6 +21,7 @@ from ui_qml.bridges.reader_bridge import ReaderBridge
 from ui_qml.context import SETTING_MATRIX_CELL_LIMIT, SETTING_MATRIX_COLUMNS, SETTING_MATRIX_VAULT_COLUMNS, BridgeContext
 from ui_qml.file_export import write_export
 from ui_qml.serializers import serialize_matrix
+from pdfkit.domain.text import lower_tr
 
 REFRESH_MS = 300  # alinti yazma sikligi: matris acikken tek tazelemeye birlesir
 
@@ -188,7 +189,7 @@ class SynthesisBridge(QObject):
     @Slot(str)
     def setTag(self, tag: str) -> None:
         """Serbest etikete gore suzer; ayni etiket yeniden verilirse ya da bos dizgeyle suzgec kalkar."""
-        tag = (tag or "").strip().lstrip("#").lower()
+        tag = lower_tr((tag or "").strip().lstrip("#"))
         self._tag = "" if tag == self._tag else tag
         self._after_filter_change()
 
