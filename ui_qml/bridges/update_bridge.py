@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Property, QCoreApplication, QObject, QThreadPool, QTimer, Signal, Slot
+from PySide6.QtCore import Property, QCoreApplication, QObject, QTimer, Signal, Slot
 
 from core.exceptions import InstallerBlockedError, UpdateError
 from core.logger import log
@@ -49,6 +49,7 @@ class UpdateBridge(QObject):
         self._service = UpdateService()
 
         self._is_checking = False
+        self._manual_check = False
         self._is_downloading = False
         self._download_progress = 0
         self._update_available = False
@@ -158,12 +159,14 @@ class UpdateBridge(QObject):
             return
 
         self._is_checking = True
+        self._manual_check = manual
         self.isCheckingChanged.emit(True)
 
+        # Bagli metotlar: QObject alicisi oldugu icin sonuc ana thread'e kuyruklanir (lambda worker thread'inde kosar).
         worker = CheckUpdateWorker(self._service, ignore_skipped=manual)
-        worker.signals.finished.connect(lambda info: self._on_check_finished(info, manual))
-        worker.signals.failed.connect(lambda err: self._on_check_failed(err, manual))
-        QThreadPool.globalInstance().start(worker)
+        worker.signals.finished.connect(self._on_check_finished)
+        worker.signals.failed.connect(self._on_check_failed)
+        self._ctx.thread_pool.start(worker)
 
     @Slot()
     def startDownload(self) -> None:
@@ -180,7 +183,7 @@ class UpdateBridge(QObject):
         worker.signals.progress.connect(self._on_download_progress)
         worker.signals.finished.connect(self._on_download_finished)
         worker.signals.failed.connect(self._on_download_failed)
-        QThreadPool.globalInstance().start(worker)
+        self._ctx.thread_pool.start(worker)
 
     @Slot()
     def skipCurrentVersion(self) -> None:
@@ -238,7 +241,7 @@ class UpdateBridge(QObject):
 
     # ── Dahili İşleyiciler ─────────────────────────────────────────────────────
 
-    def _on_check_finished(self, info: UpdateInfo | None, manual: bool) -> None:
+    def _on_check_finished(self, info: UpdateInfo | None) -> None:
         self._is_checking = False
         self.isCheckingChanged.emit(False)
 
@@ -255,13 +258,13 @@ class UpdateBridge(QObject):
             self._current_update = None
             self._update_available = False
             self.updateAvailableChanged.emit(False)
-            if manual:
+            if self._manual_check:
                 self._ctx.notify.info("Uygulamanız güncel. Yeni bir sürüm bulunamadı.")
 
-    def _on_check_failed(self, error_msg: str, manual: bool) -> None:
+    def _on_check_failed(self, error_msg: str) -> None:
         self._is_checking = False
         self.isCheckingChanged.emit(False)
-        if manual:
+        if self._manual_check:
             self._ctx.notify.error(f"Güncelleme denetlenemedi: {error_msg}")
 
     def _on_download_progress(self, percent: int) -> None:
