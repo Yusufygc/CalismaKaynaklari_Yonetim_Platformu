@@ -20,6 +20,7 @@ LinkedIn'de kaydedilen gönderileri, LinkedIn API'si olmadan, uygulama içi göm
 - Başlık: önizleme başlığı → metnin ilk satırı (≤120) → `LinkedIn gönderisi — <yazar>` → `LinkedIn gönderisi`.
 - `content` = gönderi metni (repost notu başa eklenir); durum `INBOX`; etiket `linkedin`.
 - `extra_metadata["linkedin"] = {urn, post_url, author, author_url, other_links, imported_at}`. Bilinen URN'ler: `ResourceRepository.linkedin_urns()` (SQLite `json_extract`).
+- URN kontrolü tek satırlık sorgudur (`ResourceRepository.has_linkedin_urn`); `find_by_url` yalnızca `(id, url)` ikililerini tarar (`id_url_pairs`), eşleşeni id ile yükler (içerik/etiket yüklemesi yok).
 - Adres zaten varsa (`ResourceService.find_by_url`, `normalize_url` kuralı) yeni kaynak açılmaz; mevcut kayda yalnızca `linkedin` metadata'sı ve etiketi eklenir.
 - Dış bağlantılı yeni kaynaklar için mevcut metadata çekimi (`MetadataScraper.schedule`) çalışır; gönderi-adresli kaynaklar için çalışmaz (giriş ister).
 - Kapsam dışı: iş ilanları, LinkedIn "belge" (PDF) gönderilerindeki dosya.

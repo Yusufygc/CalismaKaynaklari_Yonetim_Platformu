@@ -28,7 +28,7 @@
 
 ## Katman Hiyerarşisi
 - `qml/` (Views, Components, Theme) -> `ui_qml/` (kök Bridge + alt-bridge'ler, List Models) -> `controllers/` (alan bazlı controller'lar) -> `services/` (Business Logic & Transactions) -> `repositories/` (SQLAlchemy Queries) -> `models/` (Declarative Entities)
-- `workers/`: Arka plan iş parçacıkları (`scrape_worker.py`, `extract_worker.py`) `QThreadPool` ile yönetilir.
+- `workers/`: Arka plan iş parçacıkları (`scrape_worker.py`, `extract_worker.py`) `QThreadPool` ile yönetilir. Sinyaller `workers/emit.py::emit_safely(signals, "ad", ...)` ile yayılır: kapanışta sinyal nesnesi silinmişse sonuç sessizce atılır. Worker sinyali bir QObject'in **bağlı metoduna** bağlanır; lambda worker thread'inde koşar.
 - `core/`: En alt altyapı katmanıdır (logger, paths, config, exceptions, net_utils, events). Üst katmanlara bağımlılığı kesinlikle yoktur.
 
 ## Controller Mimarisi

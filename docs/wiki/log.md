@@ -4,6 +4,21 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-05] FIX | Denetim raporu: kritik ve yüksek bulgular
+- Güncelleme denetimi sonucu lambda yüzünden worker thread'inde işleniyor ya da kayboluyordu → bağlı metotlar + `ctx.thread_pool`.
+- CVE: `lxml_html_clean` 0.4.7, `certifi` 2026.11.20; soupsieve gerekçeli yok sayıldı (Python 3.10); `pip-audit` CI'da engelleyici. Bkz. [[exe_dagitim_ve_guncelleme]].
+- Worker'lar `emit_safely` ile yayar (kapanışta `RuntimeError` yok). Bkz. [[mimari_kurallari]].
+- Ayıklama kapanışta bekleyen silmeleri uygular; uzun kart karar düğmelerini itmez. Bkz. [[ayiklama]].
+- Kaynak adresleri `openResourceUrl` şema denetiminden geçer (6 `Qt.openUrlExternally` kalktı); sürüm sayfası ve `.sha256` adresi doğrulanır. Bkz. [[qml_arayuz]].
+- Paketli exe varsayılanı `production` (INFO log); `last_checked` UTC ve yalnız başarıda.
+- Ayarlar sekme çubuğu ve vitrin başlığı 960x600'de taşmıyor.
+- LinkedIn içe alma her gönderide tüm kütüphaneyi yüklemiyor. Bkz. [[linkedin_senkron]].
+- Etiketlerde `İ` → `i` (`lower_tr`): görünmez kopya etiket yok; `I` → `i` korunur.
+- README yeniden yazıldı; `verify.py`, `tasks.json`, `*_TODO.txt` git'ten çıktı.
+- Kapsam dışı (ayrı plan): lisans, metrik eşikleri, katman/ABC, SSRF DNS sabitleme, test piramidi.
+
+---
+
 ## [2026-12-04] FIX | Şirket gönderilerinde yazar adı boş geliyordu
 - 319 LinkedIn kaydında yazar adı ↔ profil adresi birebir tutarlı çıktı (çok kayıtlı yazarlar gerçek); yalnızca 2 şirket gönderisinde ad boştu.
 - `saved_posts.js` `authorOf`: yazar bölümündeki eşleşen bağlantıları sırayla dener, adı olan ilkini alır (ilk bağlantı metinsiz logo olabilir); iç içe span yoksa gizli erişilebilirlik metni atılıp ilk dolu satır alınır.

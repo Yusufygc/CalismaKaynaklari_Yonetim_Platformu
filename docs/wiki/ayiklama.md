@@ -10,6 +10,9 @@ Gelen Kutusu'ndaki (`INBOX`) yığını tek tuşla "tut / sil" kararıyla eritir
 4. **Tut** hemen yazılır (`PLANNED`). **Sil** bekleyen listeye girer; `finish()` sırasında `LibraryBridge.delete_quietly` ile topluca uygulanır (kütüphane bir kez yenilenir, tek bildirim: "X kaynak tutuldu, Y kaynak silindi."). Uygulama çökerse silme olmaz. Oturumda zaten silinmiş kayıt hata çıkarmadan atlanır.
 5. Geri alma sınırsız, yalnızca oturum içinde; grup atlama (`skipGroup`) geri alınmaz, atlanan kayıtlar `INBOX` kalır.
 
+- Ayıklama açıkken uygulama kapanırsa `aboutToQuit` → `finish()`: bekleyen silmeler uygulanır.
+- Kart yüksekliği kalan alanla sınırlıdır (içerik kırpılır), karar düğmeleri küçük pencerede de görünür.
+
 ## Silinen LinkedIn gönderisi geri gelmez
 
 Silinen LinkedIn kayıtlarının URN'leri `user_settings["linkedin.dismissed_urns"]` listesine eklenir (`DISMISSED_URNS_SETTING`, `ui_qml/bridges/linkedin_bridge.py`). Senkron "bilinen" kümesini `veritabanındaki URN'ler ∪ dismissed_urns` olarak kurar. Hesap bağlantısını kesmek bu listeyi silmez.

@@ -42,7 +42,7 @@ Windows SAC, imzasız her yeni çalıştırılabilir dosyanın SHA-256 özetini 
 3. **GitHub Actions (`.github/workflows/release.yml`):**
    - `v*` etiketi push edildiğinde tetiklenir (`windows-latest`).
    - `tools/release.py --check-tag` ile etiket ve sürüm uyumunu doğrular.
-   - Testleri (`pytest`) ve bağımlılık taramasını (`pip-audit`) koşar.
+   - Testleri (`pytest`) ve bağımlılık taramasını (`pip-audit`) koşar. Tarama 2026-12-05'ten beri **engelleyicidir** (`continue-on-error` kalktı). Yok sayılan tek kimlikler soupsieve CVE-2026-126190/126191/126193: düzeltmeleri Python ≥ 3.11.5 ister (proje 3.10) ve uygulama CSS seçici (`select`) kullanmaz. Python yükseltilince kaldırın.
    - `python build_installer.py` ile uygulamayı derler, onay kapısını (`launcher.sha256`) denetler, Inno Setup kurulum dosyasını ve `.sha256` özetini üretir.
    - `gh release create` ile GitHub Releases'e yükler.
 
@@ -54,6 +54,8 @@ Windows SAC, imzasız her yeni çalıştırılabilir dosyanın SHA-256 özetini 
   - GitHub Releases API (`releases/latest`) üzerinden yeni sürüm denetimi. Ön sürümleri ve taslakları yok sayar, sayısal semver kıyaslaması yapar (`1.10.0 > 1.9.0`).
   - Sıkı güvenlik kontrolleri: İndirme URL'si yalnızca `https://github.com/{repo}/releases/download/...` kabul edilir. Kurulum dosya adı regex'e uymalıdır (`KaynakYonetimPlatformu-Setup-X.Y.Z.exe`). Maksimum boyut sınırı 400 MB'tır.
   - **Zorunlu SHA-256:** Asset `digest` veya `.sha256` dosyasından doğrulanır; özet yoksa veya uyuşmazsa dosya silinir ve güncelleme reddedilir.
+  - `.sha256` asset adresi de indirme adresiyle aynı `_validated_download_url` denetiminden geçer.
+  - `last_checked` yalnızca `releases/latest` başarıyla okunduktan sonra, **UTC** olarak yazılır; arayüz `format_local_datetime` ile yerel saatle gösterir. Log `core.logger.log` üzerinden `app.log`'a düşer.
   - **Bağımsız Süreç:** `/SILENT /SUPPRESSMSGBOXES /CLOSEAPPLICATIONS /LOG=...` ile başlatılır.
 - **Windows SAC Otomatik Yeniden Deneme (Emniyet Ağı):**
   - Windows Akıllı Uygulama Denetimi kurulum dosyasını ilk anda engellerse (`WinError 4551 / 1260`), `UpdateBridge` 15 saniyede bir en çok 40 kez (10 dakika) kurulumu başlatmayı dener.
@@ -63,6 +65,8 @@ Windows SAC, imzasız her yeni çalıştırılabilir dosyanın SHA-256 özetini 
   - Minimalist tasarım dili (Theme token'ları).
   - İlerleme çubuğu, sürüm notları kutusu, "Şimdi Güncelle", "Bu Sürümü Atla", "Daha Sonra".
   - Ayarlar ekranında açılışta otomatik denetleme tercihi ve "Şimdi Denetle" butonu.
+  - `UpdateBridge` worker sinyallerini bağlı metotlara bağlar (lambda değil) ve `ctx.thread_pool` kullanır: sonuç ana thread'de işlenir. `openReleasePage` yalnız http/https/mailto adresini açar.
+  - Paketli exe'de (`is_frozen`) `APP_ENV` varsayılanı `production` → `LOG_LEVEL` INFO (bkz. `core/config.py`).
   - Açılışta 3 saniye sonra arka planda sessiz denetim (`QTimer.singleShot(3000, bridge.update.startupCheck)`). `PKM_NO_UPDATE_CHECK=1` ortam değişkeniyle testlerde devre dışı bırakılabilir.
 
 ---
