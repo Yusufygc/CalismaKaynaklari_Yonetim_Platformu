@@ -17,3 +17,18 @@ def test_sql_parameters_not_logged_by_default_even_in_development(monkeypatch):
 
 def test_sql_logging_only_when_explicitly_enabled(monkeypatch):
     assert _configure(monkeypatch, APP_ENV="production", SQL_LOG=True) == logging.INFO
+
+
+def test_console_stream_writes_turkish_text_on_a_legacy_code_page_without_losing_the_line():
+    import io
+
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding="cp1252", newline="\n")  # Windows'ta yonlendirilen konsolun varsayilani
+    logger_module._console_stream(stream).write("İçerik şöyle: ğüöç ✓\n")
+    stream.flush()
+
+    assert raw.getvalue().decode("utf-8") == "İçerik şöyle: ğüöç ✓\n"
+
+
+def test_console_stream_tolerates_a_missing_stdout():
+    assert logger_module._console_stream(object()) is not None  # reconfigure'u olmayan akis oldugu gibi kalir

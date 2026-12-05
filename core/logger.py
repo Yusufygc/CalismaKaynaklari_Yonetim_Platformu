@@ -31,12 +31,25 @@ class _ConsoleFormatter(logging.Formatter):
 _CONSOLE_FORMATTER = _ConsoleFormatter(fmt=_FORMATTER._fmt, datefmt=_FORMATTER.datefmt)
 
 
+def _console_stream(stream=None):
+    """Konsol akisi UTF-8'e alinir: Windows'ta yonlendirilen cikti cp1254/cp1252 olunca Turkce karakterler
+    bozuluyor ya da `UnicodeEncodeError` log satirini yutuyordu. Kodlanamayan karakter `?` olur, satir kaybolmaz."""
+    stream = sys.stdout if stream is None else stream
+    reconfigure = getattr(stream, "reconfigure", None)  # paketli pencereli uygulamada stdout None olabilir
+    if reconfigure is not None:
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):  # akis kapali ya da ayrilmis: oldugu gibi kullan
+            pass
+    return stream
+
+
 def _build_logger(file_handler: RotatingFileHandler) -> logging.Logger:
     logger = logging.getLogger("pkm")
     logger.setLevel(getattr(logging, settings.LOG_LEVEL.upper(), logging.DEBUG))
     logger.propagate = False  # kok logger'a sizip baska handler'larca tekrar basilmasin
 
-    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler = logging.StreamHandler(_console_stream())
     console_handler.setFormatter(_CONSOLE_FORMATTER)
     # Konsol sadece hata/uyari gorsun; tam gecmis (INFO/DEBUG dahil) dosyada kalir.
     console_handler.setLevel(logging.WARNING)
