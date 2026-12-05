@@ -46,3 +46,19 @@ def test_existing_local_pdf_opened(bridge, opened, tmp_path):
 def test_missing_local_pdf_blocked(bridge, opened, tmp_path):
     bridge.reader.openResourceUrl(QUrl.fromLocalFile(str(tmp_path / "yok.pdf")).toString())
     assert opened == []
+
+
+@pytest.mark.parametrize("name", ["notlar.docx", "sunum.pptx", "kitap.epub"])
+def test_existing_local_document_opened(bridge, opened, tmp_path, name):
+    doc = tmp_path / name
+    doc.write_bytes(b"x")
+    bridge.reader.openResourceUrl(QUrl.fromLocalFile(str(doc)).toString())
+    assert len(opened) == 1
+
+
+@pytest.mark.parametrize("name", ["kur.exe", "betik.bat", "kisayol.lnk", "sayfa.html"])
+def test_existing_local_executable_blocked(bridge, opened, tmp_path, name):
+    path = tmp_path / name
+    path.write_bytes(b"x")
+    bridge.reader.openResourceUrl(QUrl.fromLocalFile(str(path)).toString())
+    assert opened == []

@@ -15,7 +15,7 @@ from ui_qml.export_view import export_view
 from ui_qml.file_export import write_export
 from utils.doi_utils import doi_from_url, normalize_doi
 from utils.html_highlights import apply_highlights
-from utils.url_utils import detect_category_name, is_safe_external_link, is_video_url
+from utils.url_utils import LOCAL_OPEN_EXTENSIONS, detect_category_name, is_safe_external_link, is_video_url
 from workers import OpenAccessWorker, PdfOutlineWorker
 
 
@@ -338,11 +338,12 @@ class ReaderBridge(QObject):
 
     @Slot(str)
     def openResourceUrl(self, url: str) -> None:
-        """Kaynak adresini dis uygulamada acar: guvenli semalar (http/https/mailto) ya da var olan yerel PDF.
-        Kayittaki adres disaridan gelir (ice alma, senkron); `file:///x.exe` ya da `ms-msdt:` gibi adresler acilmaz."""
+        """Kaynak adresini dis uygulamada acar: guvenli semalar (http/https/mailto) ya da var olan yerel belge/medya
+        dosyasi (LOCAL_OPEN_EXTENSIONS). Kayittaki adres disaridan gelir (ice alma, senkron); `file:///x.exe` ya da
+        `ms-msdt:` gibi adresler acilmaz."""
         target = QUrl((url or "").strip())
         local = target.toLocalFile() if target.isLocalFile() else ""
-        if local and Path(local).suffix.lower() == ".pdf" and Path(local).is_file():
+        if local and Path(local).suffix.lower() in LOCAL_OPEN_EXTENSIONS and Path(local).is_file():
             QDesktopServices.openUrl(target)
             return
         self.openExternalLink(url or "")

@@ -119,5 +119,6 @@ class ResourceRepository(BaseRepository[Resource]):
 
     def id_url_pairs(self) -> list[tuple[int, str]]:
         """Adresi olan kaynaklarin yalnizca (id, url) ikilileri: adres karsilastirmasi icin hafif tarama."""
-        rows = self._session.query(Resource.id, Resource.url).filter(Resource.url.isnot(None), Resource.url != "")
+        rows = _default_order(  # kopya adreste eski yol gibi sabitli/en yeni once
+            self._session.query(Resource.id, Resource.url).filter(Resource.url.isnot(None), Resource.url != ""))
         return [(rid, url) for rid, url in rows.all()]

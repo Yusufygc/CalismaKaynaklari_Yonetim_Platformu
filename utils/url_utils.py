@@ -6,6 +6,13 @@ from urllib.request import url2pathname
 # Guvenilmeyen kaynaktan (PDF baglanti aciklamalari) gelen URL'lerin isletim sistemine
 # acilmasina izin verilen semalar; file:, smb: ve ozel protokol isleyicileri disarida kalir.
 EXTERNAL_LINK_SCHEMES = frozenset({"http", "https", "mailto"})
+# Yerel kaynak dosyasi varsayilan uygulamada acilabilir mi: belge/medya izinli; calistirilabilir, betik ve
+# kisayol (.exe, .bat, .lnk, .html ...) kayittan acilmaz.
+LOCAL_OPEN_EXTENSIONS = frozenset({
+    ".pdf", ".epub", ".txt", ".md", ".rtf", ".doc", ".docx", ".odt", ".ppt", ".pptx", ".odp", ".xls", ".xlsx",
+    ".ods", ".csv", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".mp3", ".wav", ".m4a", ".mp4", ".mkv",
+    ".webm", ".mov",
+})
 
 # Depoya kopyalanirken eklenen benzersiz on ek (uuid8_) kullaniciya gosterilmez.
 _STORAGE_PREFIX = re.compile(r"^[0-9a-f]{8}_")
