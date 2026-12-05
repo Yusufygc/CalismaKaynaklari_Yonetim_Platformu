@@ -3,7 +3,8 @@
 **Kaynak:** [[rules]] (`docs/wiki/rules.md`)
 
 ## Yazılım Prensipleri
-- **SOLID:** Tek sorumluluk, genişlemeye açık/değişime kapalı, Dependency Inversion için ABC kullan.
+- **SOLID:** Tek sorumluluk, genişlemeye açık/değişime kapalı. Dependency Inversion için `typing.Protocol` **yalnızca sınırda** (ikinci uygulama ya da test sahtesi gereken yer): `pdfkit/app/ports.py`, `services/ports.py::ResourceStore` (`TriageService`, `LinkedInImportService` isteğe bağlı `repo=` alır). Her repository için ABC yazılmaz.
+- **Metrik ratchet:** `scripts/code_metrics.py` (eşikler: dosya 500, sınıf 300 satır / 20 metot, fonksiyon 50 satır, 5 konumsal parametre, CC 10) + `tests/test_architecture/`: yeni ya da büyüyen aşım ve `ui_qml/`'de yeni çalışma anı `models`/`sqlalchemy` importu testi kırar; küçülen aşım kabul listesinin güncellenmesini ister. Yalnız tip için importlar `TYPE_CHECKING` altına, açıklama tırnaklı (`"Resource"`).
 - **Clean Code:** İsimler self-documenting (`extract_metadata_from_url()` > `process_data()`). Yorumlar sadece "Neden?" için.
 - **DRY:** Ortak mantık `utils/` veya `helpers/` altına taşınır.
 - **Teknik Borç Yasağı:** "Şimdilik çalışsın" (hack) yaklaşımı yasaktır.
@@ -32,12 +33,13 @@
 - `core/`: En alt altyapı katmanıdır (logger, paths, config, exceptions, net_utils, events). Üst katmanlara bağımlılığı kesinlikle yoktur.
 
 ## Controller Mimarisi
+- **Hata kalıbı tek dekoratörde** (2026-12-05): `controllers/_guard.py::guarded(mesaj, default, *, notify=True)` — istisnayı `log.exception` ile yazar, `event_bus.error_occurred` yayar (`notify=False` ise yaymaz), `default` döndürür (çağrılabilir `default` fabrikadır: `dict`, `list`). Başarı sinyalleri gövdede kalır. `LinkedInController` kendi akışıyla kaldı.
 - **Controller'lar doğrudan enjekte edilir** (2026-09-30): eski `MainController` facade'i kaldırıldı (37 metotluk salt delege sınıf; her özellik 4-5 dosyada delege gerektiriyordu). `ui_qml/context.py::Controllers` altı controller'ı (`resources, categories, tags, highlights, vocabulary, saved_searches`; `pdf_notes` Faz 8'de kalktı) tek `session`'dan kurar; alt-bridge'ler yalnızca ihtiyaç duyduklarını `BridgeContext.controllers` üzerinden kullanır.
 
 ## Konfigürasyon, Hata, Log
 - **Config:** `core/config.py` (Pydantic BaseSettings veya `os.environ`)
 - **Exceptions:** `core/exceptions.py` özel sınıflar → bkz. [[core_servisler]]
-- **Logger:** `core/logger.py` — konsol + dosya (`app.log`), `print()` yasaktır.
+- **Logger:** `core/logger.py` — konsol + dosya (`app.log`, UTF-8), `print()` yasaktır. Konsol akışı UTF-8 + `errors="replace"`e alınır (Windows'ta yönlendirilen çıktı cp1254 olunca Türkçe satırlar kayboluyordu).
 
 ## Yol Çözümleme (Exe Uyumlu)
 - **Tek nokta:** `core/paths.py`. Doğrudan `__file__` + relative traversal **yasak**.

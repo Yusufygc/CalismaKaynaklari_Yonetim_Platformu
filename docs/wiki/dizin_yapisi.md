@@ -86,7 +86,7 @@ Proje kök dizininde çalışır. Yeni modül/sınıf oluştururken bu yapıya s
 │   ├── context.py              # BridgeContext + Controllers (DI): controller'lar, thread pool, notifier, PDF/tam metin yardımcıları
 │   ├── bridges/                # İş alanı köprüleri (QML: bridge.library / reader / annotations / citations / market / discovery / searches / settings)
 │   │   ├── library_bridge.py   # Kaynak listesi/filtre, çekmece, ekle-düzenle-sil (yardımcılar: resource_form, importers, library_events)
-│   │   ├── reader_bridge.py    # Okuyucuyu aç/kapat, PDF indirme/anahat, Markdown dışa aktarım
+│   │   ├── reader_bridge.py    # Okuyucuyu aç/kapat, PDF indirme/anahat, Markdown dışa aktarım (açık erişim: `ui_qml/open_access.py`, dış bağlantı: `ui_qml/link_opener.py`)
 │   │   ├── annotations_bridge.py # Alıntı (HTML/PDF), kelime havuzu, PDF sayfa notları
 │   │   ├── citations_bridge.py # Atıf metni, OpenAlex bilgisi, referans/atıf yapanlar
 │   │   ├── market_bridge.py    # Makale Market araması/sayfalama/geçmiş, kaydet/dışa aktar (yardımcı: market_saver)

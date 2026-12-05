@@ -26,3 +26,5 @@ Silinen LinkedIn kayıtlarının URN'leri `user_settings["linkedin.dismissed_urn
 ## Katmanlar
 
 `TriageView.qml` → `TriageBridge` (`ui_qml/bridges/triage_bridge.py`: kuyruk, konum, geri alma yığını, bekleyen silmeler) → `TriageController` → `TriageService` (commit `ResourceService`'te).
+
+Kart sözlüğü servis katmanında kurulur (`services/triage_service.py::triage_card(resource, now)`, önizleme `PREVIEW_LINES` = 8 satır); `TriageController.inbox_cards(now)` sözlük listesi döndürür, köprü ORM modeline ve servislere uzanmaz. `keep(id)` / `return_to_inbox(id)` durum enum'unu controller'da tutar.

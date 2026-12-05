@@ -4,6 +4,13 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-05] REFACTOR | Denetim 15/16/20: metrik ratchet, katmanlar, test sağlığı
+- 15: `scripts/code_metrics.py` + `tests/test_architecture/` (metrik ve `ui_qml` katman ratchet'i; yeni/büyüyen aşım testi kırar). `reflow_page`, `serialize_matrix`, `parse_open_link`, `notebookItems`, `_locate` CC ≤ 10; `PdfBridge` ve `ReaderBridge` < 300 satır (`pdfkit/ui/jump.py`, `notebook.py`, `reading_state.py`, `ui_qml/open_access.py`, `link_opener.py`); `main` ve `QmlBridge.__init__` < 50 satır. Parametre eşiği yalnız konumsal parametreyi sayar; `relink`/`create_term`/`PdfLibrary.__init__` keyword-only oldu. Plandan sapma: `HighlightDraft` yapılmadı (`create_highlight` zaten keyword-only, ~45 çağrı yeri değişmeden kaldı). Bkz. [[mimari_kurallari]], [[pdfkit]].
+- 16: `controllers/_guard.py::guarded` 6 controller'daki try/log/emit/varsayılan tekrarını topladı. Ayıklama kartı servis katmanında (`triage_card`), köprü ORM görmüyor; `ui_qml` ORM importu kabul listesi 11 → 6 dosya. `services/ports.py::ResourceStore` Protocol'ü, sahte depolu testler; kural metni "ABC" → "Protocol yalnız sınırda". Bkz. [[ayiklama]], [[rules]].
+- 20: `wait_until` / `QSignalSpy` ile koşul beklemesi (vault, arama, dizin, okuma, havuz testleri); worker hata yolları parametreli testte; konsol logu UTF-8; `.coveragerc`'den ölü `scratch/*`. Lisans eklenmedi (karar sahibine ait). Bkz. [[pdfkit]].
+
+---
+
 ## [2026-12-05] FIX | Denetim: sessiz except'ler (17) ve DNS rebinding (18b)
 - 17: 97 geniş `except` tarandı; log ya da raise içermeyen yalnızca iki blok vardı (`IndexService.available`, `UpdateBridge` SAC yeniden denemesi), ikisi de artık `log.warning`. Diğer adaylar hatayı çağırana iletiyor ya da çağrılan yerde log'luyor. Geniş `except`'leri özel istisnalara çevirmek ayrı iş.
 - 18b: `core/net_utils.guarded_get` bağlantı anında karşı IP'yi denetliyor; `safe_http_get` ve `resolve_short_link` varsayılan olarak kullanıyor. Bkz. [[core_servisler]].
