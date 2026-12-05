@@ -94,7 +94,10 @@ Item {
         anchors.topMargin: 24
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width - 40, 760)
-        height: cardColumn.implicitHeight + 40
+        // Uzun kartta karar dugmeleri ekran disina tasmasin: kalan alana sigdir, icerik kirpilir.
+        height: Math.min(cardColumn.implicitHeight + 40,
+                         root.height - header.y - header.height - 24 - 20 - decisions.height - 24)
+        clip: true
         radius: Theme.radiusLg
         color: Theme.bgSurface
         border.color: Theme.borderSubtle
@@ -139,9 +142,13 @@ Item {
 
             Text {
                 Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: 0
                 visible: text !== ""
                 text: card.content || ""
                 wrapMode: Text.Wrap
+                elide: Text.ElideRight
+                clip: true
                 color: Theme.textSecondary
                 font.family: Theme.fontReading
                 font.pixelSize: Theme.fontBase
@@ -169,6 +176,7 @@ Item {
 
     // Kararlar
     RowLayout {
+        id: decisions
         visible: !triage.done
         anchors.top: cardBox.bottom
         anchors.topMargin: 20
@@ -189,6 +197,7 @@ Item {
             onClicked: triage.undo()
         }
         AppButton {
+            objectName: "triageKeepButton"
             text: "Tut (K / sağ ok)"
             iconName: "fa5s.check"
             variant: "primary"

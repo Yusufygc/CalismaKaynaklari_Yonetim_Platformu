@@ -76,3 +76,26 @@ def test_leaving_triage_by_navigation_applies_drops(qapp, session, monkeypatch):
     bridge.setCurrentView("knowledge")  # kenar cubugundan baska sayfaya gecis
     pump(qapp, 10)
     assert _status(bridge, ids[0]) is None and not bridge.triage.active
+
+
+def test_long_card_keeps_decisions_on_screen(qapp, session, monkeypatch):
+    """Uzun icerikli kartta (960x600) Sil/Tut dugmeleri gorunum icinde kalmali."""
+    from PySide6.QtCore import QPointF
+
+    bridge = QmlBridge(session)
+    bridge.ctx.thread_pool = SyncThreadPool()
+    monkeypatch.setattr(bridge.ctx.extractor, "schedule", lambda *args: None)
+    long_line = "uzun bir paragraf " * 60
+    ResourceService(session).add_new_resource(ResourceCreateSchema(
+        title="Uzun " * 40, url="https://github.com/a/uzun", status=ResourceStatus.INBOX,
+        content="\n".join([long_line] * 8)))
+    bridge.library.reload()
+    engine, window = open_window(qapp, bridge, "showcase", width=960, height=600)
+    bridge.triage.start()
+    bridge.setCurrentView("triage")
+    pump(qapp, 20)
+    assert bridge.currentView == "triage"
+    keep = find_item(window, lambda i: i.objectName() == "triageKeepButton")
+    bottom = keep.mapToScene(QPointF(0, keep.height())).y()
+    assert keep.isVisible() and bottom <= window.height()
+    assert engine.captured_warnings == []
