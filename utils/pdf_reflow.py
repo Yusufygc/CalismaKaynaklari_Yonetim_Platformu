@@ -91,24 +91,35 @@ def _join(previous: str, line: str) -> str:
     return previous + " " + line
 
 
+def _filter_lines(raw: str, skip: set[str]) -> list[str]:
+    """Sayfa numaralari ve kenardaki ust/alt bilgi satirlari atilir; bos satir ("") paragraf siniri olarak kalir."""
+    lines = _clean_lines(raw)
+    edge = set(_edge_lines([line for line in lines if line]))
+    return [
+        line for line in lines
+        if not line or not (_PAGE_NUMBER.match(line) or (line in edge and _fingerprint(line) in skip))
+    ]
+
+
+def _full_line_length(lines: list[str]) -> int:
+    """"Dolu satir" uzunlugu: 20+ karakterlik satirlarin %80'lik dilimi (yoksa 0)."""
+    lengths = sorted(len(line) for line in lines if len(line) >= 20)
+    return lengths[int(len(lengths) * 0.8)] if lengths else 0
+
+
 def reflow_page(raw: str, header_footer: set[str] | None = None) -> list[Block]:
     """Tek sayfanin metnini paragraf/baslik bloklarina cevirir."""
-    skip = header_footer or set()
-    lines = [line for line in _clean_lines(raw)]
-    visible = [line for line in lines if line]
-    edge = set(_edge_lines(visible))
-    kept: list[str] = []
-    for line in lines:
-        if not line:
-            kept.append("")  # bos satir: paragraf siniri
-        elif _PAGE_NUMBER.match(line) or (line in edge and _fingerprint(line) in skip):
-            continue
-        else:
-            kept.append(line)
+    kept = _filter_lines(raw, header_footer or set())
+    return _merge_blocks(kept, _full_line_length(kept))
 
-    lengths = sorted(len(line) for line in kept if len(line) >= 20)
-    full = lengths[int(len(lengths) * 0.8)] if lengths else 0  # "dolu satir" uzunlugu
 
+def _ends_paragraph(current: str, previous_length: int, full: int) -> bool:
+    """Cumle sonu noktalamasiyla biten ve onceki fiziksel satiri dolu satirdan belirgin kisa olan paragraf biter."""
+    return bool(current) and current.endswith(_SENTENCE_END) and full > 0 and previous_length < full * 0.75
+
+
+def _merge_blocks(kept: list[str], full: int) -> list[Block]:
+    """Satirlari paragraflara birlestirir: bos satir, baslik ya da kisa cumle sonu satiri paragrafi kapatir."""
     blocks: list[Block] = []
     current = ""
     previous_length = 0  # bir onceki FIZIKSEL satirin uzunlugu (paragraf sonu: cumle sonu + kisa satir)
@@ -124,7 +135,7 @@ def reflow_page(raw: str, header_footer: set[str] | None = None) -> list[Block]:
             flush()
             previous_length = 0
             continue
-        ends_paragraph = bool(current) and current.endswith(_SENTENCE_END) and full > 0 and previous_length < full * 0.75
+        ends_paragraph = _ends_paragraph(current, previous_length, full)
         if _is_heading(line) and (not current or ends_paragraph or current.endswith(_SENTENCE_END)):
             flush()
             blocks.append(Block("h", line))

@@ -283,34 +283,30 @@ def serialize_matrix(matrix) -> dict:
     for key in matrix.columns:
         count = sum(len(row.cells.get(key, ())) for row in matrix.rows)
         columns.append({"key": key, "name": column_name(key), "color": color_for_label(key) or "", "count": count})
-    rows = []
-    for row in matrix.rows:
-        cells = []
-        for key in matrix.columns:
-            cells.append(
-                [
-                    {
-                        "id": a.id,
-                        "uid": a.uid,
-                        "page": a.page if a.page is not None else -1,
-                        "pageLabel": f"s. {a.page + 1}" if a.page is not None and a.status != STATUS_ORPHANED else "",
-                        "text": shorten_text(" ".join(a.quote_exact.split())),
-                        "comment": shorten_text(" ".join((a.comment or "").split())),
-                        "orphaned": a.status == STATUS_ORPHANED or a.page is None,
-                        "tags": list(a.tags),
-                    }
-                    for a in row.cells.get(key, ())
-                ]
-            )
-        rows.append(
-            {
-                "resourceId": row.resource_id or 0,
-                "title": row.title or "İsimsiz",
-                "citekey": row.citekey or "",
-                "suggestedCitekey": "" if row.citekey else (row.provisional_citekey or ""),
-                "year": row.year or 0,
-                "count": row.annotation_count,
-                "cells": cells,
-            }
-        )
+    rows = [_matrix_row(row, matrix.columns) for row in matrix.rows]
     return {"columns": columns, "rows": rows, "rowCount": len(rows), "annotationCount": matrix.annotation_count}
+
+
+def _matrix_row(row, column_keys) -> dict:
+    return {
+        "resourceId": row.resource_id or 0,
+        "title": row.title or "İsimsiz",
+        "citekey": row.citekey or "",
+        "suggestedCitekey": "" if row.citekey else (row.provisional_citekey or ""),
+        "year": row.year or 0,
+        "count": row.annotation_count,
+        "cells": [[_matrix_cell(a) for a in row.cells.get(key, ())] for key in column_keys],
+    }
+
+
+def _matrix_cell(a) -> dict:
+    return {
+        "id": a.id,
+        "uid": a.uid,
+        "page": a.page if a.page is not None else -1,
+        "pageLabel": f"s. {a.page + 1}" if a.page is not None and a.status != STATUS_ORPHANED else "",
+        "text": shorten_text(" ".join(a.quote_exact.split())),
+        "comment": shorten_text(" ".join((a.comment or "").split())),
+        "orphaned": a.status == STATUS_ORPHANED or a.page is None,
+        "tags": list(a.tags),
+    }
