@@ -120,6 +120,9 @@ Item {
         border.width: 1
         border.color: Theme.borderStrong
 
+        // Pencere içi tıklamalar (boş alan, pasif düğme) alttaki karartma perdesine düşüp formu kapatmasın.
+        MouseArea { anchors.fill: parent }
+
         Column {
             id: dialogCol
             width: parent.width

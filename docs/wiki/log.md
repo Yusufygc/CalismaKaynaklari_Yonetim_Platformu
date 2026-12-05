@@ -4,6 +4,17 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-06] FIX | Form perdesi ve çekmece silme onayı
+- `ResourceFormModal`: pencere içi tıklama formu kapatmıyor (yutan `MouseArea`). `InspectorDrawer`: "Emin misin?" kaynak değişince ve 4 sn sonra sıfırlanıyor. Üç yeni QML testi; takım 1365 geçti. Bkz. [[qml_arayuz]] 8aa1.
+
+---
+
+## [2026-12-06] REVIEW | Uçtan uca elle QA turu
+- Plan `docs/qa/test_plani_2026-12-05.md`, sonuçlar `docs/qa/test_sonuclari_2026-12-05.md`. Kum havuzunda (gerçek verinin kopyası) kütüphane, okuyucu, Bilgi Havuzu, ayıklama, market, ayarlar elle sürüldü; her yazma DB'den doğrulandı. DB bütünlüğü öncesi/sonrası ok.
+- 3 hata: form penceresi boş alana tıklayınca kapanıyor (`ResourceFormModal`), çekmecedeki "Emin misin?" başka kaynağa taşınıyor (`InspectorDrawer`), Metinde Ara sonucunu açarken bir kez tekrar üretilemeyen yerel çökme. 18 gözlem raporda.
+
+---
+
 ## [2026-12-05] REFACTOR | Metrik keyword-only parametreleri de sayıyor
 - Gözden geçirme: parametre eşiği yalnız konumsal parametreyi sayınca `*` eklemek aşımı gizliyordu. Artık keyword-only da sayılıyor; 8 aşım (`create_highlight` 11, `PdfLibrary.__init__` 8, `ReadingService.save` 7, `locate_target` 7, `relink`/`create_term`/`safe_http_get`/`ReadingStateKeeper.schedule` 6) kabul listesinde açıkça duruyor. `HighlightDraft` yine yapılmadı (~45 çağrı yeri, kazanç düşük). Bkz. [[mimari_kurallari]].
 - Vekil yolundaki DNS rebinding açığı kabul edilen risk olarak yazıldı. Bkz. [[core_servisler]].

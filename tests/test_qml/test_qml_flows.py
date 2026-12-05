@@ -460,6 +460,23 @@ def test_a_rejected_save_keeps_the_form_open_and_a_valid_one_closes_it(qapp, bri
     assert engine.captured_warnings == []
 
 
+def test_clicks_inside_the_form_never_close_it_only_the_backdrop_does(qapp, bridge):
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+
+    engine, window, modal = _open_new_form(qapp, bridge)
+    save = find_text(window, "Kaydet ve Ekle")  # baslik bos: dugme pasif
+
+    click(qapp, window, find_text(window, "Yeni Kaynak Ekle"))  # pencere icinde bos alan
+    click(qapp, window, save)
+    assert modal.property("isOpen") is True
+
+    QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, QPoint(10, window.height() - 10))  # karartma perdesi
+    pump(qapp, 20)
+    assert modal.property("isOpen") is False
+    assert engine.captured_warnings == []
+
+
 def test_editing_a_resource_whose_old_duplicate_exists_is_not_blocked_unless_the_address_changes(qapp, bridge):
     first = bridge.controllers.resources.add_resource({"title": "A", "url": "https://example.com/x", "category_id": None, "priority": 2})
     second = bridge.controllers.resources.add_resource({"title": "B", "url": "https://example.com/x/", "category_id": None, "priority": 2})

@@ -13,6 +13,14 @@ Rectangle {
 
     signal editRequested(var res)
 
+    // Bekleyen "Emin misin?" yalnız onu isteyen kaynak için ve kısa süre geçerli; yoksa tek tık başka kaynağı siler.
+    onResourceChanged: confirmDelete = false
+    Timer {
+        running: root.confirmDelete
+        interval: 4000
+        onTriggered: root.confirmDelete = false
+    }
+
     width: drawerWidth
     height: parent.height
     // Kayma, `reveal` (0 = kapalı, 1 = açık) üzerinden canlandırılır; x doğrudan animasyonlu olsaydı pencere genişletilirken
