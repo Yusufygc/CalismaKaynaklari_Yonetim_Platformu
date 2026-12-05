@@ -326,4 +326,5 @@ class UpdateBridge(QObject):
             if self._wait_attempts_left <= 0:
                 self.cancelWait()
         except Exception:
+            log.warning("Kurulum dosyası yeniden başlatılamadı", exc_info=True)
             self.cancelWait()

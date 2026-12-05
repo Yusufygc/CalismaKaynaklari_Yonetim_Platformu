@@ -128,8 +128,9 @@ class IndexService:
             created = self._repo.ensure_schema()
             self._session.commit()
             return created
-        except Exception:
+        except Exception as exc:
             self._session.rollback()
+            log.warning("Tam metin dizini olusturulamadi, arama kapali: %s", exc)
             return False
 
     def pending(self) -> list[int]:
