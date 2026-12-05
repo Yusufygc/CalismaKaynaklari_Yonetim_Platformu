@@ -16,7 +16,19 @@ import time
 import winreg
 from pathlib import Path
 
-APP_ID = "{7470CA3F-5001-4DFC-BFF7-5535C9C85DAD}"
+ISS_PATH = Path(__file__).resolve().parent / "packaging" / "P011_KaynakYonetim.iss"
+
+
+def read_app_id(iss_path: Path = ISS_PATH) -> str:
+    """Inno'nun kayıt defterine yazdığı gerçek AppId: yalnızca `{{` kaçış dizisidir (`{` olur), `}` olduğu gibi
+    kalır. Elle kopyalanan değer bu farkı kaçırıp var olmayan bir kaldırma anahtarını koruyordu."""
+    for line in iss_path.read_text(encoding="utf-8-sig").splitlines():
+        if line.startswith("AppId="):
+            return line.removeprefix("AppId=").strip().replace("{{", "{")
+    raise ValueError(f"AppId bulunamadı: {iss_path}")
+
+
+APP_ID = read_app_id()
 
 
 def launch_check(exe_path: Path, seconds: float = 6.0) -> None:

@@ -4,6 +4,16 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-06] FIX | Kurulum doğrulaması doğru kaydı koruyor
+- `build_verify.APP_ID` elle `{7470CA3F-…}` yazılmıştı; Inno yalnız `{{`'yi kaçış sayar, gerçek kaldırma anahtarı `{7470CA3F-…}}_is1`. `RegistrationGuard` var olmayan anahtarı koruyordu; yükseltme denemesinin kaldırıcısı kullanıcının gerçek kaydını sildi (1.0.2 yeniden kurulunca döndü). `APP_ID` artık `.iss`'ten okunuyor (`read_app_id`), `.iss` AppId'si değişmedi. Bkz. [[exe_dagitim_ve_guncelleme]].
+
+---
+
+## [2026-12-06] FIX | Testler gerçek app.log'a yazmıyor
+- `core.logger` import anında `%APPDATA%\PKMpp.log`'u açıyordu; testlerin ürettiği hatalar kullanıcının log'una düşüyordu. `conftest.py` `LOG_FILE`'ı geçici klasöre yönlendirir, oturum sonunda siler. Tam takım öncesi/sonrası gerçek `app.log` boyutu ve zamanı aynı. Kurulu 1.0.0'da "Denetleniyor..." takılması bilinen, düzeltilmiş hata (`e1e88d8`); 1.0.0 elle güncellenir. Bkz. [[exe_dagitim_ve_guncelleme]].
+
+---
+
 ## [2026-12-06] FEAT | Eski sürüm kalıntısı bırakmama
 - Kurulum: `[InstallDelete]` yalnız `{app}\_internal`'ı yeniler (kullanıcı verisi `%APPDATA%\PKM`). Güncelleme: `cleanup_update_dir` açılışta ve her indirme öncesi `%TEMP%\KaynakYonetimPlatformuUpdate`'te yalnız yeni kurulum dosyası + `install.log` bırakır. Geliştirici: `prune_old_installers`, `launch_check` `proc.wait`. Hepsi testli. Yükseltme artık testi v1.0.0 → v1.0.2 ile yapıldı ve geçti (yapay artık silindi, kök dosyası durdu). Bkz. [[exe_dagitim_ve_guncelleme]].
 

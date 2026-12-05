@@ -110,3 +110,11 @@ def test_launch_check_waits_for_the_killed_process(monkeypatch, tmp_path):
     build_verify.launch_check(exe, seconds=0)
 
     proc.wait.assert_called_once_with(timeout=10)  # olmeden klasor silinirse log kilidi rmtree'yi sessizce bozar
+
+
+def test_app_id_matches_the_real_inno_uninstall_key():
+    """Inno yalnızca `{{`'yi kaçış sayar: kayıt defterindeki anahtar `{...}}_is1` (sonda iki `}`) olur."""
+    import build_verify
+
+    assert build_verify.APP_ID == "{7470CA3F-5001-4DFC-BFF7-5535C9C85DAD}}"
+    assert build_verify.RegistrationGuard().sub_key.endswith("{7470CA3F-5001-4DFC-BFF7-5535C9C85DAD}}_is1")
