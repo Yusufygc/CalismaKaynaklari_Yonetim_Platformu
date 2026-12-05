@@ -177,6 +177,15 @@ class DocumentSession(QObject):
         if self._qdoc is None or self._document is None:
             return 0
         fingerprint = current_engine_fp()
+        updates = self._compute_geometry(page, limit, fingerprint)
+        if not updates:
+            return 0
+        for stored in self._library.annotations().store_geometry(updates, fingerprint):
+            self._model.upsert(stored)
+        return len(updates)
+
+    def _compute_geometry(self, page: int, limit: int | None, fingerprint: str) -> dict:
+        """Sayfadaki geometri bekleyen alintilar icin yeni segmentler {annotation_id: segments} (en cok `limit`)."""
         updates = {}
         for annotation in self._model.annotations_on_page(page):
             if limit is not None and len(updates) >= limit:
@@ -185,23 +194,20 @@ class DocumentSession(QObject):
                 continue
             if not _needs_geometry(annotation, fingerprint):
                 continue
-            segments = [self._with_geometry(segment) for segment in annotation.segments]
+            segments = [_with_geometry(self._qdoc, segment) for segment in annotation.segments]
             if any(s.polygons for s in segments):
                 updates[annotation.id] = segments
             else:
                 self._geometry_failed.add(annotation.id)  # Qt secimi gecersiz saydi: dongude tekrar denenmesin
-        if not updates:
-            return 0
-        for stored in self._library.annotations().store_geometry(updates, fingerprint):
-            self._model.upsert(stored)
-        return len(updates)
+        return updates
 
-    def _with_geometry(self, segment: Segment) -> Segment:
-        selection = self._qdoc.getSelectionAtIndex(segment.page, segment.start, segment.end - segment.start)
-        if not selection.isValid():
-            return segment
-        polygons = [[(p.x(), p.y()) for p in polygon] for polygon in selection.bounds()]
-        return replace(segment, polygons=polygons or None)
+
+def _with_geometry(qdoc, segment: Segment) -> Segment:
+    selection = qdoc.getSelectionAtIndex(segment.page, segment.start, segment.end - segment.start)
+    if not selection.isValid():
+        return segment
+    polygons = [[(p.x(), p.y()) for p in polygon] for polygon in selection.bounds()]
+    return replace(segment, polygons=polygons or None)
 
 
 def _needs_geometry(annotation, fingerprint: str) -> bool:

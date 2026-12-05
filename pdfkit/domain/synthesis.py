@@ -141,15 +141,21 @@ def make_matrix(rows: Iterable[MatrixRow], matrix_filter: MatrixFilter | None = 
     for row in rows:
         if flt.document_ids is not None and row.document.id not in flt.document_ids:
             continue
-        cells = {}
-        for key in columns:
-            items = tuple(a for a in row.cells.get(key, ()) if not tag or tag in a.tags)
-            if items:
-                cells[key] = items
+        cells = _filtered_cells(row, columns, tag)
         if cells:
             kept.append(replace(row, cells=cells))
     kept.sort(key=lambda r: (r.citekey is None, r.citekey or "", r.title.casefold(), r.document.id))
     return Matrix(columns, tuple(kept))
+
+
+def _filtered_cells(row: MatrixRow, columns: Sequence[str], tag: str) -> dict:
+    """Satirin `columns` sutunlarindaki, `tag` verilmisse onu tasiyan alintilari; bos kalan sutun dusmez, hic eklenmez."""
+    cells = {}
+    for key in columns:
+        items = tuple(a for a in row.cells.get(key, ()) if not tag or tag in a.tags)
+        if items:
+            cells[key] = items
+    return cells
 
 
 def document_ids_matching(rows: Iterable[MatrixRow], query: str | None) -> frozenset[int] | None:

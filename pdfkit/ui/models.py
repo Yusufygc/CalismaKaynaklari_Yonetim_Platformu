@@ -137,15 +137,18 @@ class _AnnotationRow:
             for segment in annotation.segments
             for polygon in (segment.polygons or [])
         ]
-        points = [point for polygon in polygons for point in polygon]
-        if points:
-            xs, ys = [p[0] for p in points], [p[1] for p in points]
-            rect = [min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)]
-        else:
-            rect = []
         first = annotation.segments[0] if annotation.segments else None
         key = (first.page if first else _NO_PAGE, first.start if first else 0, annotation.id)
-        return cls(annotation, polygons, rect, sorted({s.page for s in annotation.segments}), key)
+        return cls(annotation, polygons, _bounding_rect(polygons), sorted({s.page for s in annotation.segments}), key)
+
+
+def _bounding_rect(polygons: list) -> list:
+    """Noktalarin ortak sinir kutusu [x, y, genislik, yukseklik]; nokta yoksa []."""
+    points = [point for polygon in polygons for point in polygon]
+    if not points:
+        return []
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return [min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)]
 
 
 class AnnotationListModel(_IncrementalModel):
