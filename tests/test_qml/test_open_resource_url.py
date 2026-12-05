@@ -9,7 +9,7 @@ from ui_qml.bridge import QmlBridge
 @pytest.fixture()
 def opened(monkeypatch):
     calls = []
-    monkeypatch.setattr("ui_qml.bridges.reader_bridge.QDesktopServices.openUrl", lambda url: calls.append(url))
+    monkeypatch.setattr("ui_qml.link_opener.QDesktopServices.openUrl", lambda url: calls.append(url))
     return calls
 
 
