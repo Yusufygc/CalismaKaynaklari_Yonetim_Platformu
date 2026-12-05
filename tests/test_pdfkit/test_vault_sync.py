@@ -10,6 +10,7 @@ from pdfkit.domain.annotations import Segment
 from pdfkit.ui.vault import STATE_DISABLED, STATE_ERROR, STATE_IDLE, STATE_PENDING
 from tests.pdf_factory import write_outline_pdf
 from tests.test_pdfkit.conftest import NullCatalog
+from tests.test_qml.qml_harness import wait_until
 
 
 class InfoCatalog(NullCatalog):
@@ -111,7 +112,7 @@ def test_many_marks_in_a_burst_are_merged_into_one_sync_after_the_debounce(sync,
     for _ in range(5):
         sync.mark_resource(resource.id)
     assert sync.status()["state"] == STATE_PENDING and reports == []  # henuz yazilmadi: UI yolunu bloklamaz
-    QTest.qWait(120)
+    wait_until(lambda: reports)
 
     assert len(reports) == 1 and reports[0].created == 1
 
@@ -139,7 +140,7 @@ def test_a_new_annotation_updates_the_note_and_keeps_user_text(sync, library, va
     reports = _reports(sync)
 
     sync.mark_resource(resource.id)
-    QTest.qWait(120)
+    wait_until(lambda: reports)
 
     text = note.read_text(encoding="utf-8")
     assert reports[0].updated == 1 and "sonradan eklenen" in text and "Benim satirim." in text
@@ -181,7 +182,7 @@ def test_mark_during_a_running_sync_is_not_lost(sync, library, vault, doc, monke
     monkeypatch.setattr(sync, "_on_written", mark_then_finish)
     # _on_written baglantisi `CallWorker` olusturulurken okunur: yeni isaretleme tekrar planlanmali
     sync.sync_all()
-    QTest.qWait(150)
+    wait_until(lambda: len(reports) == 2)
 
     assert "gec" in (vault / "Papers" / "lecun2015deep.md").read_text(encoding="utf-8")
     assert len(reports) == 2
@@ -237,7 +238,7 @@ def test_terms_reach_the_vocabulary_note_and_counts_in_the_index_follow_changes(
     reports = _reports(sync)
 
     sync.mark_resource(resource.id)
-    QTest.qWait(120)
+    wait_until(lambda: reports)
 
     vocabulary = _summary(vault, "_Kelimeler.md")
     assert "### [[lecun2015deep]] — Deep learning (1)" in vocabulary and "**ubiquitous** — her yerde" in vocabulary
@@ -262,7 +263,7 @@ def test_summaries_wait_for_a_full_sync_so_a_partial_index_never_replaces_a_comp
     sync.set_root(vault)
 
     sync.mark_resource(resource.id)  # tam esitleme yok: onbellek eksik olabilir
-    QTest.qWait(120)
+    wait_until(lambda: _notes(vault))
 
     assert _notes(vault) == ["lecun2015deep.md"] and _summary(vault, "_Index.md") is None
 
@@ -275,7 +276,7 @@ def test_the_index_follows_new_documents_and_keeps_user_text(sync, library, vaul
     other, _other_document = _add_document(session, pdf_store, tmp_path, "iki")
 
     sync.mark_resource(other.id)
-    QTest.qWait(120)
+    wait_until(lambda: "Kaynaklar (2)" in index.read_text(encoding="utf-8"))
 
     text = index.read_text(encoding="utf-8")
     assert "Kaynaklar (2)" in text and "Benim notum." in text
@@ -306,7 +307,7 @@ def test_full_sync_writes_the_literature_matrix_and_it_follows_new_annotations(s
     reports = _reports(sync)
 
     sync.mark_resource(resource.id)
-    QTest.qWait(120)
+    wait_until(lambda: reports)
 
     matrix = _summary(vault, "_Matris.md")
     assert "%% pkm:begin matrix" in matrix and "| Kaynak | Önemli | Bulgu / Sonuç | Yöntem |" in matrix
@@ -330,7 +331,7 @@ def test_changing_matrix_options_rewrites_only_the_matrix_note_and_applies_colum
     reports = _reports(sync)
 
     sync.set_matrix_options(MatrixOptions(order=("method", "finding"), vault_columns=("method", "finding"), cell_limit=2))
-    QTest.qWait(150)
+    wait_until(lambda: reports)
 
     matrix = _summary(vault, "_Matris.md")
     assert "| Kaynak | Yöntem | Bulgu / Sonuç |" in matrix and "Önemli" not in matrix  # sira ve sutun secimi

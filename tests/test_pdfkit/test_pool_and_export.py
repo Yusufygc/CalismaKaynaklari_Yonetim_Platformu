@@ -7,7 +7,7 @@ from PySide6.QtTest import QTest
 from core.constants.strings import AppStrings
 from tests.pdf_factory import write_text_pdf
 from tests.test_pdfkit.test_commands import selection_of
-from tests.test_qml.qml_harness import SyncThreadPool
+from tests.test_qml.qml_harness import SyncThreadPool, wait_until
 from ui_qml.bridge import QmlBridge
 
 
@@ -57,7 +57,8 @@ def test_writing_in_the_reader_refreshes_the_pool_once_after_a_short_delay(env):
     bridge.pdf.addHighlight(selection_of(reader, "tilki"), "finding")
     bridge.pdf.addHighlight(selection_of(reader, "tembel"), "method")
     assert changes == []  # hemen degil: yazma yolunu bloklamaz
-    QTest.qWait(350)
+    wait_until(lambda: changes)
+    QTest.qWait(50)  # birlesme: arkadan ikinci bir tazeleme gelmez
 
     assert len(changes) == 1  # art arda yazmalar tek tazelemeye birlesti
     assert len([h for h in bridge.annotations.highlights if h["key"].startswith("pdf:")]) == 2

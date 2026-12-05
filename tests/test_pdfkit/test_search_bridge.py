@@ -1,11 +1,10 @@
 """bridge.contentSearch: bekletmeli arama, kaynaga gore gruplama, guvenli gosterim ve sonuca tiklayinca sayfaya gitme."""
 import pytest
-from PySide6.QtTest import QTest
+from PySide6.QtTest import QSignalSpy, QTest
 
 from tests.pdf_factory import write_multipage_text_pdf
-from tests.test_qml.qml_harness import SyncThreadPool
+from tests.test_qml.qml_harness import SyncThreadPool, wait_until
 from ui_qml.bridge import QmlBridge
-from ui_qml.bridges.search_bridge import DEBOUNCE_MS
 
 FILLER = "bu cumle yeterince uzun bir metin olsun diye eklendi"
 PAGES = [
@@ -29,17 +28,17 @@ def bridge(qapp, session, tmp_path, monkeypatch):
 
 def _import(bridge, tmp_path, name, pages):
     bridge.library.importLocalPdf(write_multipage_text_pdf(tmp_path / f"{name}.pdf", pages).as_uri())
-    waited = 0
-    while (bridge.ctx.text_indexer.status()["pending"] or waited == 0) and waited < 5000:
-        QTest.qWait(20)
-        waited += 20
+    QTest.qWait(20)  # dizinleme isi kuyruga girsin
+    wait_until(lambda: not bridge.ctx.text_indexer.status()["pending"], timeout_ms=5000)
     QTest.qWait(30)
     return next(r for r in bridge.controllers.resources.load_resources_with_filters({}) if r.title == name or name in (r.url or ""))
 
 
 def _search(bridge, text):
+    """Sorguyu verir, bekleme sonrasi sonuc gelene dek (`resultsChanged`) bekler."""
+    shown = QSignalSpy(bridge.contentSearch.resultsChanged)
     bridge.contentSearch.search(text)
-    QTest.qWait(DEBOUNCE_MS + 80)
+    wait_until(lambda: shown.count())
     return bridge.contentSearch.groups
 
 
@@ -68,7 +67,7 @@ def test_typing_is_debounced_and_only_the_last_query_runs(bridge, tmp_path):
         for text in ("k", "ku", "kuan", "kuantum"):
             bridge.contentSearch.search(text)
         assert runs == [] and bridge.contentSearch.groups == []  # henuz calismadi: yazmayi bloklamaz
-        QTest.qWait(DEBOUNCE_MS + 80)
+        wait_until(lambda: runs)
     finally:
         type(bridge.ctx.pdf_library.searching()).search_by_resource = original
 

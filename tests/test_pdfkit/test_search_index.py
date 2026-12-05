@@ -12,6 +12,7 @@ from pdfkit.infra.orm import PdfDocumentRow, PdfResourceLinkRow
 from pdfkit.infra.search_repository import STATUS_FAILED, STATUS_INDEXING, STATUS_NO_TEXT, STATUS_OK, PageIndexRepository
 from tests.pdf_factory import write_multipage_text_pdf, write_outline_pdf
 from tests.test_pdfkit.conftest import NullCatalog
+from tests.test_qml.qml_harness import wait_until
 
 PAGES = [
     ["Kuantum bilgisayarlar hakkinda giris bolumu. Bu makale temel kavramlari anlatir."],
@@ -67,11 +68,7 @@ def _index(session, document_id, pages):
 
 
 def _wait(indexer, timeout=5000):
-    waited = 0
-    while indexer.status()["state"] == "running" or indexer.status()["pending"]:
-        QTest.qWait(10)
-        waited += 10
-        assert waited < timeout, indexer.status()
+    wait_until(lambda: indexer.status()["state"] != "running" and not indexer.status()["pending"], timeout_ms=timeout)
 
 
 # ---- servis ----
@@ -192,7 +189,7 @@ def test_scan_indexes_every_pending_document_in_the_background(library, session,
 
     indexer.scan()
     _wait(indexer)
-    QTest.qWait(30)
+    wait_until(lambda: done)
 
     hits = library.searching().search("kuantum")
     assert {(h.document_id, h.page) for h in hits} == {(document.id, 0), (document.id, 2), (second.id, 1)}
@@ -224,11 +221,11 @@ def test_cancel_stops_between_pages_and_leaves_no_partial_index(library, session
     indexer = TextIndexer(library, lambda: pool)
 
     indexer.enqueue(document.id)
-    QTest.qWait(20)  # belge acildi, cikarim isi beklemede
+    wait_until(lambda: PageIndexRepository(session).state(document.id) is not None)  # belge acildi, cikarim isi beklemede
     assert PageIndexRepository(session).state(document.id).status == STATUS_INDEXING
     indexer.cancel()
     pool.run_all()
-    QTest.qWait(30)
+    wait_until(lambda: indexer.status()["state"] == "idle")
 
     assert PageIndexRepository(session).state(document.id) is None and PageIndexRepository(session).page_row_count() == 0
     assert library.searching().search("kuantum") == [] and library.indexing().pending() == [document.id]

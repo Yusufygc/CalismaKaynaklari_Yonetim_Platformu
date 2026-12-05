@@ -25,6 +25,17 @@ def pump(app, cycles: int = 30) -> None:
         QTest.qWait(5)  # olay dongusu islenirken gercek zaman akar (animasyon/zamanlayicilar)
 
 
+def wait_until(predicate, timeout_ms: int = 3000, step_ms: int = 10) -> None:
+    """Kosul saglanana kadar olay dongusunu dondurur (sabit `qWait` yerine: hizli makinede bosuna
+    beklemez, yavas makinede erken bakip kirilmaz). PySide6'da `QTest.qWaitFor` yok."""
+    for _ in range(max(1, timeout_ms // step_ms)):
+        if predicate():
+            return
+        QTest.qWait(step_ms)
+    if not predicate():
+        raise AssertionError(f"{timeout_ms} ms icinde kosul saglanmadi: {getattr(predicate, '__name__', predicate)}")
+
+
 def make_engine(bridge) -> QQmlApplicationEngine:
     """Gercek main.qml'i verilen bridge ile yukler; QML uyarilari `engine.captured_warnings`ta toplanir."""
     engine = QQmlApplicationEngine()

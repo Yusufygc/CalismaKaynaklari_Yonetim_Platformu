@@ -1,9 +1,8 @@
 """Bilgi Havuzu > Metinde Ara (gercek QML): yazinca sonuc, tiklayinca okuyucu o sayfada acilir."""
-from PySide6.QtTest import QTest
+from PySide6.QtTest import QSignalSpy, QTest
 
 from tests.test_pdfkit.test_search_bridge import PAGES, _import, bridge  # noqa: F401  (fixture)
-from tests.test_qml.qml_harness import click, find_item, find_named, open_window, pump, walk
-from ui_qml.bridges.search_bridge import DEBOUNCE_MS
+from tests.test_qml.qml_harness import click, find_item, find_named, open_window, pump, wait_until, walk
 
 
 def _open_tab(qapp, bridge):
@@ -13,11 +12,16 @@ def _open_tab(qapp, bridge):
     return engine, window
 
 
-def _type_query(qapp, window, text):
+def _type_query(qapp, window, bridge, text):
     bar = find_item(window, lambda i: i.property("placeholder") == "PDF'lerin içinde ara...")
+    shown = QSignalSpy(bridge.contentSearch.resultsChanged)
     bar.setProperty("text", text)  # alias -> TextInput.onTextChanged -> searchChanged: gercek yol
-    QTest.qWait(DEBOUNCE_MS + 120)
+    wait_until(lambda: shown.count())
     pump(qapp, 20)
+
+
+def _reader_opened(bridge):
+    return bridge.currentView == "pdfReader" and bool(bridge.reader.currentReaderResource)
 
 
 def _visible(window, name):
@@ -30,7 +34,7 @@ def test_tab_explains_itself_until_something_is_typed_then_lists_grouped_hits(br
     assert "Yukarıdaki kutuya" in find_named(window, "contentSearchEmpty").property("text")
     assert "Arama, PDF'lerin içindeki metinde" in find_named(window, "indexStatusText").property("text")
 
-    _type_query(qapp, window, "kuantum")
+    _type_query(qapp, window, bridge, "kuantum")
 
     assert [t.property("text") for t in _visible(window, "groupTitle")] == [resource.title]
     rows = _visible(window, "hitRow")
@@ -45,7 +49,7 @@ def test_a_query_without_matches_says_so(bridge, qapp, tmp_path):
     _import(bridge, tmp_path, "kuantum", PAGES)
     engine, window = _open_tab(qapp, bridge)
 
-    _type_query(qapp, window, "olmayankelimexyz")
+    _type_query(qapp, window, bridge, "olmayankelimexyz")
 
     assert find_named(window, "contentSearchEmpty").property("text") == "Eşleşme bulunamadı."
     assert engine.captured_warnings == []
@@ -54,11 +58,11 @@ def test_a_query_without_matches_says_so(bridge, qapp, tmp_path):
 def test_clicking_a_hit_opens_the_pdf_reader_on_that_page(bridge, qapp, tmp_path):
     resource = _import(bridge, tmp_path, "kuantum", PAGES)
     engine, window = _open_tab(qapp, bridge)
-    _type_query(qapp, window, "kuantum")
+    _type_query(qapp, window, bridge, "kuantum")
     third_page = next(r for r in _visible(window, "hitRow") if any(i.property("text") == "s. 3" for i in walk(r)))
 
     click(qapp, window, third_page)  # sonuc sirasi alaka puanina gore: satiri sayfa etiketinden bul
-    QTest.qWait(600)
+    wait_until(lambda: _reader_opened(bridge) and bridge.pdf.jumpTarget.get("page") == 2)
     pump(qapp, 30)
 
     assert bridge.currentView == "pdfReader" and bridge.reader.currentReaderResource["id"] == resource.id
@@ -69,15 +73,16 @@ def test_clicking_a_hit_opens_the_pdf_reader_on_that_page(bridge, qapp, tmp_path
 def test_leaving_the_tab_clears_the_results_and_returning_searches_again(bridge, qapp, tmp_path):
     _import(bridge, tmp_path, "kuantum", PAGES)
     engine, window = _open_tab(qapp, bridge)
-    _type_query(qapp, window, "kuantum")
+    _type_query(qapp, window, bridge, "kuantum")
     assert bridge.contentSearch.groups
     view = find_item(window, lambda i: i.property("rawQuery") is not None and i.property("activeTab") is not None)
 
     view.setProperty("activeTab", 0)  # Alintilar sekmesi
     pump(qapp, 10)
     assert bridge.contentSearch.groups == [] and bridge.contentSearch.query == ""
+    shown = QSignalSpy(bridge.contentSearch.resultsChanged)
     view.setProperty("activeTab", 2)
-    QTest.qWait(DEBOUNCE_MS + 120)
+    wait_until(lambda: shown.count())
     pump(qapp, 10)
 
     assert len(bridge.contentSearch.groups) == 1  # sorgu (kutuda duruyor) yeniden arandi
@@ -87,7 +92,7 @@ def test_leaving_the_tab_clears_the_results_and_returning_searches_again(bridge,
 def test_the_more_link_expands_the_card_to_all_matching_pages(bridge, qapp, tmp_path):
     _import(bridge, tmp_path, "uzun", [[f"kuantum sayfa {i} bu cumle yeterince uzun bir metin olsun diye eklendi"] for i in range(8)])
     engine, window = _open_tab(qapp, bridge)
-    _type_query(qapp, window, "kuantum")
+    _type_query(qapp, window, bridge, "kuantum")
     assert len(_visible(window, "hitRow")) == 5
     more = find_named(window, "moreHits")
     assert "tümünü göster" in more.property("text")
@@ -114,7 +119,7 @@ def test_unsearchable_pdfs_are_listed_in_a_panel_and_open_in_the_reader(bridge, 
     pump(qapp, 10)
     item = _visible(window, "unsearchableItem")[0]
     click(qapp, window, item)
-    QTest.qWait(300)
+    wait_until(lambda: _reader_opened(bridge))
     pump(qapp, 20)
 
     assert bridge.currentView == "pdfReader"
@@ -125,10 +130,15 @@ def test_a_hit_opens_the_reader_with_the_word_in_the_search_bar_and_the_page_scr
     lines = [f"satir {i} bu cumle yeterince uzun bir metin olsun diye eklendi" for i in range(24)] + ["ÖRNEK burada geciyor ve devam ediyor"]
     resource = _import(bridge, tmp_path, "uzunsayfa", [lines])
     engine, window = _open_tab(qapp, bridge)
-    _type_query(qapp, window, "ornek")
+    _type_query(qapp, window, bridge, "ornek")
 
     click(qapp, window, _visible(window, "hitRow")[0])
-    QTest.qWait(900)
+
+    def jump_applied():
+        found = find_item(window, lambda i: i.property("searchOpen") is not None and i.property("appliedJumpToken") is not None)
+        return _reader_opened(bridge) and found and found.property("appliedJumpToken") == bridge.pdf.jumpTarget.get("token")
+
+    wait_until(jump_applied)
     pump(qapp, 30)
 
     assert bridge.currentView == "pdfReader" and bridge.reader.currentReaderResource["id"] == resource.id
@@ -152,7 +162,7 @@ def test_the_library_search_box_is_debounced_and_has_a_pdf_content_toggle(bridge
     bar = find_item(window, lambda i: i.property("placeholder") == "Kaynaklarda ara (başlık, not veya URL)...")
     bar.setProperty("text", "papatya")
     assert bridge.library.resourcesModel.rowCount() == 1 and bridge.library.filters["keyword"] == ""  # duraklayana dek suzulmedi
-    QTest.qWait(400)
+    wait_until(lambda: bridge.library.filters["keyword"] == "papatya")
     pump(qapp, 10)
     assert bridge.library.filters["keyword"] == "papatya" and bridge.library.resourcesModel.rowCount() == 1
     assert engine.captured_warnings == []

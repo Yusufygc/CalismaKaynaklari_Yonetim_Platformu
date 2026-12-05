@@ -2,7 +2,6 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from PySide6.QtTest import QTest
 
 from models import Resource
 from pdfkit.api import PdfBridge
@@ -12,6 +11,7 @@ from pdfkit.app.reading import ReadingService
 from pdfkit.domain.errors import NotFoundError
 from pdfkit.domain.reading import ACTIVE_GAP_SECONDS, progress_ratio
 from tests.pdf_factory import write_outline_pdf
+from tests.test_qml.qml_harness import wait_until
 
 T0 = datetime(2026, 10, 13, 9, 0, 0, tzinfo=timezone.utc)
 
@@ -151,7 +151,7 @@ def test_saves_are_merged_into_one_delayed_write_and_announce_progress(bridge, f
     for page in range(4):
         bridge.saveReadingState(page, 0.0, 0.0, 1.0, page)
     assert bridge._library.reading().get(document.id) is None  # henuz yazilmadi: UI yolunu bloklamaz
-    QTest.qWait(1300)
+    wait_until(lambda: announced, timeout_ms=5000)
 
     assert announced == [resource.id]
     assert bridge._library.reading().get(document.id).last_page == 3
