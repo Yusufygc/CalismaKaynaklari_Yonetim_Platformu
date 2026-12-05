@@ -119,11 +119,11 @@ def test_relink_binds_an_orphaned_highlight_to_a_new_selection(annotations, reso
     _r, document, _p = resource_with_document
     created = annotations.create_highlight(document.id, "eski metin", [_segment("eski metin")], status=STATUS_ORPHANED)
 
-    relinked = annotations.relink(created.id, [_segment("yeni metin", page=7, start=3)], "yeni metin", "on", "son", "qtpdf-9")
+    relinked = annotations.relink(created.id, [_segment("yeni metin", page=7, start=3)], "yeni metin", prefix="on", suffix="son", engine_fp="qtpdf-9")
 
     assert (relinked.status, relinked.quote_exact, relinked.page) == (STATUS_OK, "yeni metin", 7)
     with pytest.raises(InvalidAnnotationError):
-        annotations.relink(created.id, [], "x", None, None, None)
+        annotations.relink(created.id, [], "x", prefix=None, suffix=None, engine_fp=None)
 
 
 def test_page_notes_crud_and_validation(annotations, resource_with_document):
@@ -145,7 +145,7 @@ def test_page_notes_crud_and_validation(annotations, resource_with_document):
 def test_terms_with_and_without_anchor(annotations, resource_with_document):
     _r, document, _p = resource_with_document
 
-    anchored = annotations.create_term(document.id, " tilki ", " fox ", " Hizli kahverengi tilki. ", [_segment("tilki")])
+    anchored = annotations.create_term(document.id, " tilki ", " fox ", context_sentence=" Hizli kahverengi tilki. ", segments=[_segment("tilki")])
     loose = annotations.create_term(document.id, "kopek", "dog")
 
     terms = {t.word: t for t in annotations.list_terms(document.id)}

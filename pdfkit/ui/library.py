@@ -65,6 +65,7 @@ class PdfLibrary(QObject):
         catalog: ResourceCatalogPort,
         thread_pool: Callable[[], QThreadPool],
         fetch: Fetch,
+        *,
         max_download_bytes: int = _MAX_DOWNLOAD_BYTES,
         parent: QObject | None = None,
         read_session: Callable[[], Session] | None = None,

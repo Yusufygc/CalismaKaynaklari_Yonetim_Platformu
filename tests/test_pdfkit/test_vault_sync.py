@@ -233,7 +233,7 @@ def test_terms_reach_the_vocabulary_note_and_counts_in_the_index_follow_changes(
     resource, document = doc
     sync.set_root(vault)
     sync.sync_all()
-    library.annotations().create_term(document.id, "ubiquitous", "her yerde", "It is ubiquitous.", [Segment(2, 0, 10, "ubiquitous")])
+    library.annotations().create_term(document.id, "ubiquitous", "her yerde", context_sentence="It is ubiquitous.", segments=[Segment(2, 0, 10, "ubiquitous")])
     reports = _reports(sync)
 
     sync.mark_resource(resource.id)

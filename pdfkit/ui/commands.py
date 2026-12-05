@@ -76,7 +76,8 @@ class AnnotationCommands:
         def run() -> bool:
             updated = self._library.annotations().relink(
                 annotation_id, [segment], segment.text,
-                before[-_CONTEXT_STORED:] or None, after[:_CONTEXT_STORED] or None, current_engine_fp(),
+                prefix=before[-_CONTEXT_STORED:] or None, suffix=after[:_CONTEXT_STORED] or None,
+                engine_fp=current_engine_fp(),
             )
             self._session.annotations_model.upsert(updated)
             self._notify("info", messages.HIGHLIGHT_RELINKED)
@@ -160,7 +161,8 @@ class AnnotationCommands:
 
         def run() -> int:
             term = self._library.annotations().create_term(
-                document.id, word, translation, sentence, [segment], current_engine_fp()
+                document.id, word, translation,
+                context_sentence=sentence, segments=[segment], engine_fp=current_engine_fp(),
             )
             self._session.reload_terms()
             self._notify("info", messages.TERM_SAVED_FMT.format(word=word))

@@ -170,7 +170,7 @@ class AnnotationService:
 
     def relink(
         self, annotation_id: int, segments: list[Segment], quote_exact: str,
-        prefix: str | None, suffix: str | None, engine_fp: str | None,
+        *, prefix: str | None, suffix: str | None, engine_fp: str | None,
     ) -> Annotation:
         """Yetim alintiyi kullanicinin yeniden sectigi metne baglar."""
         if not segments or not quote_exact.strip():
@@ -273,7 +273,7 @@ class AnnotationService:
     # ------------------------------------------------------------------ #
 
     def create_term(
-        self, document_id: int, word: str, translation: str, context_sentence: str | None = None,
+        self, document_id: int, word: str, translation: str, *, context_sentence: str | None = None,
         segments: list[Segment] | None = None, engine_fp: str | None = None,
     ) -> Term:
         if not (word or "").strip() or not (translation or "").strip():

@@ -45,7 +45,8 @@ def cyclomatic(func: ast.AST) -> int:
 
 def _measure_function(node: ast.AST) -> dict[str, int]:
     args = node.args
-    params = [a for a in args.posonlyargs + args.args + args.kwonlyargs if a.arg not in ("self", "cls")]
+    # Yalnizca konumsal parametreler: esigin hedefi cagiranda yer degistirme hatasi; `*` sonrasi adla verilir.
+    params = [a for a in args.posonlyargs + args.args if a.arg not in ("self", "cls")]
     return {
         "func_lines": node.end_lineno - node.lineno + 1,
         "params": len(params),

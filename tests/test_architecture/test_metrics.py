@@ -5,13 +5,8 @@ ki kazanilan zemin geri kaybedilmesin. Esikler `scripts/code_metrics.py::THRESHO
 """
 
 ALLOWED = {
-    "core/net_utils.py:safe_http_get": {"params": 6},
     "main.py:main": {"func_lines": 52},
     "pdfkit/app/annotations.py:AnnotationService": {"methods": 26},
-    "pdfkit/app/annotations.py:AnnotationService.create_highlight": {"params": 11},
-    "pdfkit/app/annotations.py:AnnotationService.create_term": {"params": 6},
-    "pdfkit/app/annotations.py:AnnotationService.relink": {"params": 6},
-    "pdfkit/app/reading.py:ReadingService.save": {"params": 7},
     "pdfkit/app/synthesis.py:SynthesisService._rows_of": {"cc": 11},
     "pdfkit/domain/anchoring.py:_resolve_segment": {"cc": 11},
     "pdfkit/domain/deeplink.py:parse_open_link": {"cc": 16},
@@ -23,7 +18,6 @@ ALLOWED = {
     "pdfkit/ui/bridge.py:PdfBridge._locate": {"cc": 16},
     "pdfkit/ui/bridge.py:PdfBridge.notebookItems": {"cc": 16},
     "pdfkit/ui/library.py:PdfLibrary": {"methods": 31},
-    "pdfkit/ui/library.py:PdfLibrary.__init__": {"params": 8},
     "pdfkit/ui/models.py:_AnnotationRow.of": {"cc": 14},
     "pdfkit/ui/session.py:DocumentSession.ensure_geometry": {"cc": 14},
     "services/linkedin_import_service.py:LinkedInImportService.import_post": {"cc": 12},
