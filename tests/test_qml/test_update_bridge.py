@@ -60,3 +60,16 @@ def test_check_result_handled_on_main_thread(bridge, qapp, service):
     _wait(qapp, lambda: threads)
     assert threads == [threading.main_thread()]
     assert bridge._ctx.notify.infos or bridge._ctx.notify.errors
+
+
+def test_release_page_with_unsafe_scheme_not_opened(bridge, monkeypatch):
+    from services.update_service import UpdateInfo
+
+    opened = []
+    monkeypatch.setattr("ui_qml.bridges.update_bridge.webbrowser.open", opened.append)
+    bridge._current_update = UpdateInfo("9.0.0", "", "", 0, None, "x.exe", "file:///C:/Windows/notepad.exe")
+    bridge.openReleasePage()
+    assert opened == []
+    bridge._current_update = UpdateInfo("9.0.0", "", "", 0, None, "x.exe", "https://github.com/o/r/releases/tag/v9")
+    bridge.openReleasePage()
+    assert opened == ["https://github.com/o/r/releases/tag/v9"]

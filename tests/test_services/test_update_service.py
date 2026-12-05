@@ -181,3 +181,17 @@ def test_download_installer_rejects_missing_sha256(tmp_path, monkeypatch):
 
     with pytest.raises(UpdateError, match="SHA-256 doğrulama özeti bulunamadı"):
         service.download_installer(info)
+
+
+def test_sha256_asset_from_untrusted_host_not_fetched():
+    """.sha256 adresi de indirme adresi gibi dogrulanir: baska sunucuya istek gitmez, ozet yok sayilir."""
+    requested = []
+
+    def opener(req, timeout=10):
+        requested.append(req.full_url)
+        return MockResponse(b"abc  x.exe")
+
+    service = UpdateService(current_version="1.0.0", repository="o/r", opener=opener)
+    release = {"assets": [{"name": "x.exe.sha256", "browser_download_url": "https://evil.example/x.exe.sha256"}]}
+    assert service._fetch_sha256_from_release(release, "x.exe") is None
+    assert requested == []

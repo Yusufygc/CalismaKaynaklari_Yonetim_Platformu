@@ -57,7 +57,7 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
                     if (root.resource && root.resource.url) {
-                        Qt.openUrlExternally(root.resource.url)
+                        bridge.reader.openResourceUrl(root.resource.url)
                     }
                 }
             }

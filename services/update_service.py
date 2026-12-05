@@ -254,7 +254,7 @@ class UpdateService:
         if not sha_url:
             return None
         try:
-            with self._open(sha_url) as resp:
+            with self._open(self._validated_download_url(str(sha_url))) as resp:
                 text = resp.read().decode("utf-8").strip()
                 parts = text.split()
                 if parts:

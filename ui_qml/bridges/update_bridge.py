@@ -25,6 +25,7 @@ from services.update_service import (
     load_update_settings,
     save_update_settings,
 )
+from utils.url_utils import is_safe_external_link
 from workers.update_worker import CheckUpdateWorker, DownloadWorker
 
 
@@ -228,6 +229,9 @@ class UpdateBridge(QObject):
     def openReleasePage(self) -> None:
         """GitHub Release sayfasını tarayıcıda açar."""
         url = self.releaseUrl or f"https://github.com/{self._service._repository}/releases"
+        if not is_safe_external_link(url):  # html_url sunucu yanitindan gelir
+            log.warning("Surum sayfasi adresi engellendi: %s", url)
+            return
         webbrowser.open(url)
 
     @Slot()

@@ -19,7 +19,7 @@ Item {
 
     function openLink() {
         if (card.url)
-            Qt.openUrlExternally(card.url)
+            bridge.reader.openResourceUrl(card.url)
     }
 
     focus: visible
@@ -161,7 +161,7 @@ Item {
                     iconName: "fa5b.linkedin"
                     variant: "ghost"
                     visible: !!card.postUrl && card.postUrl !== card.url
-                    onClicked: Qt.openUrlExternally(card.postUrl)
+                    onClicked: bridge.reader.openResourceUrl(card.postUrl)
                 }
             }
         }

@@ -331,10 +331,21 @@ class ReaderBridge(QObject):
     def openExternalLink(self, url: str) -> None:
         """PDF icindeki baglantiyi varsayilan uygulamada acar; yalnizca guvenli semalar (http/https/mailto)."""
         if not is_safe_external_link(url):
-            log.warning("PDF baglantisi engellendi (izin verilmeyen sema): %s", url)
+            log.warning("Baglanti engellendi (izin verilmeyen sema): %s", url)
             self._ctx.notify.error(AppStrings.NOTIFICATION_LINK_BLOCKED)
             return
         QDesktopServices.openUrl(QUrl(url.strip()))
+
+    @Slot(str)
+    def openResourceUrl(self, url: str) -> None:
+        """Kaynak adresini dis uygulamada acar: guvenli semalar (http/https/mailto) ya da var olan yerel PDF.
+        Kayittaki adres disaridan gelir (ice alma, senkron); `file:///x.exe` ya da `ms-msdt:` gibi adresler acilmaz."""
+        target = QUrl((url or "").strip())
+        local = target.toLocalFile() if target.isLocalFile() else ""
+        if local and Path(local).suffix.lower() == ".pdf" and Path(local).is_file():
+            QDesktopServices.openUrl(target)
+            return
+        self.openExternalLink(url or "")
 
     # ------------------------------------------------------------------ #
     # Markdown disa aktarim

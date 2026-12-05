@@ -116,7 +116,7 @@ Item {
                     tooltipPosition: "bottom"
                     onClicked: {
                         if (root.resource && root.resource.url) {
-                            Qt.openUrlExternally(root.resource.url)
+                            bridge.reader.openResourceUrl(root.resource.url)
                         }
                     }
                 }
@@ -295,7 +295,7 @@ Item {
                                 text: "Tarayıcıda aç"
                                 iconName: "fa5s.external-link-alt"
                                 variant: "ghost"
-                                onClicked: if (root.resource && root.resource.url) Qt.openUrlExternally(root.resource.url)
+                                onClicked: if (root.resource && root.resource.url) bridge.reader.openResourceUrl(root.resource.url)
                             }
                         }
                     }
