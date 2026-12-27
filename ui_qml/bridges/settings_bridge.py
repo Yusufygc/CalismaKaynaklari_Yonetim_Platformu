@@ -13,6 +13,7 @@ from core.constants.strings import AppStrings
 from core.events import event_bus
 from services.category_service import CategoryService
 from services.tag_service import TagService
+from ui_qml.bridges.telegram_bridge import TelegramBridge
 from ui_qml.context import SETTING_AUTO_METADATA, BridgeContext
 
 _DEFAULT_CATEGORY_COLOR = "#64748B"
@@ -43,6 +44,11 @@ class SettingsBridge(QObject):
         self._tags_cache: list[dict] = []
         self._palette = _stored_setting(ctx, SETTING_PALETTE, PALETTE_IDS, DEFAULT_PALETTE)
         self._font_pair = _stored_setting(ctx, SETTING_FONT_PAIR, FONT_PAIR_IDS, DEFAULT_FONT_PAIR)
+        self._telegram = TelegramBridge(ctx, self)
+
+    @Property(QObject, constant=True)
+    def telegram(self) -> QObject:
+        return self._telegram
 
     @Property(list, notify=categoriesChanged)
     def categories(self) -> list:
@@ -69,28 +75,28 @@ class SettingsBridge(QObject):
         self.reload_tags()
 
     def reload_categories(self) -> None:
-        cats = CategoryService(self._ctx.controllers.session).get_all()
+        cats = CategoryService(self._ctx.controllers.session).get_all_with_counts()
         self._categories_cache = [
             {
                 "id": c.id,
                 "name": c.name,
                 "color_hex": c.color_hex or _DEFAULT_CATEGORY_COLOR,
                 "icon": c.icon or "",
-                "resource_count": len(c.resources) if hasattr(c, "resources") else 0,
+                "resource_count": count,
             }
-            for c in cats
+            for c, count in cats
         ]
         self.categoriesChanged.emit()
 
     def reload_tags(self) -> None:
-        tags = TagService(self._ctx.controllers.session).get_all()
+        tags = TagService(self._ctx.controllers.session).get_all_with_counts()
         self._tags_cache = [
             {
                 "id": t.id,
                 "name": t.name,
-                "resource_count": len(t.resources) if hasattr(t, "resources") else 0,
+                "resource_count": count,
             }
-            for t in tags
+            for t, count in tags
         ]
         self.tagsChanged.emit()
 

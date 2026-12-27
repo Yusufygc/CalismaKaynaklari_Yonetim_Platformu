@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from pdfkit.api import effective_color, name_for_label
@@ -19,41 +19,80 @@ if TYPE_CHECKING:
     from ui_qml.context import BridgeContext
 
 
+def _serialize_one_annotation(annotation) -> dict:
+    segments = [
+        {
+            "page": s.page,
+            "start": s.start,
+            "end": s.end,
+            "text": s.text,
+            "polygons": [[list(p) for p in poly] for poly in (s.polygons or [])],
+        }
+        for s in annotation.segments
+    ]
+    return {
+        "id": annotation.id,
+        "uid": annotation.uid,
+        "kind": getattr(annotation, "kind", "highlight") or "highlight",
+        "labelKey": annotation.label_key,
+        "label": name_for_label(annotation.label_key),
+        "color": effective_color(annotation.label_key, annotation.color),
+        "comment": annotation.comment or "",
+        "tags": list(annotation.tags),
+        "quote": annotation.quote_exact,
+        "status": annotation.status,
+        "page": annotation.page if annotation.page is not None else -1,
+        "segments": segments,
+    }
+
+
+def _serialize_one_note(note) -> dict:
+    return {"id": note.id, "uid": note.uid, "page": note.page, "x": note.x, "y": note.y, "text": note.text}
+
+
 def _serialize_annotations(pdf: "PdfBridge") -> list[dict]:
-    items = []
-    for annotation, _rect in pdf.annotations.rows_with_rect():
-        segments = [
-            {
-                "page": s.page,
-                "start": s.start,
-                "end": s.end,
-                "text": s.text,
-                "polygons": [[list(p) for p in poly] for poly in (s.polygons or [])],
-            }
-            for s in annotation.segments
-        ]
-        items.append({
-            "id": annotation.id,
-            "uid": annotation.uid,
-            "kind": getattr(annotation, "kind", "highlight") or "highlight",
-            "labelKey": annotation.label_key,
-            "label": name_for_label(annotation.label_key),
-            "color": effective_color(annotation.label_key, annotation.color),
-            "comment": annotation.comment or "",
-            "tags": list(annotation.tags),
-            "quote": annotation.quote_exact,
-            "status": annotation.status,
-            "page": annotation.page if annotation.page is not None else -1,
-            "segments": segments,
-        })
-    return items
+    return [_serialize_one_annotation(annotation) for annotation, _rect in pdf.annotations.rows_with_rect()]
 
 
 def _serialize_notes(pdf: "PdfBridge") -> list[dict]:
-    return [
-        {"id": n.id, "uid": n.uid, "page": n.page, "x": n.x, "y": n.y, "text": n.text}
-        for n in pdf.notes.all_notes()
-    ]
+    return [_serialize_one_note(n) for n in pdf.notes.all_notes()]
+
+
+def _delta_payload(
+    *,
+    upsert_annotations: list[dict] = (),
+    remove_annotation_ids: list[int] = (),
+    upsert_notes: list[dict] = (),
+    remove_note_ids: list[int] = (),
+) -> dict:
+    return {
+        "delta": True,
+        "upsertAnnotations": list(upsert_annotations),
+        "removeAnnotationIds": list(remove_annotation_ids),
+        "upsertNotes": list(upsert_notes),
+        "removeNoteIds": list(remove_note_ids),
+    }
+
+
+def _model_items_in_range(model, first: int, last: int, kind: str) -> list[dict]:
+    items = []
+    for row in range(first, last + 1):
+        item_id = model.data(model.index(row), model.IdRole)
+        if item_id is None:
+            continue
+        obj = model.annotation(int(item_id)) if kind == "ann" else model.note(int(item_id))
+        if obj is not None:
+            items.append(_serialize_one_annotation(obj) if kind == "ann" else _serialize_one_note(obj))
+    return items
+
+
+def _model_ids_in_range(model, first: int, last: int) -> list[int]:
+    ids = []
+    for row in range(first, last + 1):
+        item_id = model.data(model.index(row), model.IdRole)
+        if item_id is not None:
+            ids.append(int(item_id))
+    return ids
 
 
 def _parse_json(raw: str, default):
@@ -167,11 +206,22 @@ class PdfWebBridge(QObject):
         self._pdf = pdf
         self._profile = create_pdf_web_profile(ctx.pdf_paths, self)
         self._theme: dict = {}
-        self._metrics = {"currentPage": 0, "pageCount": 0, "zoomPercent": 100, "ready": False}
+        self._metrics = {"currentPage": 0, "pageCount": 0, "zoomPercent": 100, "ready": False, "searchActive": -1, "searchTotal": 0}
+        self._reset_timer = QTimer(self)
+        self._reset_timer.setSingleShot(True)
+        self._reset_timer.setInterval(0)
+        self._reset_timer.timeout.connect(self._flush_reset)
         pdf.currentDocumentChanged.connect(self._push_document)
-        pdf.revisionChanged.connect(self._push_annotations)
         pdf.jumpTargetChanged.connect(self._push_jump)
         pdf.focusedAnnotationChanged.connect(self._push_focus)
+        pdf.annotations.rowsInserted.connect(lambda _p, first, last: self._on_rows_changed("ann", first, last))
+        pdf.annotations.dataChanged.connect(lambda top, bottom, _r=None: self._on_rows_changed("ann", top.row(), bottom.row()))
+        pdf.annotations.rowsAboutToBeRemoved.connect(lambda _p, first, last: self._on_rows_removing("ann", first, last))
+        pdf.annotations.modelReset.connect(self._schedule_reset)
+        pdf.notes.rowsInserted.connect(lambda _p, first, last: self._on_rows_changed("note", first, last))
+        pdf.notes.dataChanged.connect(lambda top, bottom, _r=None: self._on_rows_changed("note", top.row(), bottom.row()))
+        pdf.notes.rowsAboutToBeRemoved.connect(lambda _p, first, last: self._on_rows_removing("note", first, last))
+        pdf.notes.modelReset.connect(self._schedule_reset)
 
     @Slot(result=QObject)
     def webProfile(self) -> QObject:
@@ -213,6 +263,15 @@ class PdfWebBridge(QObject):
         }
         self.metricsChanged.emit()
 
+    @Slot(int, int)
+    def onSearchMetrics(self, active: int, total: int) -> None:
+        self._metrics = {
+            **self._metrics,
+            "searchActive": int(active),
+            "searchTotal": max(0, int(total)),
+        }
+        self.metricsChanged.emit()
+
     @Slot(int, float, float, float, int)
     def onReadingState(self, page: int, x: float, y: float, zoom: float, seen_page: int) -> None:
         self._pdf.saveReadingState(page, x, y, zoom, seen_page)
@@ -223,16 +282,47 @@ class PdfWebBridge(QObject):
         return json.dumps({"result": result}, ensure_ascii=False)
 
     def _push_document(self) -> None:
+        self._reset_timer.stop()
         header = self._pdf.currentDocument
         if header:
             doc = self._ctx.pdf_library.documents().get(int(header["documentId"]))
             if doc is not None:
                 self._ctx.pdf_paths.register(doc.id, self._ctx.pdf_library.file_path(doc))
-        self._metrics = {**self._metrics, "currentPage": 0, "pageCount": int(header.get("pageCount") or 0) if header else 0}
+        self._metrics = {
+            **self._metrics,
+            "currentPage": 0,
+            "pageCount": int(header.get("pageCount") or 0) if header else 0,
+            "searchActive": -1,
+            "searchTotal": 0,
+        }
         self.metricsChanged.emit()
         self.documentPayloadChanged.emit(json.dumps(_document_payload(self._pdf, self._theme), ensure_ascii=False))
 
-    def _push_annotations(self) -> None:
+    def _on_rows_changed(self, kind: str, first: int, last: int) -> None:
+        if not self._pdf.currentDocument or self._reset_timer.isActive():
+            return
+        model = self._pdf.annotations if kind == "ann" else self._pdf.notes
+        items = _model_items_in_range(model, first, last, kind)
+        if not items:
+            return
+        payload = _delta_payload(upsert_annotations=items) if kind == "ann" else _delta_payload(upsert_notes=items)
+        self.annotationsUpdated.emit(json.dumps(payload, ensure_ascii=False))
+
+    def _on_rows_removing(self, kind: str, first: int, last: int) -> None:
+        if not self._pdf.currentDocument or self._reset_timer.isActive():
+            return
+        model = self._pdf.annotations if kind == "ann" else self._pdf.notes
+        ids = _model_ids_in_range(model, first, last)
+        if not ids:
+            return
+        payload = _delta_payload(remove_annotation_ids=ids) if kind == "ann" else _delta_payload(remove_note_ids=ids)
+        self.annotationsUpdated.emit(json.dumps(payload, ensure_ascii=False))
+
+    def _schedule_reset(self) -> None:
+        if self._pdf.currentDocument:
+            self._reset_timer.start()
+
+    def _flush_reset(self) -> None:
         if not self._pdf.currentDocument:
             return
         payload = {"annotations": _serialize_annotations(self._pdf), "notes": _serialize_notes(self._pdf)}

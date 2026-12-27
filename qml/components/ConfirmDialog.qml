@@ -19,6 +19,8 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
+    Overlay.modal: Rectangle { color: Theme.overlayBg }
+
     background: Rectangle {
         color: Theme.popoverBg
         radius: Theme.radiusMd

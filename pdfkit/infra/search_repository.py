@@ -161,3 +161,17 @@ class PageIndexRepository:
             {"span": ROWID_SPAN, "ok": STATUS_OK, "match": match},
         )
         return {document_id: count for document_id, count in rows}
+
+    def matching_resource_ids(self, match: str) -> list[int]:
+        """Ozet veya sayim hesaplamadan yalnizca eslesen benzersiz kaynak kimliklerini doner."""
+        rows = self._session.execute(
+            text(
+                f"SELECT DISTINCT l.resource_id "
+                f"FROM {FTS_TABLE} "
+                f"JOIN pdf_text_index i ON i.document_id = {FTS_TABLE}.rowid / :span AND i.status = :ok "
+                f"JOIN pdf_resource_documents l ON l.document_id = i.document_id "
+                f"WHERE {FTS_TABLE} MATCH :match"
+            ),
+            {"span": ROWID_SPAN, "ok": STATUS_OK, "match": match},
+        )
+        return [int(row[0]) for row in rows]

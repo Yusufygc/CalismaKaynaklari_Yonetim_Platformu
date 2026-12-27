@@ -101,6 +101,17 @@ class SearchService:
         """Tek belgenin eslesen sayfalari (en alakali once): sonuc kartindaki "tumunu goster"."""
         return _distinct_snippets(self.search(text, limit, document_id))
 
+    def matching_resource_ids(self, text: str) -> list[int]:
+        """Ozet/sayim/bm25 uretmeden yalnizca tam metni eslesen kaynak kimlikleri."""
+        query = parse_query(text)
+        if query is None or not self._repo.available():
+            return []
+        try:
+            return self._repo.matching_resource_ids(query.match)
+        except OperationalError as exc:
+            log.warning("Tam metin kimlik sorgusu basarisiz: %s", exc)
+            return []
+
     def _match_counts(self, text: str) -> dict[int, int]:
         query = parse_query(text)
         if query is None:

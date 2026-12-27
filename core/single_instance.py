@@ -12,6 +12,7 @@ from PySide6.QtCore import QCoreApplication, QObject, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 ACTIVATE_MESSAGE = "activate"
+SYNC_TELEGRAM_MESSAGE = "sync_telegram"
 MAX_MESSAGE_BYTES = 2048
 _CONNECT_TIMEOUT_MS = 500
 _RETRY_DELAY_S = 0.03

@@ -168,7 +168,7 @@ Column {
     Text {
         width: parent.width
         wrapMode: Text.Wrap
-        text: "Güvenlik: İndirilen kurulum dosyaları strictly doğrulanır (yalnızca github.com deposu, SHA-256 sağlama toplamı eşleşmesi ve 400 MB boyut sınırı). Özet uyuşmazlığında dosya derhal silinir. Kişisel hiçbir veri gönderilmez."
+        text: "Güvenlik: İndirilen kurulum dosyaları sıkı biçimde doğrulanır (yalnızca github.com deposu, SHA-256 sağlama toplamı eşleşmesi ve 400 MB boyut sınırı). Özet uyuşmazlığında dosya derhal silinir. Kişisel hiçbir veri gönderilmez."
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontXs
         color: Theme.textMuted

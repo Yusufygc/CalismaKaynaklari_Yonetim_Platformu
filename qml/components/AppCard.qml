@@ -9,6 +9,7 @@ Item {
     property int cardWidth: 280
     property int cardHeight: 290
     property bool isSimple: false
+    property bool isSelected: false
 
     // Modelden gelen property'ler
     property int resourceId: model ? model.id : 0
@@ -34,6 +35,8 @@ Item {
     property var tags: model ? model.tags : []
 
     signal clicked()
+    signal ctrlClicked()
+    signal contextMenuRequested(real mouseX, real mouseY)
     signal openRequested()
     signal pinToggled()
     signal favoriteToggled()
@@ -48,9 +51,9 @@ Item {
         anchors.topMargin: mouseArea.containsMouse ? 0 : 3
         anchors.bottomMargin: mouseArea.containsMouse ? 3 : 0
         radius: Theme.radiusMd
-        color: mouseArea.containsMouse ? Theme.bgElevated : Theme.bgSurface
-        border.width: 1
-        border.color: mouseArea.containsMouse ? Theme.borderStrong : Theme.borderSubtle
+        color: root.isSelected ? Theme.accentSubtle : (mouseArea.containsMouse ? Theme.bgElevated : Theme.bgSurface)
+        border.width: root.isSelected ? 2 : 1
+        border.color: root.isSelected ? Theme.accent : (mouseArea.containsMouse ? Theme.borderStrong : Theme.borderSubtle)
         clip: true
 
         Behavior on anchors.topMargin { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
@@ -82,12 +85,17 @@ Item {
                 visible: root.isSimple
 
                 Row {
+                    id: simpleLeftRow
                     anchors.left: parent.left
                     anchors.leftMargin: 10
+                    anchors.right: simpleActionsRow.left
+                    anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
+                    clip: true
 
                     AppBadge {
+                        id: simpleCatBadge
                         visible: root.categoryName !== ""
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.categoryName
@@ -98,6 +106,7 @@ Item {
                     }
 
                     AppBadge {
+                        id: simplePdfBadge
                         objectName: "pdfBadge"
                         visible: root.hasPdf
                         anchors.verticalCenter: parent.verticalCenter
@@ -108,17 +117,21 @@ Item {
                     }
 
                     Text {
+                        objectName: "cardPaperMeta"
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.domain ? root.domain : "Yerel Not"
+                        text: root.paperMeta !== "" ? root.paperMeta : (root.hasPdf ? "Yerel PDF" : (root.domain ? root.domain : "Yerel Not"))
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontXs
                         color: Theme.accentText
                         elide: Text.ElideRight
-                        width: Math.min(implicitWidth, 120)
+                        width: Math.max(0, simpleLeftRow.width
+                            - (simpleCatBadge.visible ? simpleCatBadge.width + 6 : 0)
+                            - (simplePdfBadge.visible ? simplePdfBadge.width + 6 : 0))
                     }
                 }
 
                 Row {
+                    id: simpleActionsRow
                     anchors.right: parent.right
                     anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
@@ -455,10 +468,14 @@ Item {
                 }
 
                 Row {
-                    anchors.fill: parent
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    anchors.right: selectionBadge.visible ? selectionBadge.left : parent.right
                     anchors.leftMargin: 12
-                    anchors.rightMargin: 12
+                    anchors.rightMargin: selectionBadge.visible ? 8 : 12
                     spacing: 6
+                    clip: true
 
                     // Durum Rozeti
                     AppBadge {
@@ -500,9 +517,9 @@ Item {
                         textColor: Theme.textMuted
                     }
 
-                    // Süre (video suresi varsa o, yoksa okuma suresi tahmini) - Sade modda alt barda
+                    // Süre (video suresi varsa o, yoksa okuma suresi tahmini) - Sade modda yeterli genislik varsa
                     Text {
-                        visible: root.isSimple && root.durationLabel !== ""
+                        visible: root.isSimple && root.width >= 310 && root.durationLabel !== ""
                         anchors.verticalCenter: parent.verticalCenter
                         text: "• " + root.durationLabel
                         font.family: Theme.fontFamily
@@ -511,7 +528,7 @@ Item {
                     }
 
                     Text {
-                        visible: root.isSimple && root.durationLabel === "" && root.readingMinutes > 0
+                        visible: root.isSimple && root.width >= 310 && root.durationLabel === "" && root.readingMinutes > 0
                         anchors.verticalCenter: parent.verticalCenter
                         text: "• " + root.readingMinutes + " dk"
                         font.family: Theme.fontFamily
@@ -520,34 +537,53 @@ Item {
                     }
 
                     FreshnessBadge {
-                        visible: root.isSimple && root.freshnessLabel !== ""
+                        visible: root.isSimple && root.width >= 340 && root.freshnessLabel !== ""
                         anchors.verticalCenter: parent.verticalCenter
                         label: root.freshnessLabel
                         band: root.freshnessBand
                     }
+                }
 
-                    Text {
-                        objectName: "cardPaperMeta"
-                        visible: root.isSimple && root.paperMeta !== ""
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "• " + root.paperMeta
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontXs
-                        color: Theme.accentText
-                        elide: Text.ElideRight
-                        width: Math.min(implicitWidth, 140)
+                Rectangle {
+                    id: selectionBadge
+                    objectName: "cardSelectionBadge"
+                    visible: root.isSelected
+                    anchors.right: parent.right
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 20
+                    height: 20
+                    radius: 10
+                    color: Theme.accent
+
+                    AppIcon {
+                        anchors.centerIn: parent
+                        name: "fa5s.check"
+                        size: 10
+                        color: Theme.textOnAccent
                     }
                 }
             }
 
-        // Kart Tıklama
+        // Kart Tıklama (Ctrl+Tık: çoklu seçim, Sağ tık: bağlam menüsü)
         MouseArea {
             id: mouseArea
             anchors.fill: parent
             hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.clicked()
-            onDoubleClicked: root.openRequested()
+            onClicked: function(mouse) {
+                if (mouse.button === Qt.RightButton)
+                    root.contextMenuRequested(mouse.x, mouse.y)
+                else if (mouse.modifiers & Qt.ControlModifier)
+                    root.ctrlClicked()
+                else
+                    root.clicked()
+            }
+            onDoubleClicked: function(mouse) {
+                if (mouse.button === Qt.LeftButton && !(mouse.modifiers & Qt.ControlModifier))
+                    root.openRequested()
+            }
         }
     }
 }

@@ -11,14 +11,6 @@ from PySide6.QtCore import Property, QCoreApplication, QObject, Signal, Slot
 
 from core.logger import log
 from services.triage_service import TriageService
-from services.workspace import filter_by_workspace
-
-
-def _filter_workspace_cards(ctx: Any, library: Any, cards: list[dict]) -> list[dict]:
-    pdf_ids = ctx.pdf_library.documents().linked_resource_ids()
-    resources = ctx.controllers.resources.load_resources_with_filters({})
-    allowed = {r.id for r in filter_by_workspace(resources, pdf_ids, library.workspace_mode)}
-    return [card for card in cards if card["id"] in allowed]
 
 
 class TriageBridge(QObject):
@@ -109,8 +101,12 @@ class TriageBridge(QObject):
     def start(self) -> None:
         self.finish()  # bitirilmeden ayrilinmis onceki oturumun kararlari kaybolmasin
         self._reset()
-        raw = TriageService(self._ctx.controllers.session).inbox_cards(datetime.now(timezone.utc))
-        self._queue = _filter_workspace_cards(self._ctx, self._library, raw)
+        pdf_ids = self._ctx.pdf_library.documents().linked_resource_ids()
+        self._queue = TriageService(self._ctx.controllers.session).inbox_cards(
+            datetime.now(timezone.utc),
+            pdf_ids=pdf_ids,
+            workspace_mode=self._library.workspace_mode,
+        )
         self._active = True
         self.changed.emit()
 

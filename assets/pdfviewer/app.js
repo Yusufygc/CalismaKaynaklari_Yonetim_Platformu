@@ -67,10 +67,11 @@ function setTool(mode) {
   document.body.classList.toggle("tool-area", mode === "area");
 }
 
-function refreshOverlays() {
+function refreshOverlays(onlyPages = null) {
   const hits = search.getHits();
   const active = hits[search.getActiveIndex()] || null;
-  for (let i = 0; i < pageSlots.length; i++) {
+  const indices = onlyPages ? Array.from(onlyPages) : pageSlots.map((_, idx) => idx);
+  for (const i of indices) {
     const slot = pageSlots[i];
     if (!slot || !pageSizes[i]) continue;
     renderPageOverlay(slot, {
@@ -88,6 +89,55 @@ function refreshOverlays() {
       }),
     });
   }
+}
+
+function addAnnotationPages(target, ann) {
+  if (!ann) return;
+  if (typeof ann.page === "number" && ann.page >= 0) target.add(ann.page);
+  for (const seg of (ann.segments || [])) {
+    if (typeof seg.page === "number" && seg.page >= 0) target.add(seg.page);
+  }
+}
+
+function applyAnnotationDelta(data) {
+  const dirtyPages = new Set();
+  const remAnns = new Set(data.removeAnnotationIds || []);
+  if (remAnns.size) {
+    annotations = annotations.filter((a) => {
+      if (!remAnns.has(a.id)) return true;
+      addAnnotationPages(dirtyPages, a);
+      return false;
+    });
+  }
+  for (const ann of (data.upsertAnnotations || [])) {
+    const idx = annotations.findIndex((a) => a.id === ann.id);
+    if (idx >= 0) {
+      addAnnotationPages(dirtyPages, annotations[idx]);
+      annotations[idx] = ann;
+    } else {
+      annotations.push(ann);
+    }
+    addAnnotationPages(dirtyPages, ann);
+  }
+  const remNotes = new Set(data.removeNoteIds || []);
+  if (remNotes.size) {
+    notes = notes.filter((n) => {
+      if (!remNotes.has(n.id)) return true;
+      if (typeof n.page === "number" && n.page >= 0) dirtyPages.add(n.page);
+      return false;
+    });
+  }
+  for (const note of (data.upsertNotes || [])) {
+    const idx = notes.findIndex((n) => n.id === note.id);
+    if (idx >= 0) {
+      if (typeof notes[idx].page === "number" && notes[idx].page >= 0) dirtyPages.add(notes[idx].page);
+      notes[idx] = note;
+    } else {
+      notes.push(note);
+    }
+    if (typeof note.page === "number" && note.page >= 0) dirtyPages.add(note.page);
+  }
+  if (dirtyPages.size) refreshOverlays(dirtyPages);
 }
 
 async function ensureAllPageTexts() {
@@ -124,7 +174,12 @@ const search = createSearchController({
   get pageCount() { return pdfDoc ? pdfDoc.numPages : 0; },
   ensureAllPageTexts,
   scrollToPageRect,
-  onSearchUpdated: () => refreshOverlays(),
+  onSearchUpdated: (hits, activeIndex) => {
+    refreshOverlays();
+    if (channel && channel.onSearchMetrics) {
+      channel.onSearchMetrics(activeIndex, hits.length);
+    }
+  },
 });
 
 function computeScale() {
@@ -166,7 +221,7 @@ async function renderSlot(pageIdx) {
   pdfjsLib.setLayerDimensions(tlDiv, vp);
   const tl = new pdfjsLib.TextLayer({ textContentSource: page.streamTextContent(), container: tlDiv, viewport: vp });
   await tl.render();
-  refreshOverlays();
+  refreshOverlays(new Set([pageIdx]));
 }
 
 function layoutPages() {
@@ -453,6 +508,10 @@ new QWebChannel(qt.webChannelTransport, (wc) => {
   channel.documentPayloadChanged.connect((raw) => loadDocument(JSON.parse(raw)));
   channel.annotationsUpdated.connect((raw) => {
     const data = JSON.parse(raw);
+    if (data.delta) {
+      applyAnnotationDelta(data);
+      return;
+    }
     annotations = data.annotations || [];
     notes = data.notes || [];
     refreshOverlays();

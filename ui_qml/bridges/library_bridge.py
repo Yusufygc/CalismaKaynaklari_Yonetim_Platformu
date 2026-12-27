@@ -5,7 +5,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from core.constants.strings import AppStrings
 from core.logger import log
 from models import ResourceStatus
-from services.workspace import WORKSPACE_GENERAL, filter_by_workspace
+from services.workspace import WORKSPACE_GENERAL, classify_workspace, filter_by_workspace
 from ui_qml.context import BridgeContext
 from ui_qml.importers import MetadataScraper, PdfImporter
 from ui_qml.library_events import LibraryEventRouter
@@ -15,10 +15,14 @@ from utils.url_utils import normalize_url
 
 
 def _library_stats(resources: list) -> dict:
-    """Kenar cubugu sayaclari: toplam, durum bazinda ve favori sayilari."""
+    """Kenar cubugu sayaclari: toplam, durum bazinda, favori ve kategori sayilari."""
     by_status = {status: 0 for status in ResourceStatus}
+    by_category: dict[str, int] = {}
     for resource in resources:
         by_status[resource.status] = by_status.get(resource.status, 0) + 1
+        if resource.category_id is not None:
+            key = str(resource.category_id)
+            by_category[key] = by_category.get(key, 0) + 1
     return {
         "total": len(resources),
         "inbox": by_status[ResourceStatus.INBOX],
@@ -26,6 +30,7 @@ def _library_stats(resources: list) -> dict:
         "in_progress": by_status[ResourceStatus.IN_PROGRESS],
         "completed": by_status[ResourceStatus.COMPLETED],
         "favorites": sum(1 for r in resources if r.is_favorite),
+        "category_counts": by_category,
     }
 
 
@@ -39,12 +44,78 @@ def _status_key_of(filters: dict) -> str:
     return statuses[0].name if statuses else "ALL"
 
 
+def _has_active_filters(filters: dict) -> bool:
+    return bool(
+        filters.get("keyword")
+        or filters.get("category_id") is not None
+        or filters.get("tag_ids")
+        or filters.get("statuses")
+        or filters.get("priorities")
+        or filters.get("favorites_only")
+        or filters.get("urls_only")
+    )
+
+
+def _stats_from_rows(rows: list[tuple], pdf_ids: set[int], workspace_mode: str) -> dict:
+    """Hafif (id, status, is_favorite, url, extra_metadata, category_id) satirlarindan calisma alani sayaclari."""
+    by_status = {status: 0 for status in ResourceStatus}
+    by_category: dict[str, int] = {}
+    total = 0
+    favorites = 0
+    for resource_id, status, is_favorite, url, meta, category_id in rows:
+        if classify_workspace(resource_id, url, meta, pdf_ids) != workspace_mode:
+            continue
+        total += 1
+        by_status[status] = by_status.get(status, 0) + 1
+        if is_favorite:
+            favorites += 1
+        if category_id is not None:
+            key = str(category_id)
+            by_category[key] = by_category.get(key, 0) + 1
+    return {
+        "total": total,
+        "inbox": by_status[ResourceStatus.INBOX],
+        "planned": by_status[ResourceStatus.PLANNED],
+        "in_progress": by_status[ResourceStatus.IN_PROGRESS],
+        "completed": by_status[ResourceStatus.COMPLETED],
+        "favorites": favorites,
+        "category_counts": by_category,
+    }
+
+
+def _delete_many(library: "LibraryBridge", resource_ids: list) -> int:
+    unique_ids = []
+    for raw_id in resource_ids:
+        try:
+            rid = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        if rid > 0 and rid not in unique_ids:
+            unique_ids.append(rid)
+    if not unique_ids:
+        return 0
+    deleted = 0
+    with library.suspend_events():
+        for rid in unique_ids:
+            if library.delete_quietly(rid):
+                deleted += 1
+    if deleted > 0:
+        library.reload()
+        msg = (
+            AppStrings.NOTIFICATION_RESOURCE_DELETED
+            if deleted == 1
+            else AppStrings.NOTIFICATION_RESOURCES_DELETED_FMT.format(count=deleted)
+        )
+        library._ctx.notify.info(msg)
+    return deleted
+
+
 def _content_matches(pdf_library, enabled: bool, keyword: str) -> list[int]:
     """Anahtar kelimenin PDF metninde gectigi kaynaklar (tam metin dizininden); kapaliysa/bossa/hatada bos."""
     if not enabled or not keyword:
         return []
     try:
-        return [group.resource_id for group in pdf_library.searching().search_by_resource(keyword)]
+        return pdf_library.searching().matching_resource_ids(keyword)
     except Exception:
         log.exception("Kutuphane aramasinda PDF icerigi taranamadi")
         return []
@@ -121,12 +192,20 @@ class LibraryBridge(QObject):
         """Vitrin listesini (mevcut filtrelerle) ve istatistikleri yeniler; kutuphane indeksi gecersiz olur."""
         self._ctx.library_index.invalidate()
         pdf_ids = self._ctx.pdf_library.documents().linked_resource_ids()
-        filtered = filter_by_workspace(self._resources.load_resources_with_filters(self.filters), pdf_ids, self.workspace_mode)
-        all_in_workspace = filter_by_workspace(self._resources.load_resources_with_filters({}), pdf_ids, self.workspace_mode)
+        if _has_active_filters(self.filters):
+            filtered = filter_by_workspace(
+                self._resources.load_resources_with_filters(self.filters), pdf_ids, self.workspace_mode
+            )
+            stats = _stats_from_rows(self._resources.stats_rows(), pdf_ids, self.workspace_mode)
+        else:
+            filtered = filter_by_workspace(
+                self._resources.load_resources_with_filters({}), pdf_ids, self.workspace_mode
+            )
+            stats = _library_stats(filtered)
         self._model.set_progress(self._ctx.pdf_library.progress_map())
         self._model.set_pdf_resources(pdf_ids)
         self._model.set_resources(filtered)
-        self._stats_cache = _library_stats(all_in_workspace)
+        self._stats_cache = stats
         self.statsChanged.emit()
         self.resourcesReloaded.emit()
 
@@ -151,7 +230,7 @@ class LibraryBridge(QObject):
             return
         res = self._resources.get_resource(selected_id)
         if res:
-            self._selected_resource = self._ctx.serializer.serialize(res)
+            self._selected_resource = self._ctx.serializer.serialize(res, include_full_text=False)
             self.selectedResourceChanged.emit()
 
     # ------------------------------------------------------------------ #
@@ -162,7 +241,7 @@ class LibraryBridge(QObject):
     def selectResource(self, resource_id: int) -> None:
         resource = self._resources.get_resource(resource_id)
         if resource:
-            self._selected_resource = self._ctx.serializer.serialize(resource)
+            self._selected_resource = self._ctx.serializer.serialize(resource, include_full_text=False)
             self._is_drawer_open = True
             self.selectedResourceChanged.emit()
             self.isDrawerOpenChanged.emit(True)
@@ -256,8 +335,12 @@ class LibraryBridge(QObject):
         self._ctx.notify.info(AppStrings.NOTIFICATION_NOTES_SAVED)
 
     @Slot(int)
-    def deleteResource(self, resource_id: int) -> None:
-        if not self.delete_quietly(resource_id):
+    @Slot("QVariantList")
+    def deleteResource(self, target) -> None:
+        if isinstance(target, (list, tuple)):
+            _delete_many(self, list(target))
+            return
+        if not self.delete_quietly(int(target)):
             return
         self.reload()
         self._ctx.notify.info(AppStrings.NOTIFICATION_RESOURCE_DELETED)
@@ -279,8 +362,7 @@ class LibraryBridge(QObject):
     @Slot(str, int, result=str)
     def duplicateTitleFor(self, url: str, exclude_id: int = 0) -> str:
         """Ayni adrese sahip baska bir kaynagin basligi (form uyarisi icin); yoksa bos dizge."""
-        duplicate = self._form.find_duplicate(url, exclude_id)
-        return (duplicate.title or "") if duplicate else ""
+        return self._form.find_duplicate_title(url, exclude_id)
 
     @Slot(dict, result=bool)
     def saveResource(self, data: dict) -> bool:

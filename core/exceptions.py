@@ -24,3 +24,7 @@ class UpdateError(PKMBaseError):
 
 class InstallerBlockedError(UpdateError):
     """Windows Smart App Control veya guvenlik ilkesi kurulum dosyasini engellediginde."""
+
+
+class TelegramError(PKMBaseError):
+    """Telegram Bot API iletisimi, dosya indirme veya gorev zamanlayici hatasi."""

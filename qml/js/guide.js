@@ -26,7 +26,7 @@ var sections = [
         id: "kaynak-ekleme",
         title: "Kaynak ekleme ve düzenleme",
         icon: "fa5s.plus-circle",
-        intro: "Bağlantı Vitrini, tüm kaynaklarının durduğu ana sayfadır. Her kaynak bir kart olarak görünür; PDF ekli kaynaklarda \"PDF\" rozeti, akademik makalelerde kısa yazar ve yıl bilgisi yer alır.",
+        intro: "Bağlantı Vitrini (Akademik alanda Makale Kütüphanesi), tüm kaynaklarının durduğu ana sayfadır. Her kaynak bir kart olarak görünür; PDF ekli kaynaklarda \"PDF\" rozeti, akademik makalelerde kısa yazar ve yıl bilgisi yer alır.",
         steps: [
             "Sağ üstteki \"Yeni Ekle\" düğmesine bas. Web adresi yanında doğrudan DOI, arXiv, ISBN veya PMID yapıştırarak da makale ekleyebilirsin.",
             "\"PDF Yükle\", \"Klasör\" ya da \"BibTeX / RIS\" düğmeleriyle tekli veya toplu yükleme yapabilirsin. PDF'i doğrudan pencerenin üzerine sürükleyip bırakmak da yeterli.",

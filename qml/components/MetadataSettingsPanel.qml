@@ -21,7 +21,7 @@ Column {
         width: parent.width
         wrapMode: Text.Wrap
         text: "DOI'si olan yeni bir PDF eklediğinde yazar, yıl ve dergi bilgisi OpenAlex'ten kendiliğinden getirilir; "
-              + "atıf ve Obsidian notları bu bilgiyi kullanır."
+              + "atıf üretimi ve kaynak kartları bu bilgiyi kullanır."
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSm
         color: Theme.textSecondary
@@ -75,7 +75,7 @@ Column {
         wrapMode: Text.Wrap
         text: "Gizlilik: açıkken yalnızca PDF'ten okunan DOI openalex.org'a gönderilir; kapatırsan hiçbir şey gönderilmez. Zaten dolu olan hiçbir alan değiştirilmez; "
               + "bulunan makalenin başlığı PDF'in kendi başlığıyla açıkça çelişiyorsa (DOI başka bir makaleye ait olabilir) hiçbir şey yazılmaz. "
-              + "Elle \"Akademik bilgi getir\" her zaman kullanılabilir."
+              + "Elle \"OpenAlex'ten Getir\" her zaman kullanılabilir."
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontXs
         color: Theme.textMuted

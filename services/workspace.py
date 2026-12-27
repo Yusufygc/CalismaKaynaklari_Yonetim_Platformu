@@ -28,20 +28,30 @@ def _is_local_pdf_url(url: str | None) -> bool:
     return clean.startswith("file://") and clean.endswith(".pdf")
 
 
-def resource_workspace(resource: Any, pdf_resource_ids: set[int]) -> str:
-    """Kaynagin calisma alanini doner: acik secim > PDF/akademik kunye > genel."""
-    meta = resource.extra_metadata or {}
+def classify_workspace(
+    resource_id: int,
+    url: str | None,
+    extra_metadata: dict | None,
+    pdf_resource_ids: set[int],
+) -> str:
+    """Ham alanlardan calisma alanini doner: acik secim > PDF/akademik kunye > genel."""
+    meta = extra_metadata or {}
     explicit = meta.get("workspace")
     if explicit in VALID_WORKSPACES:
         return explicit
     if (
-        resource.id in pdf_resource_ids
-        or _is_local_pdf_url(resource.url)
+        resource_id in pdf_resource_ids
+        or _is_local_pdf_url(url)
         or meta.get("source") in ACADEMIC_SOURCES
         or any(meta.get(key) for key in ACADEMIC_META_KEYS)
     ):
         return WORKSPACE_ACADEMIC
     return WORKSPACE_GENERAL
+
+
+def resource_workspace(resource: Any, pdf_resource_ids: set[int]) -> str:
+    """Kaynagin calisma alanini doner: acik secim > PDF/akademik kunye > genel."""
+    return classify_workspace(resource.id, resource.url, resource.extra_metadata, pdf_resource_ids)
 
 
 def filter_by_workspace(resources: list, pdf_resource_ids: set[int], workspace: str) -> list:

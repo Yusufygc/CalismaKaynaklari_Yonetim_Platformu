@@ -6,7 +6,7 @@ from pathlib import Path
 if not getattr(sys, "frozen", False):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from PySide6.QtCore import QThreadPool, QTimer
+from PySide6.QtCore import QCoreApplication, QThreadPool
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtWebEngineQuick import QtWebEngineQuick
 from PySide6.QtQml import QQmlApplicationEngine
@@ -14,9 +14,17 @@ from PySide6.QtQuickControls2 import QQuickStyle
 
 from core.fonts import register_bundled_fonts
 from core.logger import log
-from core.paths import pdf_storage_dir, resource_path
-from core.single_instance import ACTIVATE_MESSAGE, SingleInstance, default_name, send_message
+from core.paths import pdf_storage_dir, resource_path, user_data_dir
+from core.single_instance import (
+    ACTIVATE_MESSAGE,
+    SYNC_TELEGRAM_MESSAGE,
+    SingleInstance,
+    default_name,
+    send_message,
+)
+from core.user_settings import UserSettings, default_settings_path
 from services.pdf_storage_service import PdfStorageService
+from services.telegram_sync_service import run_headless_telegram_sync
 from services.update_service import cleanup_update_dir
 from ui_qml.bridge import QmlBridge
 from ui_qml.context import Controllers
@@ -100,7 +108,72 @@ def _claim_single_instance() -> SingleInstance:
     return instance
 
 
+def _acquire_telegram_lock(lock_path: Path):
+    """Ayni anda iki headless senkronizasyon surecinin calismasini onler."""
+    handle = lock_path.open("a+b")
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+    except OSError:
+        handle.close()
+        return None
+    return handle
+
+
+def _release_telegram_lock(handle) -> None:
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+    except OSError:
+        pass
+    finally:
+        handle.close()
+
+
+def _run_headless_telegram_sync() -> int:
+    """GUI/WebEngine acmadan bekleyen Telegram ogelerini SQLite'a aktarir (`--telegram-sync`)."""
+    _install_global_exception_hook()
+    QCoreApplication(sys.argv)
+    if send_message(default_name(), SYNC_TELEGRAM_MESSAGE):
+        log.info("Uygulama acik; Telegram esitleme istegi calisan ornege iletildi.")
+        return 0
+    lock = _acquire_telegram_lock(user_data_dir() / "telegram_sync.lock")
+    if lock is None:
+        log.info("Baska bir Telegram esitleme sureci zaten calisiyor.")
+        return 0
+    session = None
+    try:
+        init_db()
+        session = get_session()
+        report = run_headless_telegram_sync(session, UserSettings(default_settings_path()), pdf_storage_dir())
+        if report is not None:
+            log.info("Headless Telegram esitlemesi tamamlandi: %s", report.summary_text())
+        return 0
+    except Exception:
+        log.exception("Headless Telegram esitlemesi basarisiz.")
+        return 1
+    finally:
+        if session is not None:
+            session.close()
+        _release_telegram_lock(lock)
+
+
+def _handle_instance_message(message: str, bridge: QmlBridge) -> None:
+    if message == SYNC_TELEGRAM_MESSAGE:
+        bridge.settings.telegram.syncNow(False)
+        return
+    bridge.windowActivationRequested.emit()
+
+
 def main() -> None:
+    if "--telegram-sync" in sys.argv[1:]:
+        sys.exit(_run_headless_telegram_sync())
     _install_global_exception_hook()
     app = _create_application()
     log.info("Uygulama baslatiliyor (QML Arayuzu)...")
@@ -125,7 +198,7 @@ def main() -> None:
         sys.exit(-1)
 
     log.info("QML Arayuzu basariyla calisiyor.")
-    instance.messageReceived.connect(lambda _msg: bridge.windowActivationRequested.emit())
+    instance.messageReceived.connect(lambda msg: _handle_instance_message(msg, bridge))
     bridge.run_startup_tasks()
     exit_code = app.exec()
     instance.close()

@@ -44,6 +44,7 @@
 | Sayfa | Özet |
 |-------|------|
 | [[event_bus]] | Singleton+Observer event sistemi, sinyaller, emit/connect kuralları |
+| [[telegram_bot]] | Telegram bot gelen kutusu, `TelegramQueueSource` portu, `--telegram-sync` headless CLI ve Windows başlangıç görevi |
 | [[exe_dagitim_ve_guncelleme]] | Kararlı exe (deterministic launcher), Smart App Control koruması, Inno Setup, GitHub Actions yayını ve uygulama içi güncelleme |
 
 ## Meta

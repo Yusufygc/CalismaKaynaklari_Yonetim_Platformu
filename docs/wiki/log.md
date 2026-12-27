@@ -4,6 +4,90 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-27] FEAT | Bağlantı Vitrini çoklu seçim (Ctrl+Tık) ve sağ tık silme menüsü
+- `ui_qml/bridges/library_bridge.py`: `deleteResource` `@Slot("QVariantList")` desteği ve `_delete_many` yardımcısıyla tek yenileme + tek bildirimle toplu silme (metot sayısı korunarak).
+- `qml/components/AppCard.qml` ve `qml/views/ShowcaseView.qml`: Ctrl+Tık çoklu seçim vurgusu + seçim rozeti, yüzen seçim çubuğu (`Seçilenleri Sil (N)`), `Delete`/`Esc` kısayolları ve sağ tık bağlam menüsü (`Aç`, `Sabitle`, `Favori`, `Seç`, `Sil` / `Seçilenleri Sil (N)`), `ConfirmDialog` onayı.
+
+---
+
+## [2026-12-27] FIX | UI/UX inceleme iyileştirmeleri (Faz 1-4)
+- `PdfTopBar.qml`: dar pencerede (`< 920px`) ikincil araçlar taşma menüsüne alındı, sol başlık satırı `rightRow.left` ile sınırlandı, zoom ikonları `fa5s.minus`/`fa5s.plus` oldu.
+- `AppCard.qml`: Sade Görünüm üst/alt barlarında taşma ve dosya adı tekrarı giderildi.
+- `MatrixTab.qml`: filtre çubuğu yüksekliği dinamik yapıldı (960×600 çip çakışması çözüldü).
+- `AppSidebar.qml`: 600px yükseklikte tüm öğelerin sığması için dikey boşluklar sıkılaştırıldı ve `ScrollBar` eklendi.
+- `ReaderView.qml`: `vocabModal` temalı `Popup`'a çevrildi, boş makalede %100 ilerleme çubuğu düzeltildi, başlık `Theme.fontHeading` ve URL tıklanabilir yapıldı.
+- `SettingsView.qml`, `MetadataSettingsPanel.qml`, `UpdateSettingsPanel.qml`, `TelegramSettingsPanel.qml`, `MatrixSettingsPanel.qml`, `AppIconButton.qml`: varsayılan kategori rengi, Enter-ile-ekleme, Obsidian/`strictly` temizliği, yapılandırılmamış Telegram'da eşitleme kilidi ve ok düğmesi `enabledState` desteği.
+- `ResourceFormModal.qml`: `Vazgeç` `ghost` + sağa hizalı, etiket seçici eklendi.
+- `ShowcaseView.qml`, `MarketSearchBar.qml`, `KnowledgePoolView.qml`, `main.qml`: boş/filtreli durum ayrımı, çalışma alanı bazlı kategori sayaçları (`stats_rows` + `category_counts`), placeholder ve dışa aktarma eşiği düzeltmeleri.
+- `InspectorDrawer.qml`, `PaperInfoPopup.qml`, `PdfRelatedTab.qml`, `PdfSidePanel.qml`, `TriageView.qml`, `VocabularyTab.qml`, `ConfirmDialog.qml`, `UpdateDialog.qml`, `SaveSearchPopup.qml`: silme düğmesi sabit genişlik, yetim `•` önleme, ortak `Overlay.modal` perdesi, `PaperInfoPopup` kapatma düğmesi, boş `Atıf` mesajı, kompakt tek satır `PdfSidePanel` çip şeridi, dikey ortalı/tek çıkışlı `TriageView`, bağlam cümlesi ve `sen` hitap birliği.
+- `assets/pdfviewer/app.js`, `ui_qml/bridges/pdf_web_bridge.py`, `qml/pdf/PdfReaderView.qml`: Ctrl+F arama sayacı (`onSearchMetrics`).
+- `qml/js/guide.js`: `"Bağlantı Vitrini (Akademik alanda Makale Kütüphanesi)"` açıklaması.
+
+---
+
+## [2026-12-27] FIX | Sidebar üst çizgisi sayfa üst barıyla (64 px) hizalandı
+- `qml/components/AppSidebar.qml` logo/başlık barı `56 px` → `64 px` (`headerHeight`) yapıldı; navigasyon `Flickable` yüksekliği buna göre güncellendi.
+
+---
+
+## [2026-12-27] FIX | Telegram Paylaş ekranı (Share Sheet) çift mesaj birleştirme eklendi
+- Mobilde Instagram'dan Paylaş > Telegram yapıldığında `0..5 sn` farkla düşen ardışık çıplak URL (`N`) ve açıklama (`N+1`) mesajları `coalesce_share_sheet_messages` ile tek kaynak olarak birleştirilir.
+- Polling tam iki mesajın arasına denk gelirse `find_recent_bare_link_target` (`telegram_message_date`) ile önceki çıplak URL kaydı güncellenir.
+
+---
+
+## [2026-12-27] FEAT | Telegram duplicate açıklama birleştirme, edited_message ve kart tekrarı temizliği
+- Aynı URL yeni bir açıklama/`#etiket` ile tekrar gelirse kopya açmak yerine mevcut kaynak güncellenir.
+- `TelegramBotApiSource.fetch_pending` artık `edited_message` güncellemelerini de alır ve mevcut kaydı günceller.
+- `card_description_for_title` ile tek satırlık başlık kart altında tekrarlanmaz; çok satırlı notlarda kalan satırlar açıklama olarak gösterilir.
+
+---
+
+## [2026-12-27] FEAT | Telegram Instagram açıklaması, akıllı başlık ve Yanıtla desteği eklendi
+- `services/telegram_enrichment.py` eklendi: kart açıklaması (`extra_metadata["description"]`), jenerik platform/giriş başlığı algılama (`Instagram`, `Log in`, ham URL) ve **Yanıtla (Reply)** ile mevcut kaynağı güncelleme (`telegram_message_id` + URL fallback).
+- `services/telegram_parser.py` ve `services/telegram_source.py` içinde `reply_to_message` ayrıştırması (`kind="reply_note"`) eklendi; `TelegramBridge` güncellenen kaynaklar için `event_bus.resource_updated` yayar.
+
+---
+
+## [2026-12-27] FIX | schtasks Türkçe OEM kodlama hatası ve görev durumu önbelleği düzeltildi
+- `WindowsStartupService._run_schtasks` içinde `text=True` kaldırıldı, `CREATE_NO_WINDOW` eklendi ve ham bayt çıktısı Windows'ta `oem` (`errors="replace"`) ile çözülerek `cp1254` `0x8d` `UnicodeDecodeError` hatası giderildi.
+- `TelegramBridge` içinde `startupTaskInstalled` önbelleğe alındı (`_startup_installed`); `schtasks /Query` her `state` okumasında değil, ilk okuma ve kur/kaldır sonrasında çalıştırılır.
+
+---
+
+## [2026-12-27] FIX | Telegram bot token'ı arayüzde yazma-yalnız yapıldı
+- `TelegramBridge.state` içinden ham `botToken` kaldırıldı; yerine `hasBotToken` ve maskeli `tokenHint` (`123****ABCD`) sunulur.
+- `TelegramSettingsPanel.qml` içinde Göster/Gizle kaldırıldı; kayıt sonrası yalnızca maskeli özet ve **Değiştir** / **Kaldır** düğmeleri gösterilir.
+- `saveConfig` boş token ile mevcut token'ı korur, `clearConfig` bağlantıyı sıfırlar; `test_telegram_bridge.py` güncellendi.
+
+---
+
+## [2026-12-27] FEAT | Telegram bot gelen kutusu ve Windows başlangıç senkronizasyonu eklendi
+- Host'suz doğrudan Telegram Bot API adaptörü (`services/telegram_source.py`), ileride cPanel PHP webhook relay için `TelegramQueueSource` protokolü arkasında eklendi.
+- URL + not + Türkçe `#etiket`, akademik kimlik (DOI/arXiv/ISBN/PMID), PDF (≤20 MB) ve düz not ayrıştırıcısı (`services/telegram_parser.py`) ile iki aşamalı senkron servisi (`services/telegram_sync_service.py`) eklendi.
+- Uygulama açılışı/30 sn polling için `TelegramBridge` (`bridge.settings.telegram`) ve `TelegramSettingsPanel.qml` Ayarlar sekmesi (`SettingsView.qml` 7 sekmeli `Repeater` ile sadeleştirildi) eklendi.
+- Uygulama kapalıyken çalışabilen `main.py --telegram-sync` headless CLI, `SingleInstance` IPC (`SYNC_TELEGRAM_MESSAGE`) ve `WindowsStartupService` (`LeastPrivilege` Task Scheduler) desteği eklendi.
+- Birim ve offscreen QML testleri (`test_telegram_parser.py`, `test_telegram_source.py`, `test_telegram_sync_service.py`, `test_windows_startup_service.py`, `test_telegram_bridge.py`) ve `docs/wiki/telegram_bot.md` eklendi.
+
+---
+
+## [2026-12-27] FIX | PDF.js Chrome 140 JS hatası ve Qt 6.11 konsol uyarıları düzeltildi
+- `assets/pdfviewer/vendor/pdf.mjs` ve `pdf.worker.mjs`, QtWebEngine 6.11.2 (Chrome 140) içinde olmayan ES2025/2026 `getOrInsertComputed` vb. çağrıları nedeniyle resmi `pdfjs-dist@6.5.438/legacy/build` sürümüyle değiştirildi.
+- `ui_qml/pdf_web_scheme.py::create_pdf_web_profile` doğrudan `QQuickWebEngineProfile(parent)` yerine `QQuickWebEngineProfile.defaultProfile()` + `removeUrlScheme`/`installUrlSchemeHandler` kullanarak Qt 6.9+ deprecation uyarısını kaldırdı.
+- `qml/main.qml` açılış pencere boyutu/konumu `titleBarAllowance` ve `Math.floor` ile düzeltildi (`setGeometry` 1 px taşma uyarısı giderildi).
+- `tests/test_qml/test_pdf_web_bridge.py` içine `legacy/build` ve profil yeniden kurulum regresyon testi eklendi; canlı QtWebEngine kontrolünde `ready: True`, `pageCount: 1` ve 0 JS/QML uyarısı doğrulandı.
+
+---
+
+## [2026-12-27] REFACTOR | Zaman, bellek ve sorgu optimizasyonları uygulandı
+- **Sorgu & N+1:** `CategoryRepository/TagRepository.resource_counts()` (`GROUP BY COUNT`) + `get_all_with_counts()` ile `SettingsBridge` N+1 kaldırıldı. `LibraryBridge.reload()` filtresizken tek sorgu, filtreliyken `ResourceRepository.stats_rows()` kullanır. `TriageService.inbox_cards()` çalışma alanı süzmesini tam liste yüklemeden uygular.
+- **Tembel/FTS5 yükü:** `ResourceSerializer.serialize(..., include_full_text=False)` çekmecede deferred `full_text` yüklemesini önler. `PageIndexRepository/SearchService.matching_resource_ids()` özet/bm25/sayım üretmeden yalnız eşleşen kaynak kimliklerini döner.
+- **Bellek & eşzamanlılık:** `PdfThumbImageProvider` `_cache` erişimleri `threading.Lock` ile korundu. `PdfSchemeHandler` `read_bytes()` + `QBuffer` yerine `QFile` akışı kullanır.
+- **İndeksler & O(1) arama:** `highlights.resource_id` ve `vocabulary.resource_id` için migration `a8d4e9c3f210` eklendi. `LibraryIndex` `find_url()` ile URL kopya kontrolünü bellek içi `O(1)` yaptı.
+- **Algoritma & PDF.js delta:** `utils/html_highlights.py` tek geçiş + `bytearray` maske + iki işaretçi birleştirmeye çevrildi (CC eşik altına indi, `ALLOWED` güncellendi). `PdfWebBridge` ve `assets/pdfviewer/app.js` artımlı delta senkronuna (`upsertAnnotations`/`removeAnnotationIds`/`upsertNotes`/`removeNoteIds`) ve sayfa bazlı `refreshOverlays(onlyPages)` çizimine geçti.
+
+---
+
 ## [2026-12-27] REFACTOR | İnce controller'lar ve mini köprüler birleştirildi
 - `MetadataBridge` ve `AppearanceBridge` silinip `SettingsBridge` (`bridge.settings`) içine birleştirildi (`autoFill/setAutoFill`, `paletteId/fontPairId/setPalette/setFontPair/resetAppearance`); `QmlBridge` metot sayısı `27 → 25`.
 - 6 ince pass-through controller (`triage`, `category`, `tag`, `highlight`, `vocabulary`, `saved_search`) kaldırıldı; `controllers/_guard.py::run_guarded` ile köprüler doğrudan servis katmanına bağlandı. `TriageService` içine `inbox_cards`, `keep`, `return_to_inbox` taşındı.

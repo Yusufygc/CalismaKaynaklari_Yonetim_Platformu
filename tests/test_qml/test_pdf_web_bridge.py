@@ -23,9 +23,10 @@ class _FakeJob(QObject):
     def requestUrl(self) -> QUrl:
         return self._url
 
-    def reply(self, content_type, buf) -> None:
+    def reply(self, content_type, device) -> None:
         self.content_type = bytes(content_type)
-        self.data = bytes(buf.data())
+        self.data = bytes(device.readAll())
+        device.close()
 
     def fail(self, error) -> None:
         self.error = error
@@ -155,3 +156,62 @@ def test_deleting_from_knowledge_pool_syncs_open_reader(qapp, session, tmp_path,
     bridge.annotations.deleteHighlight(f"pdf:{hl_id}")
 
     assert bridge.pdf.annotations.rowCount() == 0  # hayalet alinti kalmadi!
+
+
+def test_web_bridge_emits_delta_payloads_for_add_update_and_delete(qapp, session, tmp_path, monkeypatch):
+    bridge, _res, _doc_id = _make_pdf_env(session, tmp_path, monkeypatch)
+    web = bridge.pdf.web
+    payloads = []
+    web.annotationsUpdated.connect(lambda raw: payloads.append(json.loads(raw)))
+
+    hl_id = json.loads(web.invoke("addHighlight", json.dumps({
+        "kind": "highlight", "labelKey": "finding", "quote": "delta alinti",
+        "segments": [{"page": 0, "start": 0, "end": 12, "text": "delta alinti", "polygons": [[[1, 1], [30, 1], [30, 10], [1, 10]]]}],
+    })))["result"]
+    assert payloads[-1]["delta"] is True
+    assert [a["id"] for a in payloads[-1]["upsertAnnotations"]] == [hl_id]
+    assert payloads[-1]["removeAnnotationIds"] == []
+
+    payloads.clear()
+    web.invoke("updateHighlight", json.dumps({
+        "id": hl_id, "labelKey": "critique", "comment": "guncel", "tags": ["t1"],
+    }))
+    assert payloads[-1]["delta"] is True
+    assert payloads[-1]["upsertAnnotations"][0]["comment"] == "guncel"
+
+    payloads.clear()
+    web.invoke("deleteHighlight", json.dumps({"id": hl_id}))
+    assert payloads[-1]["delta"] is True
+    assert payloads[-1]["removeAnnotationIds"] == [hl_id]
+
+    payloads.clear()
+    note_id = json.loads(web.invoke("addNote", json.dumps({"page": 0, "x": 10, "y": 10, "text": "ilk"})))["result"]
+    assert payloads[-1]["delta"] is True
+    assert [n["id"] for n in payloads[-1]["upsertNotes"]] == [note_id]
+
+    payloads.clear()
+    web.invoke("updateNote", json.dumps({"id": note_id, "text": "ikinci"}))
+    assert payloads[-1]["delta"] is True
+    assert payloads[-1]["upsertNotes"][0]["text"] == "ikinci"
+
+    payloads.clear()
+    web.invoke("deleteNote", json.dumps({"id": note_id}))
+    assert payloads[-1]["delta"] is True
+    assert payloads[-1]["removeNoteIds"] == [note_id]
+
+
+def test_pdfjs_vendor_uses_legacy_build_and_profile_reinstalls_cleanly(qapp, tmp_path):
+    from ui_qml.pdf_web_scheme import PDF_SCHEME, PdfPathRegistry, create_pdf_web_profile
+
+    vendor = Path(__file__).resolve().parents[2] / "assets" / "pdfviewer" / "vendor"
+    for name in ("pdf.mjs", "pdf.worker.mjs"):
+        text = (vendor / name).read_text(encoding="utf-8", errors="ignore")
+        assert "pdfjsVersion = 6.5.438" in text
+        assert "core-js" in text, f"{name} legacy/build olmali (Chrome 140 uyumlulugu)"
+
+    parent = QObject()
+    profile1 = create_pdf_web_profile(PdfPathRegistry(), parent)
+    profile2 = create_pdf_web_profile(PdfPathRegistry(), parent)
+    assert profile1 is profile2
+    assert profile1.isOffTheRecord()
+    assert profile1.urlSchemeHandler(PDF_SCHEME.encode("ascii")) is not None

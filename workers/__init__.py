@@ -8,6 +8,13 @@ from .reading_suggestion_worker import ReadingSuggestionWorker, ReadingSuggestio
 from .related_papers_worker import RelatedPapersWorker, RelatedPapersWorkerSignals
 from .saved_search_worker import SavedSearchCheckWorker, SavedSearchCheckWorkerSignals
 from .scrape_worker import ScrapeWorker, ScrapeWorkerSignals
+from .telegram_worker import (
+    TelegramFinalizeWorker,
+    TelegramSyncWorker,
+    TelegramSyncWorkerSignals,
+    TelegramVerifyWorker,
+    TelegramVerifyWorkerSignals,
+)
 
 __all__ = [
     "ScrapeWorker",
@@ -30,4 +37,9 @@ __all__ = [
     "SavedSearchCheckWorkerSignals",
     "RelatedPapersWorker",
     "RelatedPapersWorkerSignals",
+    "TelegramSyncWorker",
+    "TelegramSyncWorkerSignals",
+    "TelegramFinalizeWorker",
+    "TelegramVerifyWorker",
+    "TelegramVerifyWorkerSignals",
 ]

@@ -33,7 +33,7 @@ Item {
             id: topBar
             width: parent.width
             height: 64
-            readonly property bool compactExport: width < 1100
+            readonly property bool compactExport: width < 940
             readonly property int exportWidth: compactExport ? 36 : exportButton.implicitWidth
             readonly property int available: width - 48 - exportWidth - 32  // iki boşluk (16) ve sağdaki düğme payı
             readonly property int tabsWidth: Math.round(Math.min(540, available * 0.66))
@@ -211,7 +211,7 @@ Item {
                     objectName: "poolSearchBar"
                     anchors.verticalCenter: parent.verticalCenter
                     width: topBar.searchWidth
-                    placeholder: root.activeTab === 0 ? "Alıntılarda ara..." : (root.activeTab === 1 ? "Kelimelerde ara..." : (root.activeTab === 2 ? "PDF'lerin içinde ara..." : "Kaynak ara (başlık, atıf anahtarı)..."))
+                    placeholder: root.activeTab === 0 ? "Alıntılarda ara..." : (root.activeTab === 1 ? "Kelimelerde ara..." : (root.activeTab === 2 ? "PDF'lerin içinde ara..." : "Kaynaklarda ara (başlık)..."))
                     onSearchChanged: function(q) { root.searchQuery = TextUtils.foldTr(q); root.rawQuery = q }
                     onSearchCleared: { root.searchQuery = ""; root.rawQuery = "" }
                 }

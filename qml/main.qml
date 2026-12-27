@@ -57,10 +57,10 @@ ApplicationWindow {
         // (ornegin 1280x800 mantiksal) 800 px'lik pencere tasar, Windows geometriyi reddedip uyari basar.
         const frameAllowance = 48
         const titleBarAllowance = 32  // x/y istemci alanini gosterir; baslik cubugu bunun ustune biner
-        width = Math.max(minimumWidth, Math.min(width, Screen.desktopAvailableWidth - frameAllowance))
-        height = Math.max(minimumHeight, Math.min(height, Screen.desktopAvailableHeight - frameAllowance))
-        x = Screen.virtualX + (Screen.desktopAvailableWidth - width) / 2
-        y = Screen.virtualY + titleBarAllowance + (Screen.desktopAvailableHeight - height - titleBarAllowance) / 2
+        width = Math.floor(Math.max(minimumWidth, Math.min(width, Screen.desktopAvailableWidth - frameAllowance)))
+        height = Math.floor(Math.max(minimumHeight, Math.min(height, Screen.desktopAvailableHeight - frameAllowance - titleBarAllowance)))
+        x = Math.floor(Screen.virtualX + (Screen.desktopAvailableWidth - width) / 2)
+        y = Math.floor(Screen.virtualY + titleBarAllowance + (Screen.desktopAvailableHeight - height - titleBarAllowance) / 2)
     }
 
     // Klavye Kısayolları
@@ -71,6 +71,8 @@ ApplicationWindow {
                 updateDialog.close()
             } else if (formModal.isOpen) {
                 formModal.closeModal()
+            } else if (showcaseView.selectionCount > 0 && bridge.currentView === "showcase") {
+                showcaseView.clearSelection()
             } else if (bridge.library.isDrawerOpen) {
                 bridge.library.closeDrawer()
             }
@@ -111,7 +113,12 @@ ApplicationWindow {
                     id: showcaseView
                     anchors.fill: parent
                     visible: bridge.currentView === "showcase"
+                    rightInset: bridge.currentView === "showcase" ? inspectorDrawer.width * inspectorDrawer.reveal : 0
                     onNewResourceRequested: formModal.openForNew()
+                    onFiltersCleared: {
+                        sidebar.activeStatusFilter = "ALL"
+                        sidebar.isFavoriteFilter = false
+                    }
                 }
 
                 // Sayfa 2: Okuyucu Görünümü

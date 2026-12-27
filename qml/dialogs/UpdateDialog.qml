@@ -13,6 +13,8 @@ Popup {
     focus: true
     closePolicy: bridge.update.isDownloading ? Popup.NoAutoClose : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
 
+    Overlay.modal: Rectangle { color: Theme.overlayBg }
+
     background: Rectangle {
         color: Theme.popoverBg
         radius: Theme.radiusMd
@@ -124,7 +126,7 @@ Popup {
             Text {
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: "Windows otomatik başlatmayı şimdilik engelledi. Kurulum dosyasını klasöründe açıp çift tıklayarak hemen kurabilirsiniz (veya birkaç dakika sonra yeniden deneyebilirsiniz)."
+                text: "Windows otomatik başlatmayı şimdilik engelledi. Kurulum dosyasını klasöründe açıp çift tıklayarak hemen kurabilirsin (veya birkaç dakika sonra yeniden deneyebilirsin)."
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSm
                 color: Theme.textSecondary

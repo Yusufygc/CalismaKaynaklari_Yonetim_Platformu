@@ -81,6 +81,11 @@ class CategoryService:
     def get_all(self) -> list[Category]:
         return self._repo.get_all()
 
+    def get_all_with_counts(self) -> list[tuple[Category, int]]:
+        """Tum kategoriler ve kaynak sayilari (N+1 yerine 2 sorgu)."""
+        counts = self._repo.resource_counts()
+        return [(cat, counts.get(cat.id, 0)) for cat in self._repo.get_all()]
+
     def get_by_id(self, category_id: int) -> Category:
         category = self._repo.get_by_id(category_id)
         if category is None:

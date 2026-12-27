@@ -12,6 +12,7 @@ Rectangle {
     property color iconHoverColor: Theme.textPrimary
     property color activeBgColor: Theme.bgHover
     property bool isActive: false
+    property bool enabledState: true
     property string tooltip: ""
     property string tooltipPosition: "auto" // "auto", "bottom", "top", "left", "right"
 
@@ -22,12 +23,13 @@ Rectangle {
     radius: Theme.radiusSm
 
     color: {
+        if (!enabledState) return "transparent"
         if (mouseArea.pressed) return Theme.bgActive
         if (mouseArea.containsMouse || isActive) return activeBgColor
         return "transparent"
     }
 
-    border.width: mouseArea.containsMouse && !isActive ? 1 : 0
+    border.width: enabledState && mouseArea.containsMouse && !isActive ? 1 : 0
     border.color: Theme.borderSubtle
 
     Behavior on color { ColorAnimation { duration: Theme.animFast } }
@@ -36,15 +38,16 @@ Rectangle {
         anchors.centerIn: parent
         name: root.iconName
         size: root.iconSize
-        color: mouseArea.containsMouse ? root.iconHoverColor : root.iconColor
+        color: !root.enabledState ? Theme.textMuted : (mouseArea.containsMouse ? root.iconHoverColor : root.iconColor)
         Behavior on color { ColorAnimation { duration: Theme.animFast } }
     }
 
     MouseArea {
         id: mouseArea
         anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        enabled: root.enabledState
+        hoverEnabled: root.enabledState
+        cursorShape: root.enabledState ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: root.clicked()
     }
 

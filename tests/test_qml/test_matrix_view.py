@@ -229,7 +229,7 @@ def test_an_empty_library_explains_how_to_fill_the_matrix_and_disables_export(en
 def test_the_search_box_filters_sources_on_the_matrix_tab(matrix_env, qapp):
     bridge, _resource, _toasts = matrix_env
     engine, window = _open_matrix(qapp, bridge)
-    bar = find_item(window, lambda i: i.property("placeholder") == "Kaynak ara (başlık, atıf anahtarı)...")
+    bar = find_item(window, lambda i: i.property("placeholder") == "Kaynaklarda ara (başlık)...")
 
     bar.setProperty("text", "hicbirkaynakadinda")
     pump(qapp, 20)

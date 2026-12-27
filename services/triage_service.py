@@ -11,6 +11,7 @@ from repositories.resource_repo import ResourceFilter, ResourceRepository
 from services.ports import ResourceStore
 from services.resource_service import ResourceService
 from services.schemas import ResourceUpdateSchema
+from services.workspace import VALID_WORKSPACES, filter_by_workspace
 from utils.freshness import freshness
 
 OTHER_GROUP = "diğer"
@@ -67,13 +68,22 @@ class TriageService:
     def return_to_inbox(self, resource_id: int) -> bool:
         return self.set_status(resource_id, ResourceStatus.INBOX)
 
-    def inbox_queue(self) -> list[Resource]:
+    def inbox_queue(
+        self, *, pdf_ids: set[int] | None = None, workspace_mode: str | None = None
+    ) -> list[Resource]:
         """Gruplar buyukten kucuge (esitlikte ada gore), grup icinde eklenme tarihi artan, sonra id."""
         resources = self._repo.query_filtered(ResourceFilter(statuses=(ResourceStatus.INBOX,)))
+        if workspace_mode in VALID_WORKSPACES:
+            resources = filter_by_workspace(resources, pdf_ids or set(), workspace_mode)
         keys = {r.id: group_key(r) for r in resources}
         sizes = Counter(keys.values())
         return sorted(resources, key=lambda r: (-sizes[keys[r.id]], keys[r.id], published_at(r), r.id))
 
-    def inbox_cards(self, now: datetime) -> list[dict]:
+    def inbox_cards(
+        self, now: datetime, *, pdf_ids: set[int] | None = None, workspace_mode: str | None = None
+    ) -> list[dict]:
         """Ayiklama kuyrugu, QML'e hazir kart sozlukleri olarak."""
-        return [triage_card(resource, now) for resource in self.inbox_queue()]
+        return [
+            triage_card(resource, now)
+            for resource in self.inbox_queue(pdf_ids=pdf_ids, workspace_mode=workspace_mode)
+        ]

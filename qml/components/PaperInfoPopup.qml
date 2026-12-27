@@ -12,9 +12,11 @@ Popup {
 
     width: 480
     padding: 16
-    modal: false
+    modal: true
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+    Overlay.modal: Rectangle { color: Theme.overlayBg }
 
     background: Rectangle {
         color: Theme.popoverBg
@@ -31,7 +33,7 @@ Popup {
             spacing: 8
 
             Text {
-                width: parent.width - fetchButton.width - 8
+                width: parent.width - fetchButton.width - closePopupBtn.width - 16
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Atıf ve Kaynak Bilgisi"
                 font.family: Theme.fontHeading
@@ -47,6 +49,15 @@ Popup {
                 variant: "subtle"
                 implicitHeight: 28
                 onClicked: if (root.resource && root.resource.id) bridge.citations.fetchPaperMetadata(root.resource.id)
+            }
+
+            AppIconButton {
+                id: closePopupBtn
+                anchors.verticalCenter: parent.verticalCenter
+                iconName: "fa5s.times"
+                iconSize: 12
+                tooltip: "Kapat (Esc)"
+                onClicked: root.close()
             }
         }
 

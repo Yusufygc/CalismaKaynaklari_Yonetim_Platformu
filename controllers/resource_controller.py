@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from controllers._guard import guarded
 from core.events import event_bus
 from models import Resource
+from repositories.resource_repo import ResourceRepository
 from services.resource_service import ResourceService
 from services.schemas import ResourceCreateSchema, ResourceUpdateSchema
 
@@ -11,10 +12,14 @@ class ResourceController:
     """Kaynak (Resource) islemleri icin UI sinirindaki hata yakalama/sinyal katmani."""
 
     def __init__(self, session: Session) -> None:
+        self._session = session
         self._svc = ResourceService(session)
 
     def load_resources_with_filters(self, filters: dict) -> list[Resource]:
         return self._svc.query_resources(filters)
+
+    def stats_rows(self) -> list[tuple]:
+        return ResourceRepository(self._session).stats_rows()
 
     def find_by_url(self, url: str, exclude_id: int = 0) -> Resource | None:
         return self._svc.find_by_url(url, exclude_id)

@@ -252,7 +252,7 @@ Item {
                                     ? "Kütüphanende OpenAlex kaydı olan makale yok. Market'ten kaydet ya da okuyucuda OpenAlex'ten Getir'i kullan."
                                     : "Ortak referans bulunamadı."))
                               : (parent.failed ? "Sonuçlar alınamadı. Bağlantını kontrol edip tekrar dene."
-                                 : (root.hasSearched ? "Sonuç bulunamadı." : "Bir konu arayarak makale keşfetmeye başlayın."))
+                                 : (root.hasSearched ? "Sonuç bulunamadı." : "Bir konu arayarak makale keşfetmeye başla."))
                         width: Math.min(implicitWidth, 560)
                         wrapMode: Text.Wrap
                         horizontalAlignment: Text.AlignHCenter

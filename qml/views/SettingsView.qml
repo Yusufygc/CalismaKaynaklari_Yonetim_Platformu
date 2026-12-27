@@ -7,8 +7,17 @@ import "../theme"
 Item {
     id: root
 
-    property int activeTab: 0 // 0: Kategoriler, 1: Etiketler, 2: Künye, 3: Matris, 4: Görünüm, 5: Güncellemeler
-    property string newCategoryColor: Theme.accent
+    property int activeTab: 0 // 0: Kategoriler, 1: Etiketler, 2: Künye, 3: Matris, 4: Görünüm, 5: Telegram, 6: Güncellemeler
+    readonly property var tabsModel: [
+        { label: "Kategoriler", icon: "fa5s.folder", objName: "categoriesTab" },
+        { label: "Etiketler", icon: "fa5s.tag", objName: "tagsTab" },
+        { label: "Künye", icon: "fa5s.id-card", objName: "metadataTab" },
+        { label: "Matris", icon: "fa5s.table", objName: "matrixSettingsTab" },
+        { label: "Görünüm", icon: "fa5s.palette", objName: "appearanceTab" },
+        { label: "Telegram", icon: "fa5s.paper-plane", objName: "telegramTab" },
+        { label: "Güncellemeler", icon: "fa5s.sync-alt", objName: "updateTab" }
+    ]
+    property string newCategoryColor: Theme.categoryPalette[0]
 
     // Silme onayı bekleyen öğe: kind "category" | "tag"
     property string pendingKind: ""
@@ -64,217 +73,43 @@ Item {
                         anchors.margins: 3
                         spacing: 4
 
-                        Rectangle {
-                            width: (parent.width - 20) / 6
-                            height: parent.height
-                            radius: Theme.radiusXs
-                            color: root.activeTab === 0 ? Theme.bgSurface : "transparent"
-                            border.width: root.activeTab === 0 ? 1 : 0
-                            border.color: Theme.borderStrong
+                        Repeater {
+                            model: root.tabsModel
 
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 6
-                                AppIcon {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
-                                    name: "fa5s.folder"
-                                    size: 11
-                                    color: root.activeTab === 0 ? Theme.accentText : Theme.textSecondary
+                            Rectangle {
+                                objectName: modelData.objName
+                                width: (parent.width - (root.tabsModel.length - 1) * 4) / root.tabsModel.length
+                                height: parent.height
+                                radius: Theme.radiusXs
+                                color: root.activeTab === index ? Theme.bgSurface : "transparent"
+                                border.width: root.activeTab === index ? 1 : 0
+                                border.color: Theme.borderStrong
+
+                                Row {
+                                    anchors.centerIn: parent
+                                    spacing: 6
+                                    AppIcon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: parent.parent.width >= 122  // dar sekmede yalniz metin
+                                        name: modelData.icon
+                                        size: 11
+                                        color: root.activeTab === index ? Theme.accentText : Theme.textSecondary
+                                    }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: modelData.label
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSm
+                                        font.weight: root.activeTab === index ? Font.DemiBold : Font.Normal
+                                        color: root.activeTab === index ? Theme.textPrimary : Theme.textSecondary
+                                    }
                                 }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "Kategoriler"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSm
-                                    font.weight: root.activeTab === 0 ? Font.DemiBold : Font.Normal
-                                    color: root.activeTab === 0 ? Theme.textPrimary : Theme.textSecondary
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.activeTab = index
                                 }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.activeTab = 0
-                            }
-                        }
-
-                        Rectangle {
-                            width: (parent.width - 20) / 6
-                            height: parent.height
-                            radius: Theme.radiusXs
-                            color: root.activeTab === 1 ? Theme.bgSurface : "transparent"
-                            border.width: root.activeTab === 1 ? 1 : 0
-                            border.color: Theme.borderStrong
-
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 6
-                                AppIcon {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
-                                    name: "fa5s.tag"
-                                    size: 11
-                                    color: root.activeTab === 1 ? Theme.accentText : Theme.textSecondary
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "Etiketler"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSm
-                                    font.weight: root.activeTab === 1 ? Font.DemiBold : Font.Normal
-                                    color: root.activeTab === 1 ? Theme.textPrimary : Theme.textSecondary
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.activeTab = 1
-                            }
-                        }
-
-                        Rectangle {
-                            objectName: "metadataTab"
-                            width: (parent.width - 20) / 6
-                            height: parent.height
-                            radius: Theme.radiusXs
-                            color: root.activeTab === 2 ? Theme.bgSurface : "transparent"
-                            border.width: root.activeTab === 2 ? 1 : 0
-                            border.color: Theme.borderStrong
-
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 6
-                                AppIcon {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
-                                    name: "fa5s.id-card"
-                                    size: 11
-                                    color: root.activeTab === 2 ? Theme.accentText : Theme.textSecondary
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "Künye"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSm
-                                    font.weight: root.activeTab === 2 ? Font.DemiBold : Font.Normal
-                                    color: root.activeTab === 2 ? Theme.textPrimary : Theme.textSecondary
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.activeTab = 2
-                            }
-                        }
-
-                        Rectangle {
-                            objectName: "matrixSettingsTab"
-                            width: (parent.width - 20) / 6
-                            height: parent.height
-                            radius: Theme.radiusXs
-                            color: root.activeTab === 3 ? Theme.bgSurface : "transparent"
-                            border.width: root.activeTab === 3 ? 1 : 0
-                            border.color: Theme.borderStrong
-
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 6
-                                AppIcon {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
-                                    name: "fa5s.table"
-                                    size: 11
-                                    color: root.activeTab === 3 ? Theme.accentText : Theme.textSecondary
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "Matris"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSm
-                                    font.weight: root.activeTab === 3 ? Font.DemiBold : Font.Normal
-                                    color: root.activeTab === 3 ? Theme.textPrimary : Theme.textSecondary
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.activeTab = 3
-                            }
-                        }
-
-                        Rectangle {
-                            objectName: "appearanceTab"
-                            width: (parent.width - 20) / 6
-                            height: parent.height
-                            radius: Theme.radiusXs
-                            color: root.activeTab === 4 ? Theme.bgSurface : "transparent"
-                            border.width: root.activeTab === 4 ? 1 : 0
-                            border.color: Theme.borderStrong
-
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 6
-                                AppIcon {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
-                                    name: "fa5s.palette"
-                                    size: 11
-                                    color: root.activeTab === 4 ? Theme.accentText : Theme.textSecondary
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "Görünüm"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSm
-                                    font.weight: root.activeTab === 4 ? Font.DemiBold : Font.Normal
-                                    color: root.activeTab === 4 ? Theme.textPrimary : Theme.textSecondary
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.activeTab = 4
-                            }
-                        }
-
-                        Rectangle {
-                            objectName: "updateTab"
-                            width: (parent.width - 20) / 6
-                            height: parent.height
-                            radius: Theme.radiusXs
-                            color: root.activeTab === 5 ? Theme.bgSurface : "transparent"
-                            border.width: root.activeTab === 5 ? 1 : 0
-                            border.color: Theme.borderStrong
-
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 6
-                                AppIcon {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
-                                    name: "fa5s.sync-alt"
-                                    size: 11
-                                    color: root.activeTab === 5 ? Theme.accentText : Theme.textSecondary
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "Güncellemeler"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSm
-                                    font.weight: root.activeTab === 5 ? Font.DemiBold : Font.Normal
-                                    color: root.activeTab === 5 ? Theme.textPrimary : Theme.textSecondary
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.activeTab = 5
                             }
                         }
                     }
@@ -322,9 +157,15 @@ Item {
                     width: parent.width
                 }
 
+                // --- TELEGRAM PANELİ ---
+                TelegramSettingsPanel {
+                    visible: root.activeTab === 5
+                    width: parent.width
+                }
+
                 // --- GÜNCELLEMELER PANELİ ---
                 UpdateSettingsPanel {
-                    visible: root.activeTab === 5
+                    visible: root.activeTab === 6
                     width: parent.width
                 }
 
@@ -377,6 +218,12 @@ Item {
                                     color: Theme.textPrimary
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontBase
+                                    onAccepted: {
+                                        if (catNameInput.text.trim().length > 0) {
+                                            bridge.settings.createCategory(catNameInput.text.trim(), root.newCategoryColor, "")
+                                            catNameInput.text = ""
+                                        }
+                                    }
 
                                     Text {
                                         anchors.fill: parent
@@ -485,6 +332,12 @@ Item {
                                     color: Theme.textPrimary
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontBase
+                                    onAccepted: {
+                                        if (tagNameInput.text.trim().length > 0) {
+                                            bridge.settings.createTag(tagNameInput.text.trim())
+                                            tagNameInput.text = ""
+                                        }
+                                    }
 
                                     Text {
                                         anchors.fill: parent

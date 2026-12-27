@@ -6,6 +6,7 @@ Rectangle {
 
     property alias text: textInput.text
     property string placeholder: "Kaynaklarda ara (başlık, etiket, not)..."
+    readonly property bool inputFocused: textInput.activeFocus
 
     signal searchChanged(string query)
     signal searchCleared()

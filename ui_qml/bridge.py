@@ -219,9 +219,10 @@ class QmlBridge(QObject):
     # ------------------------------------------------------------------ #
 
     def run_startup_tasks(self) -> None:
-        """Pencere acildiktan sonra bir kez: PDF deposu bakimi ve sessiz guncelleme denetimi."""
+        """Pencere acildiktan sonra bir kez: PDF deposu bakimi, Telegram ve sessiz guncelleme denetimi."""
         self._ctx.pdf_library.start_maintenance()
-        # Pencere çizildikten 3 sn sonra sessiz güncelleme denetimi (testlerde ağa çıkmaz)
+        # Pencere çizildikten sonra arka plan denetimleri (testlerde ağa çıkmaz)
+        QTimer.singleShot(2500, self._settings.telegram.startupSync)
         QTimer.singleShot(3000, self._update.startupCheck)
 
     @Property(bool, notify=isDarkThemeChanged)

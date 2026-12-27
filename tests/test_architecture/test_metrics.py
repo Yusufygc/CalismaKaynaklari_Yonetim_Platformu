@@ -32,7 +32,6 @@ ALLOWED = {
     "ui_qml/export_view.py:export_view": {"cc": 11},
     "ui_qml/importers.py:PdfImporter._on_paper_found": {"cc": 12},
     "ui_qml/pdf_catalog.py:ResourceCatalog._info": {"cc": 11},
-    "utils/html_highlights.py:apply_highlights": {"cc": 11},
     "utils/url_utils.py:normalize_url": {"cc": 13},
     "utils/url_utils.py:youtube_video_id": {"cc": 12},
 }

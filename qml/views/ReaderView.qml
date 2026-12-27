@@ -167,8 +167,9 @@ Item {
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     width: {
+                        if (bridge.reader.extractionState !== "ready") return 0
                         var maxScroll = flickable.contentHeight - flickable.height
-                        if (maxScroll <= 0) return parent.width
+                        if (maxScroll <= 0) return 0
                         var ratio = Math.max(0, Math.min(1, flickable.contentY / maxScroll))
                         return parent.width * ratio
                     }
@@ -215,7 +216,7 @@ Item {
                     Text {
                         width: parent.width
                         text: root.resource && root.resource.title ? root.resource.title : ""
-                        font.family: Theme.fontFamily
+                        font.family: Theme.fontHeading
                         font.pixelSize: (root.baseFontSize + root.zoomLevel * 2) + 10
                         font.weight: Font.Bold
                         color: Theme.textPrimary
@@ -225,6 +226,7 @@ Item {
 
                     // Kaynak URL Bilgisi
                     Row {
+                        id: sourceUrlRow
                         spacing: 8
                         visible: Boolean(root.resource && root.resource.url)
 
@@ -244,9 +246,18 @@ Item {
                             }
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSm
+                            font.underline: sourceUrlMouse.containsMouse
                             color: Theme.accentText
                             elide: Text.ElideRight
                             width: Math.min(implicitWidth, 680)
+
+                            MouseArea {
+                                id: sourceUrlMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: if (root.resource && root.resource.url) bridge.reader.openResourceUrl(root.resource.url)
+                            }
                         }
                     }
 
@@ -332,7 +343,7 @@ Item {
                             }
                             AppButton {
                                 objectName: "attachPdfButton"
-                                text: "PDF Bağla"
+                                text: "PDF bağla"
                                 iconName: "fa5s.paperclip"
                                 variant: statusPanel.phase === "noOpenAccess" ? "primary" : "secondary"
                                 onClicked: readerAttachPdfDialog.open()
@@ -486,27 +497,66 @@ Item {
         }
     }
 
-    // Kelime Havuzuna Ekleme Mini Popover/Dialog
-    Dialog {
+    // Kelime Havuzuna Ekleme Temalı Popover
+    Popup {
         id: vocabModal
+        objectName: "vocabModal"
         property string word: ""
         property string contextSentence: ""
-        anchors.centerIn: parent
-        width: 380
-        title: "Kelime Havuzuna Ekle"
-        modal: true
-        standardButtons: Dialog.Ok | Dialog.Cancel
 
-        Column {
+        anchors.centerIn: Overlay.overlay
+        width: 400
+        padding: 20
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        Overlay.modal: Rectangle { color: Theme.overlayBg }
+
+        background: Rectangle {
+            color: Theme.popoverBg
+            radius: Theme.radiusMd
+            border.width: 1
+            border.color: Theme.borderStrong
+        }
+
+        onOpened: {
+            translationInput.text = ""
+            translationInput.forceActiveFocus()
+        }
+
+        function saveWord() {
+            const meaning = translationInput.text.trim()
+            if (root.resource && meaning) {
+                bridge.annotations.addVocabulary(root.resource.id, vocabModal.word, meaning, vocabModal.contextSentence)
+                translationInput.text = ""
+                vocabModal.contextSentence = ""
+                textContent.deselect()
+                vocabModal.close()
+            }
+        }
+
+        contentItem: Column {
             spacing: 12
-            width: parent.width
 
             Text {
-                text: "Kelime: " + vocabModal.word
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontBase
+                text: "Kelime Havuzuna Ekle"
+                font.family: Theme.fontHeading
+                font.pixelSize: Theme.fontMd
                 font.weight: Font.Bold
                 color: Theme.textPrimary
+            }
+
+            Text {
+                width: parent.width
+                text: vocabModal.word
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                font.family: Theme.fontReading
+                font.pixelSize: Theme.fontBase
+                font.italic: true
+                color: Theme.accentText
             }
 
             Rectangle {
@@ -515,21 +565,26 @@ Item {
                 radius: Theme.radiusSm
                 color: Theme.bgSurface
                 border.width: 1
-                border.color: Theme.borderSubtle
+                border.color: translationInput.activeFocus ? Theme.borderFocus : Theme.borderSubtle
 
                 TextInput {
                     id: translationInput
+                    objectName: "vocabTranslationInput"
                     anchors.fill: parent
-                    anchors.margins: 8
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
                     verticalAlignment: TextInput.AlignVCenter
                     color: Theme.textPrimary
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBase
+                    clip: true
+                    onAccepted: vocabModal.saveWord()
+                    Keys.onShortcutOverride: (event) => event.accepted = (event.key === Qt.Key_Escape)
 
                     Text {
                         anchors.fill: parent
                         verticalAlignment: Text.AlignVCenter
-                        text: "Türkçe anlamını girin..."
+                        text: "Türkçe anlamını gir..."
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontBase
                         color: Theme.textMuted
@@ -537,14 +592,24 @@ Item {
                     }
                 }
             }
-        }
 
-        onAccepted: {
-            if (root.resource && translationInput.text.trim()) {
-                bridge.annotations.addVocabulary(root.resource.id, vocabModal.word, translationInput.text.trim(), vocabModal.contextSentence)
-                translationInput.text = ""
-                vocabModal.contextSentence = ""
-                textContent.deselect()
+            Row {
+                anchors.right: parent.right
+                spacing: 8
+
+                AppButton {
+                    text: "Vazgeç"
+                    variant: "ghost"
+                    onClicked: vocabModal.close()
+                }
+
+                AppButton {
+                    objectName: "vocabSaveButton"
+                    text: "Kaydet"
+                    variant: "primary"
+                    enabledState: translationInput.text.trim().length > 0
+                    onClicked: vocabModal.saveWord()
+                }
             }
         }
     }

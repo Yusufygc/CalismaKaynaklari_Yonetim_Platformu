@@ -163,7 +163,7 @@ def test_the_library_search_box_is_debounced_and_has_a_pdf_content_toggle(bridge
     click(qapp, window, toggle)
     assert bridge.library.searchInContent is True
 
-    bar = find_item(window, lambda i: i.property("placeholder") == "Kaynaklarda ara (başlık, not veya URL)...")
+    bar = find_item(window, lambda i: i.property("placeholder") == "Başlık, not veya URL ara...")
     bar.setProperty("text", "papatya")
     assert bridge.library.resourcesModel.rowCount() == 1 and bridge.library.filters["keyword"] == ""  # duraklayana dek suzulmedi
     wait_until(lambda: bridge.library.filters["keyword"] == "papatya")

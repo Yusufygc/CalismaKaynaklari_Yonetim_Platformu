@@ -9,6 +9,7 @@ Rectangle {
     property string activeNav: bridge.currentView
     property string activeStatusFilter: "ALL"
     property bool isFavoriteFilter: false
+    readonly property int headerHeight: 64
 
     signal navSelected(string viewName)
     signal statusFilterSelected(string statusName)
@@ -29,7 +30,7 @@ Rectangle {
         // 1. Logo & Başlık Barı
         Item {
             width: parent.width
-            height: 56
+            height: root.headerHeight
 
             Row {
                 anchors.left: parent.left
@@ -123,15 +124,19 @@ Rectangle {
         // 2. Navigasyon Listesi
         Flickable {
             width: parent.width
-            height: parent.height - 56 - 44 - 54 - (root.isCollapsed ? 36 : 0)
-            contentHeight: navColumn.implicitHeight + 20
+            height: parent.height - root.headerHeight - 44 - 54 - (root.isCollapsed ? 36 : 0)
+            contentHeight: navColumn.implicitHeight + 12
             clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
             Column {
                 id: navColumn
                 width: parent.width
                 padding: 8
-                spacing: 4
+                topPadding: 4
+                bottomPadding: 4
+                spacing: 2
 
                 // Bölüm: Görünümler
                 Text {
@@ -143,8 +148,8 @@ Rectangle {
                     color: Theme.textMuted
                     anchors.left: parent.left
                     anchors.leftMargin: 8
-                    topPadding: 6
-                    bottomPadding: 4
+                    topPadding: 4
+                    bottomPadding: 2
                 }
 
                 // Nav: Vitrin / Makale Kütüphanesi
@@ -208,7 +213,7 @@ Rectangle {
                 // Ayraç
                 Item {
                     width: parent.width
-                    height: 16
+                    height: 10
                     Rectangle {
                         anchors.centerIn: parent
                         width: parent.width - 16
@@ -227,8 +232,8 @@ Rectangle {
                     color: Theme.textMuted
                     anchors.left: parent.left
                     anchors.leftMargin: 8
-                    topPadding: 6
-                    bottomPadding: 4
+                    topPadding: 2
+                    bottomPadding: 2
                 }
 
                 SidebarItem {
@@ -302,7 +307,7 @@ Rectangle {
                 // Ayraç
                 Item {
                     width: parent.width
-                    height: 16
+                    height: 10
                     Rectangle {
                         anchors.centerIn: parent
                         width: parent.width - 16
@@ -395,7 +400,7 @@ Rectangle {
         signal clicked()
 
         width: parent.width - 16
-        height: 34
+        height: 31
         anchors.horizontalCenter: parent.horizontalCenter
         radius: Theme.radiusSm
 

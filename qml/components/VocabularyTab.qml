@@ -72,16 +72,34 @@ Item {
                     }
                 }
 
-                // Anlamı (Çeviri)
-                Text {
-                    width: parent.width - 320
+                // Anlamı (Çeviri) ve bağlam cümlesi
+                Column {
+                    width: parent.width - 216
                     anchors.verticalCenter: parent.verticalCenter
-                    text: modelData.translation
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBase
-                    font.weight: Font.Medium
-                    color: Theme.textSecondary
-                    wrapMode: Text.Wrap
+                    spacing: 4
+
+                    Text {
+                        width: parent.width
+                        text: modelData.translation
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontBase
+                        font.weight: Font.Medium
+                        color: Theme.textSecondary
+                        wrapMode: Text.Wrap
+                    }
+
+                    Text {
+                        width: parent.width
+                        visible: Boolean(modelData.context_sentence || modelData.context)
+                        text: "“" + (modelData.context_sentence || modelData.context || "") + "”"
+                        font.family: Theme.fontReading
+                        font.pixelSize: Theme.fontXs
+                        font.italic: true
+                        color: Theme.textMuted
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
                 }
 
             }

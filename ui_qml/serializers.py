@@ -155,7 +155,7 @@ def _display_fields(resource: "Resource") -> dict:
     }
 
 
-def _core_fields(resource: "Resource") -> dict:
+def _core_fields(resource: "Resource", *, include_full_text: bool = True) -> dict:
     return {
         "id": resource.id,
         "title": resource.title or "",
@@ -165,7 +165,7 @@ def _core_fields(resource: "Resource") -> dict:
         "isPinned": bool(resource.is_pinned),
         "isFavorite": bool(resource.is_favorite),
         "content": resource.content or "",
-        "fullText": resource.full_text or "",
+        "fullText": (resource.full_text or "") if include_full_text else "",
         "readingMinutes": resource.reading_minutes or 0,
         "isVideo": is_video_url(resource.url),
         "createdAt": format_local_datetime(resource.created_at),
@@ -185,10 +185,15 @@ def _relation_fields(resource: "Resource") -> dict:
 
 
 def serialize_resource(
-    resource: "Resource", *, pdf_data: ResourceAnnotations | None, pdf_file_url: str, pdf_state: str
+    resource: "Resource",
+    *,
+    pdf_data: ResourceAnnotations | None,
+    pdf_file_url: str,
+    pdf_state: str,
+    include_full_text: bool = True,
 ) -> dict:
     return {
-        **_core_fields(resource),
+        **_core_fields(resource, include_full_text=include_full_text),
         **_relation_fields(resource),
         **_annotation_fields(resource, pdf_data),
         "pdfFileUrl": pdf_file_url,
@@ -208,13 +213,14 @@ class ResourceSerializer:
         self._pdf_files = pdf_files
         self._pdf_library = pdf_library
 
-    def serialize(self, resource: "Resource") -> dict:
+    def serialize(self, resource: "Resource", *, include_full_text: bool = True) -> dict:
         pdf_file_url = self._pdf_files.pdf_file_url(resource)
         return serialize_resource(
             resource,
             pdf_data=self._pdf_library.annotations_of(resource.id),
             pdf_file_url=pdf_file_url or "",
             pdf_state=self._pdf_files.state(resource, pdf_file_url),
+            include_full_text=include_full_text,
         )
 
 

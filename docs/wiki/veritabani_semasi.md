@@ -57,7 +57,7 @@
 | Alan | Tip | Not |
 |------|-----|-----|
 | id | Integer PK | |
-| resource_id | FK | `resources.id`, `ondelete=CASCADE` |
+| resource_id | FK | `resources.id`, `ondelete=CASCADE`, **indexed** (`a8d4e9c3f210`) |
 | content | Text | Required |
 | page_number | Integer | Nullable — HTML-makale highlight'larında hep null; native PDF highlight'larında (2026-09-29) sayfa indeksi dolu |
 | color | String | Nullable — kullanıcı seçim toolbar'ında `Theme.highlightPalette`/`Colors.HIGHLIGHT_PALETTE`'ten renk seçer; boşsa (legacy kayıt) tema varsayılanı kullanılır. PDF'te reader-içi renk degistirme de var (`updateHighlightColor`) |
@@ -72,7 +72,7 @@ Repo/servis: `repositories/highlight_repo.py::HighlightRepository`, `services/hi
 | Alan | Tip | Not |
 |------|-----|-----|
 | id | Integer PK | |
-| resource_id | FK | `resources.id`, `ondelete=CASCADE` |
+| resource_id | FK | `resources.id`, `ondelete=CASCADE`, **indexed** (`a8d4e9c3f210`) |
 | word | String | Required |
 | translation | String | Required |
 | context_sentence | Text | Nullable — bu turda doldurulmuyor (secili kelime + ceviri yeterli) |

@@ -44,9 +44,17 @@ class ResourceFormHandler:
             payload["extra_metadata"] = {"workspace": WORKSPACE_ACADEMIC}
         return payload
 
+    def find_duplicate_title(self, url: str, exclude_id: int = 0) -> str:
+        """Ayni adrese sahip baska bir kaynagin basligi (bellek ici indeksten O(1)); yoksa bos dizge."""
+        hit = self._ctx.library_index.get().find_url(url, exclude_id)
+        return hit[1] if hit else ""
+
     def find_duplicate(self, url: str, exclude_id: int = 0) -> Resource | None:
         """Ayni adrese (bkz. `normalize_url`) sahip baska bir kaynak; yoksa None."""
-        return self._ctx.controllers.resources.find_by_url(url, exclude_id)
+        hit = self._ctx.library_index.get().find_url(url, exclude_id)
+        if hit is None:
+            return None
+        return self._ctx.controllers.resources.get_resource(hit[0])
 
     def _tag_names(self, data: dict) -> list[str]:
         if "tag_names" in data:

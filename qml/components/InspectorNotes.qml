@@ -2,11 +2,13 @@ import QtQuick
 import QtQuick.Controls
 import "../theme"
 
-// Kişisel (Markdown) notlar alanı ve "Notu Kaydet". Genişliği kullanıldığı yerde verilir.
+// Kişisel (Markdown) notlar alanı ve değişiklik-duyarlı "Notu Kaydet". Genişliği kullanıldığı yerde verilir.
 Column {
     id: root
 
     property var resource
+    readonly property string savedText: root.resource && root.resource.content ? root.resource.content : ""
+    readonly property bool isDirty: notesArea.text !== savedText
 
     spacing: 8
 
@@ -22,6 +24,7 @@ Column {
             font.family: Theme.fontFamily
             font.pixelSize: 10
             font.weight: Font.Bold
+            font.letterSpacing: 0.6
             color: Theme.textMuted
         }
 
@@ -31,7 +34,8 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             text: "Notu Kaydet"
             iconName: "fa5s.check"
-            variant: "subtle"
+            variant: root.isDirty ? "primary" : "ghost"
+            opacity: root.isDirty ? 1.0 : 0.65
             implicitHeight: 26
             onClicked: {
                 if (root.resource) {
@@ -43,7 +47,7 @@ Column {
 
     Rectangle {
         width: parent.width
-        height: 180
+        height: 196
         radius: Theme.radiusSm
         color: Theme.bgSurface
         border.width: 1
@@ -51,7 +55,7 @@ Column {
 
         Flickable {
             anchors.fill: parent
-            anchors.margins: 10
+            anchors.margins: 12
             contentWidth: width
             contentHeight: notesArea.implicitHeight
             clip: true
@@ -59,7 +63,7 @@ Column {
             TextArea.flickable: TextArea {
                 id: notesArea
                 width: parent.width
-                text: root.resource && root.resource.content ? root.resource.content : ""
+                text: root.savedText
                 placeholderText: "Markdown notlarını buraya yaz..."
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBase

@@ -110,6 +110,7 @@ Column {
                                 implicitWidth: 28
                                 implicitHeight: 28
                                 tooltip: "Yukarı taşı"
+                                enabledState: columnRow.index > 0
                                 opacity: columnRow.index > 0 ? 1 : 0.3
                                 onClicked: bridge.synthesis.moveColumn(columnRow.modelData.key, -1)
                             }
@@ -121,6 +122,7 @@ Column {
                                 implicitWidth: 28
                                 implicitHeight: 28
                                 tooltip: "Aşağı taşı"
+                                enabledState: columnRow.index < bridge.synthesis.columnSettings.length - 1
                                 opacity: columnRow.index < bridge.synthesis.columnSettings.length - 1 ? 1 : 0.3
                                 onClicked: bridge.synthesis.moveColumn(columnRow.modelData.key, 1)
                             }

@@ -69,7 +69,7 @@ Item {
             text: triage.done
                   ? "Ayıklama tamamlandı"
                   : triage.groupName + " · " + triage.groupPosition + "/" + triage.groupSize
-                    + "   (toplam " + (triage.position + 1) + "/" + triage.total + ")"
+                    + (triage.total > triage.groupSize ? " · toplam " + (triage.position + 1) + "/" + triage.total : "")
         }
 
         AppButton {
@@ -82,6 +82,7 @@ Item {
         AppButton {
             text: "Bitir"
             variant: "secondary"
+            visible: !triage.done
             onClicked: root.close()
         }
     }
@@ -91,7 +92,7 @@ Item {
         id: cardBox
         visible: !triage.done
         anchors.top: header.bottom
-        anchors.topMargin: 24
+        anchors.topMargin: Math.max(24, Math.floor((root.height - header.y - header.height - 24 - height - 20 - decisions.height) / 2))
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width - 40, 760)
         // Uzun kartta karar dugmeleri ekran disina tasmasin: kalan alana sigdir, icerik kirpilir.
@@ -149,6 +150,7 @@ Item {
 
             RowLayout {
                 spacing: 8
+                Layout.leftMargin: -10
                 AppButton {
                     text: "Bağlantıyı aç (O)"
                     iconName: "fa5s.external-link-alt"

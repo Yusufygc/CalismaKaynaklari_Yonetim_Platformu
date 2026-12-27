@@ -34,6 +34,7 @@ class AppStrings:
     # Bildirimler
     NOTIFICATION_NOTES_SAVED = "Notlar kaydedildi."
     NOTIFICATION_RESOURCE_DELETED = "Kaynak silindi."
+    NOTIFICATION_RESOURCES_DELETED_FMT = "{count} kaynak silindi."
     NOTIFICATION_HIGHLIGHT_SAVED = "Alıntı kaydedildi."
     NOTIFICATION_HIGHLIGHT_DELETED = "Alıntı silindi."
     NOTIFICATION_HIGHLIGHTS_DELETED_FMT = "{count} alıntı silindi."

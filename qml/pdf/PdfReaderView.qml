@@ -215,6 +215,18 @@ Item {
                     onTriggered: root.sendCmd("search", { query: searchInput.text })
                 }
 
+                Text {
+                    objectName: "pdfSearchCount"
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: searchInput.text.trim().length > 0
+                    text: (root.webMetrics.searchTotal || 0) > 0
+                          ? (((root.webMetrics.searchActive >= 0 ? root.webMetrics.searchActive : 0) + 1) + " / " + root.webMetrics.searchTotal)
+                          : "Sonuç yok"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontXs
+                    color: (root.webMetrics.searchTotal || 0) > 0 ? Theme.textSecondary : Theme.dangerText
+                }
+
                 AppIconButton { iconName: "fa5s.chevron-up"; iconSize: 11; tooltip: "Önceki"; onClicked: root.sendCmd("searchPrev", ({})) }
                 AppIconButton { iconName: "fa5s.chevron-down"; iconSize: 11; tooltip: "Sonraki"; onClicked: root.sendCmd("searchNext", ({})) }
                 AppIconButton { iconName: "fa5s.times"; iconSize: 11; tooltip: "Kapat"; onClicked: root.closeSearch() }

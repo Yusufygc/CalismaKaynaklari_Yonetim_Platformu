@@ -33,7 +33,7 @@ Item {
             return duplicate !== "" ? "Bu bağlantı zaten kayıtlı: " + duplicate : ""
         }
         if (root.isAcademicId) return ""
-        return "Adres http:// ya da https:// ile başlamalı (ya da DOI / arXiv / ISBN girin)."
+        return "Adres http:// ya da https:// ile başlamalı (ya da DOI / arXiv / ISBN gir)."
     }
 
     signal closed()
@@ -292,7 +292,7 @@ Item {
                         Text {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
-                            text: "Kaynak başlığı girin..."
+                            text: bridge.workspace.isAcademic ? "Makale başlığı gir..." : "Kaynak başlığı gir..."
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontBase
                             color: Theme.textMuted
@@ -385,19 +385,57 @@ Item {
                 }
             }
 
-            // 4. Butonlar (Vazgeç & Kaydet) - ortalanmış
+            // 3b. Etiketler (varsa)
+            Column {
+                visible: bridge.settings.tags.length > 0
+                width: parent.width - 48
+                spacing: 6
+
+                Text {
+                    text: "ETİKETLER"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 10
+                    font.weight: Font.Bold
+                    color: Theme.textMuted
+                }
+
+                Flow {
+                    width: parent.width
+                    spacing: 6
+
+                    Repeater {
+                        model: bridge.settings.tags
+
+                        delegate: AppFilterChip {
+                            required property var modelData
+                            objectName: "formTagChip"
+                            text: "#" + modelData.name
+                            isSelected: root.selectedTagIds.indexOf(modelData.id) !== -1
+                            onClicked: {
+                                const next = root.selectedTagIds.slice()
+                                const idx = next.indexOf(modelData.id)
+                                if (idx >= 0) next.splice(idx, 1)
+                                else next.push(modelData.id)
+                                root.selectedTagIds = next
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Butonlar (Vazgeç & Kaydet) - sağa hizalı
             Item {
                 width: parent.width - 48
                 height: actionButtonsRow.implicitHeight
 
                 Row {
                     id: actionButtonsRow
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 10
+                    anchors.right: parent.right
+                    spacing: 8
 
                     AppButton {
                         text: "Vazgeç"
-                        variant: "danger"
+                        variant: "ghost"
                         onClicked: root.closeModal()
                     }
 

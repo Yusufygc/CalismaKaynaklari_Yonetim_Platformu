@@ -73,7 +73,7 @@ Item {
                     Text {
                         anchors.fill: parent
                         verticalAlignment: Text.AlignVCenter
-                        text: "Bir konu ara (örn. transformer neural network)..."
+                        text: "Konu ara (ör. transformer)..."
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontBase
                         color: Theme.textMuted

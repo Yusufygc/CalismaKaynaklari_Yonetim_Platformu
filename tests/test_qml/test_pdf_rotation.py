@@ -22,9 +22,10 @@ class _FakeJob(QObject):
     def requestUrl(self) -> QUrl:
         return self._url
 
-    def reply(self, content_type, buf) -> None:
+    def reply(self, content_type, device) -> None:
         self.content_type = bytes(content_type)
-        self.data = bytes(buf.data())
+        self.data = bytes(device.readAll())
+        device.close()
 
     def fail(self, error) -> None:
         self.error = error

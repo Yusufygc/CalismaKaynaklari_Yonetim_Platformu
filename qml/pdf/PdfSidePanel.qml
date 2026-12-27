@@ -252,56 +252,89 @@ Rectangle {
                     }
                 }
 
-                Flow {
-                    id: labelChips
+                Column {
+                    id: chipRows
                     anchors.top: noteSearchBox.bottom
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    anchors.margins: 8
+                    anchors.topMargin: 8
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
                     spacing: 5
 
-                    AppFilterChip {
-                        text: "Tümü"
-                        isSelected: root.labelFilter === ""
-                        onClicked: root.labelFilter = ""
-                    }
+                    Flickable {
+                        width: parent.width
+                        height: labelChips.implicitHeight
+                        contentWidth: labelChips.implicitWidth
+                        contentHeight: height
+                        flickableDirection: Flickable.HorizontalFlick
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
 
-                    Repeater {
-                        model: bridge.pdf.labels
-                        AppFilterChip {
-                            required property var modelData
-                            text: modelData.name
-                            dotColor: modelData.color
-                            isSelected: root.labelFilter === modelData.key
-                            onClicked: root.labelFilter = (root.labelFilter === modelData.key ? "" : modelData.key)
+                        Row {
+                            id: labelChips
+                            spacing: 5
+
+                            AppFilterChip {
+                                text: "Tümü"
+                                isSelected: root.labelFilter === ""
+                                onClicked: root.labelFilter = ""
+                            }
+
+                            Repeater {
+                                model: bridge.pdf.labels
+                                AppFilterChip {
+                                    required property var modelData
+                                    text: modelData.name
+                                    dotColor: modelData.color
+                                    isSelected: root.labelFilter === modelData.key
+                                    onClicked: root.labelFilter = (root.labelFilter === modelData.key ? "" : modelData.key)
+                                }
+                            }
                         }
                     }
 
-                    AppFilterChip {
-                        objectName: "orphanFilterChip"
-                        visible: bridge.pdf.orphanCount > 0
-                        text: "Yetim (" + bridge.pdf.orphanCount + ")"
-                        dotColor: Theme.danger
-                        isSelected: root.orphanFilter
-                        onClicked: root.orphanFilter = !root.orphanFilter
-                    }
+                    Flickable {
+                        width: parent.width
+                        height: tagChips.implicitHeight
+                        visible: bridge.pdf.orphanCount > 0 || bridge.pdf.tags.length > 0
+                        contentWidth: tagChips.implicitWidth
+                        contentHeight: height
+                        flickableDirection: Flickable.HorizontalFlick
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
 
-                    Repeater {
-                        model: bridge.pdf.tags
-                        AppFilterChip {
-                            required property var modelData
-                            objectName: "tagFilterChip"
-                            text: "#" + modelData.name + " (" + modelData.count + ")"
-                            isSelected: root.tagFilter === modelData.name
-                            onClicked: root.tagFilter = (root.tagFilter === modelData.name ? "" : modelData.name)
+                        Row {
+                            id: tagChips
+                            spacing: 5
+
+                            AppFilterChip {
+                                objectName: "orphanFilterChip"
+                                visible: bridge.pdf.orphanCount > 0
+                                text: "Yetim (" + bridge.pdf.orphanCount + ")"
+                                dotColor: Theme.danger
+                                isSelected: root.orphanFilter
+                                onClicked: root.orphanFilter = !root.orphanFilter
+                            }
+
+                            Repeater {
+                                model: bridge.pdf.tags
+                                AppFilterChip {
+                                    required property var modelData
+                                    objectName: "tagFilterChip"
+                                    text: "#" + modelData.name + " (" + modelData.count + ")"
+                                    isSelected: root.tagFilter === modelData.name
+                                    onClicked: root.tagFilter = (root.tagFilter === modelData.name ? "" : modelData.name)
+                                }
+                            }
                         }
                     }
                 }
 
                 ListView {
                     id: notesList
-                    anchors.top: labelChips.bottom
-                    anchors.topMargin: 6
+                    anchors.top: chipRows.bottom
+                    anchors.topMargin: 8
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom

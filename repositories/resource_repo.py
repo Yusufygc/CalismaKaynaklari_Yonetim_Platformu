@@ -112,3 +112,16 @@ class ResourceRepository(BaseRepository[Resource]):
         rows = _default_order(  # kopya adreste eski yol gibi sabitli/en yeni once
             self._session.query(Resource.id, Resource.url).filter(Resource.url.isnot(None), Resource.url != ""))
         return [(rid, url) for rid, url in rows.all()]
+
+    def stats_rows(self) -> list[tuple]:
+        """Kenar cubugu sayaclari icin hafif sutun projeksiyonu (iliski/icerik yuklenmez)."""
+        return list(
+            self._session.query(
+                Resource.id,
+                Resource.status,
+                Resource.is_favorite,
+                Resource.url,
+                Resource.extra_metadata,
+                Resource.category_id,
+            ).all()
+        )

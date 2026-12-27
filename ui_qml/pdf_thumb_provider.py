@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+import threading
 from typing import TYPE_CHECKING
 
 import pypdfium2 as pdfium
@@ -51,6 +52,7 @@ class PdfThumbImageProvider(QQuickImageProvider):
     def __init__(self, pdf_paths: "PdfPathRegistry") -> None:
         super().__init__(QQuickImageProvider.ImageType.Image)
         self._paths = pdf_paths
+        self._lock = threading.Lock()
         self._cache: OrderedDict[tuple[int, int, int], QImage] = OrderedDict()
 
     def requestImage(self, image_id: str, size: QSize, requested_size: QSize) -> QImage:
@@ -60,10 +62,11 @@ class PdfThumbImageProvider(QQuickImageProvider):
         doc_id, page_index = int(parts[0]), int(parts[1])
         width = requested_size.width() if requested_size.width() > 0 else _DEFAULT_WIDTH
         key = (doc_id, page_index, width)
-        cached = self._cache.get(key)
-        if cached is not None:
-            self._cache.move_to_end(key)
-            return cached
+        with self._lock:
+            cached = self._cache.get(key)
+            if cached is not None:
+                self._cache.move_to_end(key)
+                return cached
         path = self._paths.get(doc_id)
         if path is None:
             return QImage()
@@ -73,7 +76,9 @@ class PdfThumbImageProvider(QQuickImageProvider):
             log.warning("PDF kucuk resim olusturulamadi (doc=%d, sayfa=%d): %s", doc_id, page_index, exc)
             return QImage()
         if not image.isNull():
-            self._cache[key] = image
-            if len(self._cache) > _MAX_CACHE:
-                self._cache.popitem(last=False)
+            with self._lock:
+                self._cache[key] = image
+                self._cache.move_to_end(key)
+                if len(self._cache) > _MAX_CACHE:
+                    self._cache.popitem(last=False)
         return image

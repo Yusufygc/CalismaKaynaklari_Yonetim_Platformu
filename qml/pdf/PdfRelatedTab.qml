@@ -85,5 +85,23 @@ Item {
                 onSaveRequested: bridge.market.saveMarketResult(modelData)
             }
         }
+
+        Text {
+            anchors.centerIn: relatedList
+            width: parent.width - 28
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            visible: relatedList.count === 0
+            text: root.current.loading
+                  ? "Yükleniyor..."
+                  : (root.current.error
+                     ? root.current.error
+                     : (root.relatedKind === "references"
+                        ? "Bu makale için referans kaydı bulunamadı."
+                        : "Bu makaleye atıf yapan çalışma bulunamadı."))
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSm
+            color: root.current.error ? Theme.dangerText : Theme.textMuted
+        }
     }
 }

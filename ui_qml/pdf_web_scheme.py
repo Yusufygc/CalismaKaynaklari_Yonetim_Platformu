@@ -1,7 +1,7 @@
 """PDF.js okuyucu icin `pkm-pdf://` ozel URL sema isleyicisi ve bellek ici WebEngine profili.
 
 `pkm-pdf://viewer/<dosya>` -> `assets/pdfviewer/` (ve `qwebchannel.js` -> Qt dahili kaynagi)
-`pkm-pdf://doc/<id>.pdf` -> `pdfkit` deposundaki PDF baytlari (Windows dosya kilidi birakmaz)."""
+`pkm-pdf://doc/<id>.pdf` -> `pdfkit` deposundaki PDF dosyasi (`QFile` akisi ile)."""
 from __future__ import annotations
 
 import mimetypes
@@ -70,6 +70,16 @@ def _reply_bytes(job: QWebEngineUrlRequestJob, content_type: bytes, data: bytes)
     job.reply(content_type, buf)
 
 
+def _reply_file(job: QWebEngineUrlRequestJob, content_type: bytes, path: Path) -> bool:
+    """Dosyayi Python bellegine kopyalamadan dogrudan `QFile` akisi olarak sunar."""
+    qfile = QFile(str(path), job)  # ebeveyn job: yanit bitince otomatik kapanir ve silinir
+    if not qfile.open(QIODevice.OpenModeFlag.ReadOnly):
+        qfile.deleteLater()
+        return False
+    job.reply(content_type, qfile)
+    return True
+
+
 def _read_qwebchannel() -> bytes | None:
     qfile = QFile(":/qtwebchannel/qwebchannel.js")
     if not qfile.open(QIODevice.OpenModeFlag.ReadOnly):
@@ -127,12 +137,8 @@ class PdfSchemeHandler(QWebEngineUrlSchemeHandler):
         if self._viewer_root not in candidate.parents or not candidate.is_file():
             job.fail(QWebEngineUrlRequestJob.Error.UrlNotFound)
             return
-        try:
-            data = candidate.read_bytes()
-        except OSError:
+        if not _reply_file(job, _mime_for(candidate.name), candidate):
             job.fail(QWebEngineUrlRequestJob.Error.RequestFailed)
-            return
-        _reply_bytes(job, _mime_for(candidate.name), data)
 
     def _serve_document(self, job: QWebEngineUrlRequestJob, rel: str) -> None:
         stem = rel[:-4] if rel.lower().endswith(".pdf") else rel
@@ -143,19 +149,16 @@ class PdfSchemeHandler(QWebEngineUrlSchemeHandler):
         if path is None:
             job.fail(QWebEngineUrlRequestJob.Error.UrlNotFound)
             return
-        try:
-            data = path.read_bytes()
-        except OSError as exc:
-            log.warning("PDF baytlari okunamadi: %s - %s", path, exc)
+        if not _reply_file(job, b"application/pdf", path):
+            log.warning("PDF dosyasi acilamadi: %s", path)
             job.fail(QWebEngineUrlRequestJob.Error.RequestFailed)
-            return
-        _reply_bytes(job, b"application/pdf", data)
 
 
 def create_pdf_web_profile(pdf_paths: PdfPathRegistry, parent: QObject | None = None) -> QQuickWebEngineProfile:
-    """Off-the-record (disk cerezi/gecmisi tutmayan) izole QML PDF okuyucu profili."""
-    profile = QQuickWebEngineProfile(parent)
-    profile.setOffTheRecord(True)
-    handler = PdfSchemeHandler(pdf_paths, profile)
-    profile.installUrlSchemeHandler(PDF_SCHEME.encode("ascii"), handler)
+    """Varsayilan off-the-record QML profiline `pkm-pdf://` isleyicisini kurar (Qt 6.9+ uyarisiz)."""
+    profile = QQuickWebEngineProfile.defaultProfile()
+    scheme = PDF_SCHEME.encode("ascii")
+    profile.removeUrlScheme(scheme)
+    handler = PdfSchemeHandler(pdf_paths, parent or profile)
+    profile.installUrlSchemeHandler(scheme, handler)
     return profile

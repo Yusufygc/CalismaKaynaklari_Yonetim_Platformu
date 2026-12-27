@@ -67,3 +67,19 @@ def test_an_already_painted_region_is_a_barrier_so_the_next_match_is_painted():
 
     assert result.count(YELLOW) == 1 and result.count("#22C55E") == 1  # ikincisi ikinci gecisi boyar
     assert result.index(YELLOW) < result.index("#22C55E")
+
+
+def test_long_html_with_many_highlights_keeps_visible_text_and_order():
+    paragraphs = [f"<p>Paragraf {i}: <b>anahtar-{i}</b> ve ortak ifade burada gecer.</p>" for i in range(120)]
+    html = "".join(paragraphs)
+    highlights = [
+        {"content": f"anahtar-{i}", "color": YELLOW if i % 2 == 0 else "#22C55E"}
+        for i in range(0, 120, 3)
+    ]
+    highlights += [{"content": "ortak ifade", "color": "#06B6D4"} for _ in range(5)]
+
+    result = apply_highlights(html, highlights)
+
+    assert result.count("#06B6D4") == 5
+    assert result.count(YELLOW) == 20 and result.count("#22C55E") == 20
+    assert "".join(p for p in re.split(r"<[^>]*>", result)) == "".join(p for p in re.split(r"<[^>]*>", html))

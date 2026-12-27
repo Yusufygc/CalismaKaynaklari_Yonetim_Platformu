@@ -55,6 +55,11 @@ class TagService:
     def get_all(self) -> list[Tag]:
         return self._repo.get_all()
 
+    def get_all_with_counts(self) -> list[tuple[Tag, int]]:
+        """Tum etiketler ve kaynak sayilari (N+1 yerine 2 sorgu)."""
+        counts = self._repo.resource_counts()
+        return [(tag, counts.get(tag.id, 0)) for tag in self._repo.get_all()]
+
     def delete_tag(self, tag_id: int) -> None:
         try:
             deleted = self._repo.delete(tag_id)

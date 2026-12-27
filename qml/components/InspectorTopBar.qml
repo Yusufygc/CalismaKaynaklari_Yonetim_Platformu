@@ -11,7 +11,7 @@ Item {
     signal closeRequested()
 
     width: parent.width
-    height: 52
+    height: 48
 
     Row {
         anchors.left: parent.left
@@ -23,11 +23,13 @@ Item {
         Rectangle {
             visible: Boolean(root.resource && root.resource.url)
             implicitWidth: urlRow.implicitWidth + 16
-            implicitHeight: 28
+            implicitHeight: 26
             radius: Theme.radiusPill
-            color: Theme.bgSurface
+            color: urlMouse.containsMouse ? Theme.bgHover : Theme.bgSurface
             border.width: 1
-            border.color: Theme.borderSubtle
+            border.color: urlMouse.containsMouse ? Theme.borderStrong : Theme.borderSubtle
+
+            Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
             Row {
                 id: urlRow
@@ -52,6 +54,7 @@ Item {
             }
 
             MouseArea {
+                id: urlMouse
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor

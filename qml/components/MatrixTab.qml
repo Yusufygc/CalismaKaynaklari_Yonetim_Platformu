@@ -41,9 +41,10 @@ Item {
 
         Item {
             width: parent.width
-            height: 28
+            height: Math.max(labelFlow.implicitHeight, actionRow.implicitHeight)
 
             Flow {
+                id: labelFlow
                 anchors.left: parent.left
                 anchors.leftMargin: 24
                 anchors.right: actionRow.left

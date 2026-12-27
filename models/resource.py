@@ -106,7 +106,7 @@ class Highlight(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     resource_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("resources.id", ondelete="CASCADE"), nullable=False
+        Integer, ForeignKey("resources.id", ondelete="CASCADE"), nullable=False, index=True
     )
     content: Mapped[str] = mapped_column(Text, nullable=False)
     page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -134,7 +134,7 @@ class Vocabulary(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     resource_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("resources.id", ondelete="CASCADE"), nullable=False
+        Integer, ForeignKey("resources.id", ondelete="CASCADE"), nullable=False, index=True
     )
     word: Mapped[str] = mapped_column(String(200), nullable=False)
     translation: Mapped[str] = mapped_column(String(200), nullable=False)
