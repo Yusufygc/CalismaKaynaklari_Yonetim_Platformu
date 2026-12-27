@@ -1,13 +1,33 @@
-"""Sayfasi /Rotate ile dondurulmus PDF'lerde (taranmis/yatay belgeler) gercek fareyle secim -> alinti -> vurgu:
-Qt koordinatlari goruntulenen (dondurulmus) uzaydadir; secim, saklanan geometri ve tiklama alani ayni yerde olmali."""
+"""Dondurulmus (/Rotate 90/180/270) PDF'lerin PDF.js sema + kucuk resim destegi ve okuyucu arac komutlari."""
+import json
+
 import pytest
-from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtTest import QTest
+from PySide6.QtCore import QObject, QSize, QUrl
+from PySide6.QtTest import QSignalSpy
 
 from tests.pdf_factory import write_text_pdf
-from tests.test_qml.qml_harness import SyncThreadPool, find_named, open_window, pump, reader_document, walk
+from tests.test_qml.qml_harness import SyncThreadPool, click, find_item, find_named, open_window, pump
+from ui_qml.pdf_thumb_provider import PdfThumbImageProvider
+from ui_qml.pdf_web_scheme import PdfSchemeHandler
 
-WORD = "tilki"
+
+class _FakeJob(QObject):
+    def __init__(self, url: str) -> None:
+        super().__init__()
+        self._url = QUrl(url)
+        self.content_type = None
+        self.data = None
+        self.error = None
+
+    def requestUrl(self) -> QUrl:
+        return self._url
+
+    def reply(self, content_type, buf) -> None:
+        self.content_type = bytes(content_type)
+        self.data = bytes(buf.data())
+
+    def fail(self, error) -> None:
+        self.error = error
 
 
 @pytest.fixture(params=[90, 180, 270], ids=lambda r: f"rotate{r}")
@@ -24,81 +44,45 @@ def view(request, qapp, session, tmp_path, monkeypatch):
     resource = bridge.controllers.resources.load_resources_with_filters({})[0]
     engine, window = open_window(qapp, bridge, "showcase", width=1400, height=900)
     bridge.reader.openReader(resource.id)
-    pump(qapp, 150)
+    pump(qapp, 60)
     yield qapp, bridge, window, engine, request.param
     del engine
 
 
-def _page_origin(window, size, render_scale: float) -> tuple[float, float]:
-    """Sayfa kagidinin sahnedeki sol ust kosesi: boyutu sayfa*olcek olan gorunur ogenin `mapToScene(0, 0)`'i.
-    (Goruntuden beyaz arama, ust cubuk de beyaz oldugundan dikey konumu yanlis verebiliyor.)"""
-    wide, high = size.width() * render_scale, size.height() * render_scale
-    item = next(
-        i for i in walk(window.contentItem())
-        if i.isVisible() and abs(i.property("width") - wide) < 1 and abs(i.property("height") - high) < 1
-    )
-    origin = item.mapToScene(QPointF(0, 0))
-    return origin.x(), origin.y()
-
-
-def _drag(window, start: QPoint, end: QPoint) -> None:
-    QTest.mouseMove(window, start)
-    QTest.qWait(30)
-    QTest.mousePress(window, Qt.LeftButton, Qt.NoModifier, start)
-    QTest.qWait(30)
-    for i in range(1, 11):
-        QTest.mouseMove(window, QPoint(start.x() + (end.x() - start.x()) * i // 10, start.y() + (end.y() - start.y()) * i // 10))
-        QTest.qWait(30)
-    QTest.mouseRelease(window, Qt.LeftButton, Qt.NoModifier, end)
-    QTest.qWait(100)
-
-
-def _word_drag_points(rect, rotation: int, x_left: int, y_top: int, scale: float) -> tuple[QPoint, QPoint]:
-    """Kelimenin metin akis yonunde (sayfanin dondurulmus halinde) surukleme baslangic/bitis noktalari; her iki uc
-    kelimenin 3 pt dis tarafindadir (kelime bosluklarla cevrili): piksel yuvarlamasi kenar karakteri kacirmasin."""
-    cx, cy = rect.x() + rect.width() / 2, rect.y() + rect.height() / 2
-    pad = 3
-    spans = {
-        90: ((cx, rect.top() - pad), (cx, rect.bottom() + pad)),
-        180: ((rect.right() + pad, cy), (rect.left() - pad, cy)),
-        270: ((cx, rect.bottom() + pad), (cx, rect.top() - pad)),
-    }
-    (x0, y0), (x1, y1) = spans[rotation]
-    return (
-        QPoint(int(x_left + x0 * scale), int(y_top + y0 * scale)),
-        QPoint(int(x_left + x1 * scale), int(y_top + y1 * scale)),
-    )
-
-
-def test_drag_selection_on_a_rotated_page_saves_the_word_and_places_the_highlight_on_it(view):
+def test_rotated_pdf_is_served_and_thumbnailed_with_correct_orientation(view):
     qapp, bridge, window, engine, rotation = view
-    doc = reader_document(bridge)
-    size = doc.pagePointSize(0)
-    assert (size.width(), size.height()) == ((792.0, 612.0) if rotation in (90, 270) else (612.0, 792.0))
-    text = doc.getSelectionAtIndex(0, 0, 100000).text()
-    start = text.index(WORD)
-    rect = doc.getSelectionAtIndex(0, start, len(WORD)).boundingRectangle().normalized()  # Qt: dondurulmuste negatif boyut
-    scale = find_named(window, "pageArea").property("renderScale")
-    x_left, y_top = _page_origin(window, size, scale)
+    doc_id = bridge.pdf.currentDocument["documentId"]
 
-    _drag(window, *_word_drag_points(rect, rotation, x_left, y_top, scale))
-    toolbar = next(i for i in walk(window.contentItem()) if i.objectName() == "newHighlightToolbar" and i.isVisible())
-    dot = next(i for i in walk(toolbar) if i.objectName() == "pdfHighlightDot")  # ilk renk (Onemli)
-    scene = dot.mapToScene(QPointF(dot.width() / 2, dot.height() / 2))
-    QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, QPoint(int(scene.x()), int(scene.y())))
-    pump(qapp, 40)
+    handler = PdfSchemeHandler(bridge.ctx.pdf_paths)
+    job = _FakeJob(f"pkm-pdf://doc/{doc_id}.pdf")
+    handler.requestStarted(job)
+    assert job.error is None and job.content_type == b"application/pdf" and job.data.startswith(b"%PDF-")
 
-    (highlight,) = bridge.ctx.pdf_library.annotations().list_highlights(bridge.pdf.currentDocument["documentId"])
-    assert highlight.quote_exact.strip() == WORD and abs(highlight.segments[0].start - start) <= 1
-    bounds = bridge.pdf.annotations.data(bridge.pdf.annotations.index(0, 0), bridge.pdf.annotations.BoundingRectRole)
-    assert bounds[2] > 0 and bounds[3] > 0, "sinirlayici dikdortgen pozitif boyutlu olmali"
-    # Saklanan geometri, kelimenin goruntulenen konumuyla ayni (yarim kelime payi).
-    assert abs(bounds[0] - rect.x()) <= rect.width() and abs(bounds[1] - rect.y()) <= rect.height()
-    # Tiklama alani gercekten kelimenin ustunde.
-    hit = next(i for i in walk(window.contentItem()) if i.objectName() == "highlightHitArea" and i.isVisible())
-    center = hit.mapToScene(QPointF(hit.property("width") / 2, hit.property("height") / 2))
-    word_center_x = x_left + (rect.x() + rect.width() / 2) * scale
-    word_center_y = y_top + (rect.y() + rect.height() / 2) * scale
-    assert abs(center.x() - word_center_x) <= rect.width() * scale
-    assert abs(center.y() - word_center_y) <= rect.height() * scale
+    thumb = PdfThumbImageProvider(bridge.ctx.pdf_paths).requestImage(f"{doc_id}/0", QSize(), QSize(180, 0))
+    assert not thumb.isNull()
+    if rotation in (90, 270):
+        assert thumb.width() > thumb.height()
+    else:
+        assert thumb.height() > thumb.width()
+    assert engine.captured_warnings == []
+
+
+def test_topbar_controls_dispatch_rotate_spread_theme_and_page_commands(view):
+    qapp, bridge, window, engine, _rotation = view
+    spy = QSignalSpy(bridge.pdf.web.commandSent)
+    reader = find_named(window, "pdfReaderView")
+
+    click(qapp, window, find_item(window, lambda i: i.property("tooltip") == "90 derece döndür"))
+    click(qapp, window, find_item(window, lambda i: i.property("tooltip") == "Çift Sayfa Görünümü"))
+    click(qapp, window, find_item(window, lambda i: str(i.property("tooltip") or "").startswith("Okuma Teması:")))
+    reader.sendCmd("goToPage", {"page": 0})
+    pump(qapp, 20)
+
+    cmds = [json.loads(spy.at(i)[0]) for i in range(spy.count())]
+    assert {"cmd": "rotate"} in cmds
+    assert {"cmd": "setSpread", "mode": "odd"} in cmds
+    assert {"cmd": "setReadingTheme", "theme": "sepia"} in cmds
+    assert {"cmd": "goToPage", "page": 0} in cmds
+    assert reader.property("spreadMode") == "odd"
+    assert reader.property("readingTheme") == "sepia"
     assert engine.captured_warnings == []

@@ -135,17 +135,21 @@ def test_a_hit_opens_the_reader_with_the_word_in_the_search_bar_and_the_page_scr
     click(qapp, window, _visible(window, "hitRow")[0])
 
     def jump_applied():
-        found = find_item(window, lambda i: i.property("searchOpen") is not None and i.property("appliedJumpToken") is not None)
-        return _reader_opened(bridge) and found and found.property("appliedJumpToken") == bridge.pdf.jumpTarget.get("token")
+        reader = find_named(window, "pdfReaderView")
+        return (
+            _reader_opened(bridge)
+            and reader is not None
+            and reader.property("searchOpen") is True
+            and bridge.pdf.jumpTarget.get("find") == "ÖRNEK"
+        )
 
     wait_until(jump_applied)
     pump(qapp, 30)
 
     assert bridge.currentView == "pdfReader" and bridge.reader.currentReaderResource["id"] == resource.id
-    reader = find_item(window, lambda i: i.property("searchOpen") is not None and i.property("appliedJumpToken") is not None)
+    reader = find_named(window, "pdfReaderView")
     assert reader.property("searchOpen") is True
-    assert find_named(window, "searchInput").property("text") == "ÖRNEK"  # PDFium'un eslestirecegi ozgun yazim
-    assert reader.property("appliedJumpToken") == bridge.pdf.jumpTarget["token"]
+    assert find_named(window, "searchInput").property("text") == "ÖRNEK"  # ozgun yazim
     assert bridge.pdf.jumpTarget["y"] > 400
     assert engine.captured_warnings == []
 

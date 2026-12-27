@@ -7,7 +7,7 @@ girer: `*` eklemek asimi gizlemez. Esikler `scripts/code_metrics.py::THRESHOLDS`
 
 ALLOWED = {
     "core/net_utils.py:safe_http_get": {"params": 6},
-    "pdfkit/app/annotations.py:AnnotationService": {"methods": 26},
+    "pdfkit/app/annotations.py:AnnotationService": {"methods": 24},
     "pdfkit/app/annotations.py:AnnotationService.create_highlight": {"params": 11},
     "pdfkit/app/annotations.py:AnnotationService.create_term": {"params": 6},
     "pdfkit/app/annotations.py:AnnotationService.relink": {"params": 6},

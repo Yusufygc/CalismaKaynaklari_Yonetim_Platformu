@@ -56,6 +56,7 @@ class PdfAnnotationRow(_AnchorColumns, Base):
         Integer, ForeignKey("pdf_documents.id", ondelete="CASCADE"), nullable=False, index=True
     )
     label_key: Mapped[str] = mapped_column(String(24), nullable=False, default="general")
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, default="highlight", server_default="highlight")
     color: Mapped[str | None] = mapped_column(String(30), nullable=True)
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     tags: Mapped[list] = mapped_column(JSON, nullable=False, default=list)

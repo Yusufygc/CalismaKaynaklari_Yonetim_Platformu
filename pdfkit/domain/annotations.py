@@ -7,6 +7,12 @@ STATUS_PENDING = "pending_context"  # eski kayit: konum var, onceki/sonraki bagl
 STATUS_ORPHANED = "orphaned"  # metin bulunamadi; kullanici yeniden baglayabilir
 STATUS_UNANCHORED = "unanchored"  # konumu hic yok (eski kelimeler)
 
+# Alinti turleri
+KIND_HIGHLIGHT = "highlight"
+KIND_UNDERLINE = "underline"
+KIND_AREA = "area"
+VALID_KINDS = (KIND_HIGHLIGHT, KIND_UNDERLINE, KIND_AREA)
+
 Polygon = list[tuple[float, float]]
 
 
@@ -44,6 +50,7 @@ class Annotation:
     created_at: datetime | None = None
     updated_at: datetime | None = None
     legacy_id: int | None = None
+    kind: str = KIND_HIGHLIGHT
 
     @property
     def page(self) -> int | None:

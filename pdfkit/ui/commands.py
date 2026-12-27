@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 from core.logger import log
 from pdfkit.domain.anchoring import context_around
-from pdfkit.domain.annotations import Segment
+from pdfkit.domain.annotations import KIND_HIGHLIGHT, VALID_KINDS, Segment
 from pdfkit.domain.errors import PdfkitError
 from pdfkit.domain.sentences import extract_sentence
 from pdfkit.domain.text import sanitize_text
@@ -12,6 +12,121 @@ from pdfkit.ui.pdf_text import current_engine_fp, segment_from_selection
 from pdfkit.ui.session import DocumentSession
 
 _CONTEXT_STORED = 128  # veritabaninda tutulan onceki/sonraki baglam uzunlugu
+_PDFJS_ENGINE_FP = "pdfjs"
+
+
+def _clean_polygon(raw_poly) -> list[tuple[float, float]] | None:
+    if not isinstance(raw_poly, (list, tuple)) or len(raw_poly) < 3:
+        return None
+    pts = [(float(pt[0]), float(pt[1])) for pt in raw_poly if isinstance(pt, (list, tuple)) and len(pt) >= 2]
+    return pts if len(pts) >= 3 else None
+
+
+def _parse_rich_segments(raw_segments: list | None) -> list[Segment]:
+    """PDF.js'den gelen segment listesini dogrular ve `Segment` nesnelerine cevirir."""
+    segments: list[Segment] = []
+    for item in raw_segments or []:
+        if not isinstance(item, dict):
+            continue
+        page = max(0, int(item.get("page", 0)))
+        start = max(0, int(item.get("start", 0)))
+        end = max(start, int(item.get("end", start)))
+        text = sanitize_text(str(item.get("text") or ""))
+        polys = [p for p in (_clean_polygon(rp) for rp in (item.get("polygons") or [])) if p]
+        segments.append(Segment(page=page, start=start, end=end, text=text, polygons=polys or None))
+    return segments
+
+
+def _rich_kind(raw: object) -> str:
+    kind = str(raw or KIND_HIGHLIGHT)
+    return kind if kind in VALID_KINDS else KIND_HIGHLIGHT
+
+
+def _rich_quote(payload: dict, segments: list[Segment], kind: str) -> str:
+    quote = sanitize_text(str(payload.get("quote") or " ".join(s.text for s in segments))).strip()
+    return quote or ("[Seçili alan]" if kind == "area" else "")
+
+
+def _context_pair(payload: dict) -> tuple[str | None, str | None, str | None]:
+    prefix = sanitize_text(str(payload.get("prefix") or ""))[-_CONTEXT_STORED:] or None
+    suffix = sanitize_text(str(payload.get("suffix") or ""))[:_CONTEXT_STORED] or None
+    comment = sanitize_text(str(payload.get("comment") or "")).strip() or None
+    return prefix, suffix, comment
+
+
+def add_rich_highlight(commands: "AnnotationCommands", payload: dict) -> int:
+    """PDF.js'den gelen tek/cok parcali, highlight/underline/area alintisini kaydeder."""
+    document = commands._session.document
+    segments = _parse_rich_segments(payload.get("segments"))
+    if document is None or not segments:
+        commands._notify("error", messages.NO_SELECTION)
+        return 0
+    kind = _rich_kind(payload.get("kind"))
+    quote = _rich_quote(payload, segments, kind)
+    label_key = str(payload.get("labelKey") or "important")
+    existing = commands._existing_at(segments[0]) if len(segments) == 1 and kind != "area" else None
+    if existing is not None:
+        return commands._relabel(existing.id, label_key)
+    prefix, suffix, comment = _context_pair(payload)
+
+    def create() -> int:
+        service = commands._library.annotations()
+        created = service.create_highlight(
+            document.id, quote, segments, label_key,
+            comment=comment, prefix=prefix, suffix=suffix, engine_fp=_PDFJS_ENGINE_FP,
+        )
+        if kind != KIND_HIGHLIGHT:
+            created = service.set_kind(created.id, kind)
+        commands._session.annotations_model.upsert(created)
+        if not payload.get("silent"):
+            commands._notify("info", messages.HIGHLIGHT_SAVED)
+        return created.id
+
+    return commands._guard(create, 0)
+
+
+def relink_rich(commands: "AnnotationCommands", annotation_id: int, payload: dict) -> bool:
+    """Yetim alintiyi PDF.js secimine (tek/cok parcali) yeniden baglar."""
+    segments = _parse_rich_segments(payload.get("segments"))
+    if not segments:
+        commands._notify("error", messages.NO_SELECTION)
+        return False
+    quote = _rich_quote(payload, segments, KIND_HIGHLIGHT)
+    prefix = sanitize_text(str(payload.get("prefix") or ""))[-_CONTEXT_STORED:] or None
+    suffix = sanitize_text(str(payload.get("suffix") or ""))[:_CONTEXT_STORED] or None
+
+    def run() -> bool:
+        updated = commands._library.annotations().relink(
+            annotation_id, segments, quote, prefix=prefix, suffix=suffix, engine_fp=_PDFJS_ENGINE_FP,
+        )
+        commands._session.annotations_model.upsert(updated)
+        commands._notify("info", messages.HIGHLIGHT_RELINKED)
+        return True
+
+    return commands._guard(run, False)
+
+
+def add_rich_term(commands: "AnnotationCommands", payload: dict) -> int:
+    """PDF.js seciminden kelime kaydeder."""
+    document = commands._session.document
+    word = " ".join(sanitize_text(str(payload.get("word") or "")).split())
+    translation = sanitize_text(str(payload.get("translation") or "")).strip()
+    if document is None or not word or not translation:
+        commands._notify("error", messages.NO_SELECTION)
+        return 0
+    segments = _parse_rich_segments(payload.get("segments"))
+    sentence = sanitize_text(str(payload.get("contextSentence") or "")).strip() or None
+
+    def run() -> int:
+        term = commands._library.annotations().create_term(
+            document.id, word, translation,
+            context_sentence=sentence, segments=segments, engine_fp=_PDFJS_ENGINE_FP,
+        )
+        commands._session.reload_terms()
+        commands._notify("info", messages.TERM_SAVED_FMT.format(word=word))
+        return term.id
+
+    return commands._guard(run, 0)
 
 
 class AnnotationCommands:

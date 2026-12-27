@@ -1,11 +1,9 @@
-"""Okuma durumu uctan uca (gercek QML): kaldigin yer kaydedilir, okuyucu yeniden acilinca oraya donulur; kartta
-ilerleme gorunur.
+"""Okuma durumu uctan uca (gercek QML + PDF.js koprusu): kaldigin yer kaydedilir, okuyucu yeniden
+acilinca `documentPayloadChanged` icinde `readingState` ile geri verilir; kartta ilerleme gorunur."""
+import json
 
-Geri donus noktasi gorunumun USTUNDEKI sayfa + konumdur (`PdfPageArea.topViewState`); sayfa sayaci (`currentPage`)
-gorunumun ortasini gosterir ve yerlesim degisince bir sayfa oynayabilir, bu yuzden testler ust durumu karsilastirir."""
 import pytest
-from PySide6.QtCore import Q_ARG, Q_RETURN_ARG, QMetaObject, Qt
-from PySide6.QtTest import QTest
+from PySide6.QtTest import QSignalSpy
 
 from tests.pdf_factory import write_outline_pdf
 from tests.test_qml.qml_harness import SyncThreadPool, find_named, open_window, pump
@@ -25,97 +23,85 @@ def env(qapp, session, tmp_path, monkeypatch):
     bridge.library.importLocalPdf(write_outline_pdf(tmp_path / "altı-sayfa.pdf", PAGES).as_uri())
     resource = bridge.controllers.resources.load_resources_with_filters({})[0]
     engine, window = open_window(qapp, bridge, "showcase", width=1400, height=900)
-    yield qapp, bridge, window, resource
+    yield qapp, bridge, window, engine, resource
     del engine
 
 
-def _page_area(window):
-    return find_named(window, "pageArea")
-
-
 def _open(qapp, bridge, resource):
+    spy = QSignalSpy(bridge.pdf.web.documentPayloadChanged)
     bridge.reader.openReader(resource.id)
-    pump(qapp, 150)
-    QTest.qWait(900)  # geri yukleme bitip konum kaydi acilir (700 ms yerlesme)
-    pump(qapp, 30)
-
-
-def _top_state(area) -> dict:
-    result = QMetaObject.invokeMethod(area, "topViewState", Qt.DirectConnection, Q_RETURN_ARG("QVariant"))
-    return result.toVariant()
-
-
-def _go_to(area, page: int, zoom_in: bool = False) -> None:
-    QMetaObject.invokeMethod(area, "goToPage", Qt.DirectConnection, Q_ARG("QVariant", page))
-    QTest.qWait(300)  # atlama bitsin; zoom atlamanin ustune binerse sayfa sayaci sifirlanir (kullanici akisi degil)
-    if zoom_in:
-        QMetaObject.invokeMethod(area, "zoomIn")
-    QTest.qWait(700)  # sayfa sayaci (120 ms) ve QML kayit birlestirmesi (500 ms)
+    pump(qapp, 60)
+    return [json.loads(spy.at(i)[0]) for i in range(spy.count())]
 
 
 def _document_id(bridge, resource) -> int:
     return bridge.ctx.pdf_library.documents().document_for_resource(resource.id).id
 
 
-def test_reader_returns_to_the_saved_top_position_and_zoom_after_reopening(env):
-    qapp, bridge, window, resource = env
+def test_reader_returns_to_the_saved_position_and_zoom_after_reopening(env):
+    qapp, bridge, window, engine, resource = env
     _open(qapp, bridge, resource)
-    area = _page_area(window)
-    _go_to(area, 2, zoom_in=True)
-    before = _top_state(area)
-    assert before["page"] >= 1  # sayfa 0 degil: gorunum gercekten ilerledi
+    assert find_named(window, "pdfReaderView") is not None
 
-    bridge.reader.closeReader()  # kapanista bekleyen kayit yazilir
-    pump(qapp, 40)
+    bridge.pdf.web.onReadingState(2, 12.0, 140.5, 1.2, 2)
+    bridge.reader.closeReader()  # kapanista bekleyen kayit hemen yazilir
+    pump(qapp, 30)
+
     state = bridge.ctx.pdf_library.reading().get(_document_id(bridge, resource))
-    assert state is not None and state.last_page == before["page"] and state.zoom == pytest.approx(1.2, abs=0.01)
-    assert state.loc_y == pytest.approx(max(before["y"], 0), abs=0.5)
+    assert state is not None and state.last_page == 2 and state.zoom == pytest.approx(1.2, abs=0.01)
+    assert state.loc_x == pytest.approx(12.0, abs=0.5) and state.loc_y == pytest.approx(140.5, abs=0.5)
 
-    _open(qapp, bridge, resource)
-    area = _page_area(window)
-    after = _top_state(area)
-    assert after["page"] == before["page"]
-    assert after["y"] == pytest.approx(before["y"], abs=1.5)
-    assert area.property("renderScale") == pytest.approx(1.2, abs=0.01)
+    payloads = _open(qapp, bridge, resource)
+    assert payloads
+    restored = payloads[-1]["readingState"]
+    assert restored["hasState"] is True
+    assert restored["page"] == 2
+    assert restored["x"] == pytest.approx(12.0, abs=0.5)
+    assert restored["y"] == pytest.approx(140.5, abs=0.5)
+    assert restored["zoom"] == pytest.approx(1.2, abs=0.01)
+    assert engine.captured_warnings == []
 
 
 def test_first_open_starts_at_the_top_and_does_not_write_a_state_by_itself(env):
-    qapp, bridge, window, resource = env
+    qapp, bridge, _window, engine, resource = env
 
-    _open(qapp, bridge, resource)
+    payloads = _open(qapp, bridge, resource)
 
-    assert _page_area(window).property("currentPage") == 0
+    assert bridge.pdf.web.metrics["currentPage"] == 0
+    assert payloads[-1]["readingState"]["hasState"] is False
     assert bridge.ctx.pdf_library.reading().get(_document_id(bridge, resource)) is None
+    assert engine.captured_warnings == []
 
 
 def test_reopening_does_not_overwrite_the_saved_state_with_page_zero(env):
-    qapp, bridge, window, resource = env
+    qapp, bridge, _window, engine, resource = env
     _open(qapp, bridge, resource)
-    _go_to(_page_area(window), 3)
-    saved_page = _top_state(_page_area(window))["page"]
+    bridge.pdf.web.onReadingState(3, 0.0, 200.0, 1.1, 3)
     bridge.reader.closeReader()
-    pump(qapp, 40)
+    pump(qapp, 30)
 
     _open(qapp, bridge, resource)
     bridge.reader.closeReader()  # hicbir sey yapmadan kapat
-    pump(qapp, 40)
+    pump(qapp, 30)
 
     state = bridge.ctx.pdf_library.reading().get(_document_id(bridge, resource))
-    assert saved_page >= 1 and state.last_page == saved_page
+    assert state.last_page == 3
+    assert engine.captured_warnings == []
 
 
 def test_library_card_shows_reading_progress_after_the_reader_closes(env):
-    qapp, bridge, window, resource = env
+    qapp, bridge, _window, engine, resource = env
     model = bridge.library.resourcesModel
     index = model.index(0, 0)
     role = next(r for r, n in model.roleNames().items() if bytes(n) == b"readingProgress")
     assert model.data(index, role) == 0.0
 
     _open(qapp, bridge, resource)
-    _go_to(_page_area(window), 2)
+    bridge.pdf.web.onReadingState(2, 0.0, 100.0, 1.0, 2)
     bridge.reader.closeReader()
-    pump(qapp, 40)
+    pump(qapp, 30)
 
     state = bridge.ctx.pdf_library.reading().get(_document_id(bridge, resource))
-    assert state.max_page >= 1
-    assert model.data(index, role) == pytest.approx((state.max_page + 1) / len(PAGES))
+    assert state.max_page == 2
+    assert model.data(index, role) == pytest.approx(3 / len(PAGES))
+    assert engine.captured_warnings == []

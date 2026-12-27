@@ -49,6 +49,8 @@ class AnnotationsBridge(QObject):
 
     highlightsChanged = Signal()
     vocabularyChanged = Signal()
+    pdfAnnotationsDeleted = Signal(list)  # Bilgi Havuzu'ndan silinen PDF alinti kimlikleri
+    pdfTermDeleted = Signal(int)  # Bilgi Havuzu'ndan silinen PDF kelime kimligi
 
     def __init__(self, ctx: BridgeContext, reader: ReaderBridge, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -136,6 +138,7 @@ class AnnotationsBridge(QObject):
         if source == PDF_KEY_PREFIX:
             if not self._delete_pdf(lambda service: service.delete_highlight(item_id)):
                 return
+            self.pdfAnnotationsDeleted.emit([item_id])
         elif source == HTML_KEY_PREFIX:
             if not self._ctx.controllers.highlights.delete_highlight(item_id):
                 return
@@ -150,7 +153,10 @@ class AnnotationsBridge(QObject):
         pdf_ids, html_ids = self._split_keys(keys)
         deleted = 0
         if pdf_ids:
-            deleted += self._delete_pdf(lambda service: service.delete_highlights(pdf_ids)) or 0
+            pdf_deleted = self._delete_pdf(lambda service: service.delete_highlights(pdf_ids)) or 0
+            deleted += pdf_deleted
+            if pdf_deleted:
+                self.pdfAnnotationsDeleted.emit(pdf_ids)
         if html_ids:
             deleted += self._ctx.controllers.highlights.delete_highlights(html_ids) or 0
         if not deleted:
@@ -205,6 +211,7 @@ class AnnotationsBridge(QObject):
         if source == PDF_KEY_PREFIX:
             if not self._delete_pdf(lambda service: service.delete_term(item_id)):
                 return
+            self.pdfTermDeleted.emit(item_id)
         elif source == HTML_KEY_PREFIX:
             if not self._ctx.controllers.vocabulary.delete_vocabulary(item_id):
                 return

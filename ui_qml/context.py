@@ -25,6 +25,7 @@ from ui_qml.full_text import FullTextExtractor
 from ui_qml.notifier import Notifier
 from ui_qml.pdf_catalog import ResourceCatalog
 from ui_qml.pdf_files import PdfFileManager
+from ui_qml.pdf_web_scheme import PdfPathRegistry
 from ui_qml.serializers import ResourceSerializer
 
 SETTING_MATRIX_COLUMNS = "matrix_columns"  # literatur matrisi sutun sirasi (anahtar listesi; yoksa varsayilan)
@@ -107,6 +108,7 @@ class BridgeContext:
         self.user_settings = user_settings or UserSettings(default_settings_path())
         self.thread_pool = thread_pool or QThreadPool.globalInstance()
         self.notify = notifier or Notifier()
+        self.pdf_paths = PdfPathRegistry()
         self.pdf_files = PdfFileManager(self)
         self.pdf_library = PdfLibrary(
             controllers.session,

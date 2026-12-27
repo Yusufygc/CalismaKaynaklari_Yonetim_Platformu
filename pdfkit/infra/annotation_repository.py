@@ -40,7 +40,7 @@ def annotation_from_row(row: PdfAnnotationRow) -> Annotation:
         comment=row.comment, tags=list(row.tags or []), quote_exact=row.quote_exact,
         quote_prefix=row.quote_prefix, quote_suffix=row.quote_suffix, segments=segments_from_json(row.segments),
         engine_fp=row.engine_fp, status=row.anchor_status, created_at=row.created_at,
-        updated_at=row.updated_at, legacy_id=row.legacy_id,
+        updated_at=row.updated_at, legacy_id=row.legacy_id, kind=getattr(row, "kind", None) or "highlight",
     )
 
 

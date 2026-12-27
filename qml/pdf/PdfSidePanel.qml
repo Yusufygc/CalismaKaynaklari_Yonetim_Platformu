@@ -1,63 +1,56 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Pdf
 import "../components"
 import "../theme"
 
-// Native PDF okuyucunun sol paneli: sayfa küçük resimleri, anahat (içindekiler)
-// ve kullanıcının alıntı/notları (etikete göre filtrelenebilir).
+// PDF.js okuyucu yan paneli: Sayfalar, Anahat, Notlarım (panel ici aramali), Kelimeler, Kaynakça.
 Rectangle {
     id: root
 
-    required property PdfDocument document
     property var resource: ({})
+    property int documentId: 0
+    property int pageCount: 0
     property int currentPage: 0
 
     signal pageRequested(int page, point location)
-    signal relinkRequested(int annotationId, string quote)  // yetim alintiyi sayfada yeni secilen metne bagla
+    signal relinkRequested(int annotationId, string quote)
 
     color: Theme.bgSidebar
-    property int activeTab: 0 // 0: Sayfalar, 1: Anahat, 2: Notlarım, 3: Kaynakça
-    property string labelFilter: ""   // anlam etiketi anahtari (bridge.pdf.labels[].key); "" = tümü
-    property string tagFilter: ""     // serbest etiket adi (bridge.pdf.tags[].name); "" = tümü
-    property bool orphanFilter: false // yalniz konumu bulunamayan (yetim) alintilar
-    property string relatedKind: "references" // Kaynakça sekmesi: references | citations
+    property int activeTab: 2 // 0: Sayfalar, 1: Anahat, 2: Notlarım, 3: Kelimeler, 4: Kaynakça
+    property string labelFilter: ""
+    property string tagFilter: ""
+    property bool orphanFilter: false
+    property string noteSearch: ""
+    property string relatedKind: "references"
 
     readonly property string paperOpenAlexId: (resource && resource.paper) ? resource.paper.openalexId : ""
+    readonly property string pdfUrl: (resource && resource.pdfFileUrl) ? resource.pdfFileUrl : ""
+    readonly property bool outlineLoaded: pdfUrl !== "" && bridge.reader.pdfOutlines[pdfUrl] !== undefined
+    readonly property var outlineItems: outlineLoaded ? bridge.reader.pdfOutlines[pdfUrl] : []
 
-    // Kaynakça sekmesi açıkken (ve makalenin OpenAlex kimliği varsa) referans / atıf listelerini yükle.
+    function filteredNotebook() {
+        const raw = bridge.pdf.notebookItems(root.labelFilter, root.tagFilter, root.orphanFilter, bridge.pdf.revision)
+        const q = root.noteSearch.trim().toLowerCase()
+        if (!q) return raw
+        return raw.filter(item => (item.text || "").toLowerCase().includes(q) || (item.comment || "").toLowerCase().includes(q))
+    }
+
     function ensureRelatedLoaded() {
-        if (activeTab !== 3 || !resource || !resource.id || paperOpenAlexId === "")
+        if (activeTab !== 4 || !resource || !resource.id || paperOpenAlexId === "")
             return
         if (bridge.citations.relatedPapers.openalexId !== paperOpenAlexId)
             bridge.citations.loadRelatedPapers(resource.id)
     }
-
-    // Anahat (içindekiler) arka planda okunur; yüklenene kadar anahtar yoktur.
-    readonly property string pdfUrl: (resource && resource.pdfFileUrl) ? resource.pdfFileUrl : ""
-    readonly property bool outlineLoaded: pdfUrl !== "" && bridge.reader.pdfOutlines[pdfUrl] !== undefined
-    readonly property var outlineItems: outlineLoaded ? bridge.reader.pdfOutlines[pdfUrl] : []
 
     function ensureOutlineLoaded() {
         if (activeTab === 1 && pdfUrl !== "")
             bridge.reader.loadPdfOutline(pdfUrl)
     }
 
-    onActiveTabChanged: {
-        ensureRelatedLoaded()
-        ensureOutlineLoaded()
-    }
-    onResourceChanged: {
-        ensureRelatedLoaded()
-        ensureOutlineLoaded()
-    }
+    onActiveTabChanged: { ensureRelatedLoaded(); ensureOutlineLoaded() }
+    onResourceChanged: { ensureRelatedLoaded(); ensureOutlineLoaded() }
 
-    Rectangle {
-        anchors.right: parent.right
-        width: 1
-        height: parent.height
-        color: Theme.borderSubtle
-    }
+    Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.borderSubtle }
 
     Column {
         anchors.fill: parent
@@ -67,16 +60,16 @@ Rectangle {
         Row {
             id: tabRow
             width: parent.width
-            height: 40
-            padding: 6
-            spacing: 4
+            height: 38
+            padding: 4
+            spacing: 2
 
             Repeater {
-                model: ["Sayfalar", "Anahat", "Notlarım", "Kaynakça"]
+                model: ["Sayfa", "Anahat", "Notlar", "Kelime", "Atıf"]
                 delegate: Rectangle {
                     required property string modelData
                     required property int index
-                    width: (tabRow.width - 12 - 12) / 4
+                    width: (tabRow.width - 8 - 8) / 5
                     height: 28
                     radius: Theme.radiusXs
                     color: root.activeTab === index ? Theme.accentSubtle : "transparent"
@@ -87,7 +80,7 @@ Rectangle {
                         anchors.centerIn: parent
                         text: parent.modelData
                         font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontXs
+                        font.pixelSize: 10
                         font.weight: root.activeTab === parent.index ? Font.DemiBold : Font.Normal
                         color: root.activeTab === parent.index ? Theme.accentText : Theme.textSecondary
                     }
@@ -101,17 +94,13 @@ Rectangle {
             }
         }
 
-        Rectangle {
-            width: parent.width
-            height: 1
-            color: Theme.borderSubtle
-        }
+        Rectangle { width: parent.width; height: 1; color: Theme.borderSubtle }
 
         Item {
             width: parent.width
             height: parent.height - tabRow.height - 1
 
-            // --- Sayfalar (küçük resimler) ---
+            // --- 0: Sayfalar (pypdfium2 image://pdfthumb) ---
             ListView {
                 id: thumbList
                 anchors.fill: parent
@@ -120,36 +109,31 @@ Rectangle {
                 spacing: 10
                 topMargin: 10
                 bottomMargin: 10
-                model: root.document ? root.document.pageCount : 0
+                model: root.documentId > 0 ? root.pageCount : 0
                 currentIndex: root.currentPage
                 ScrollBar.vertical: ScrollBar {}
 
                 delegate: Item {
                     id: thumbDelegate
                     required property int index
-                    readonly property size pageSize: root.document.pagePointSize(index)
                     width: thumbList.width
-                    height: thumbFrame.height + 18
+                    height: 186
 
                     Rectangle {
                         id: thumbFrame
                         anchors.horizontalCenter: parent.horizontalCenter
-                        width: 128
-                        height: thumbDelegate.pageSize.width > 0
-                                ? 128 * thumbDelegate.pageSize.height / thumbDelegate.pageSize.width
-                                : 170
+                        width: 124
+                        height: 162
                         color: "white"
                         border.width: thumbDelegate.index === root.currentPage ? 2 : 1
                         border.color: thumbDelegate.index === root.currentPage ? Theme.accent : Theme.borderStrong
 
-                        PdfPageImage {
+                        Image {
                             anchors.fill: parent
-                            anchors.margins: 1
-                            document: root.document
-                            currentFrame: thumbDelegate.index
+                            anchors.margins: 2
                             asynchronous: true
                             fillMode: Image.PreserveAspectFit
-                            sourceSize.width: 256
+                            source: (root.activeTab === 0 && root.documentId > 0) ? ("image://pdfthumb/" + root.documentId + "/" + thumbDelegate.index) : ""
                         }
 
                         MouseArea {
@@ -171,9 +155,7 @@ Rectangle {
                 }
             }
 
-            // --- Anahat (içindekiler) ---
-            // Doğrulanmış düz liste (bridge.reader.loadPdfOutline / pdfOutlines): PdfBookmarkModel'in QML'e doğrudan
-            // bağlanması geçersiz yer imli PDF'lerde çökme riski taşıyordu.
+            // --- 1: Anahat ---
             Item {
                 anchors.fill: parent
                 visible: root.activeTab === 1
@@ -189,12 +171,12 @@ Rectangle {
                         id: outlineItem
                         required property var modelData
                         width: outlineList.width
-                        height: 32
+                        height: 30
                         color: outlineMouse.containsMouse ? Theme.bgHover : "transparent"
 
                         Text {
                             anchors.left: parent.left
-                            anchors.leftMargin: 12 + outlineItem.modelData.level * 14
+                            anchors.leftMargin: 10 + outlineItem.modelData.level * 12
                             anchors.right: parent.right
                             anchors.rightMargin: 8
                             anchors.verticalCenter: parent.verticalCenter
@@ -218,7 +200,7 @@ Rectangle {
 
                 Text {
                     anchors.centerIn: parent
-                    width: parent.width - 32
+                    width: parent.width - 28
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     visible: outlineList.count === 0
@@ -229,18 +211,54 @@ Rectangle {
                 }
             }
 
-            // --- Notlarım (alıntılar + notlar) ---
+            // --- 2: Notlarım (panel ici arama + suzgecler + hizli silme) ---
             Item {
                 anchors.fill: parent
                 visible: root.activeTab === 2
 
-                Flow {
-                    id: labelChips
+                Rectangle {
+                    id: noteSearchBox
                     anchors.top: parent.top
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.margins: 8
-                    spacing: 6
+                    height: 28
+                    radius: Theme.radiusXs
+                    color: Theme.bgSurface
+                    border.width: 1
+                    border.color: noteSearchInput.activeFocus ? Theme.borderFocus : Theme.borderSubtle
+
+                    TextInput {
+                        id: noteSearchInput
+                        objectName: "noteSearchInput"
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: Theme.textPrimary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontXs
+                        onTextChanged: root.noteSearch = text
+                        clip: true
+
+                        Text {
+                            anchors.fill: parent
+                            verticalAlignment: Text.AlignVCenter
+                            text: "Notlarda ara..."
+                            font: noteSearchInput.font
+                            color: Theme.textMuted
+                            visible: !noteSearchInput.text
+                        }
+                    }
+                }
+
+                Flow {
+                    id: labelChips
+                    anchors.top: noteSearchBox.bottom
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: 8
+                    spacing: 5
 
                     AppFilterChip {
                         text: "Tümü"
@@ -259,17 +277,15 @@ Rectangle {
                         }
                     }
 
-                    // Konumu bulunamayan alintilar (belge metni degismis olabilir): yalniz varsa gorunur.
                     AppFilterChip {
                         objectName: "orphanFilterChip"
                         visible: bridge.pdf.orphanCount > 0
-                        text: "Konumu bulunamayan (" + bridge.pdf.orphanCount + ")"
+                        text: "Yetim (" + bridge.pdf.orphanCount + ")"
                         dotColor: Theme.danger
                         isSelected: root.orphanFilter
                         onClicked: root.orphanFilter = !root.orphanFilter
                     }
 
-                    // Serbest etiketler (#etiket)
                     Repeater {
                         model: bridge.pdf.tags
                         AppFilterChip {
@@ -292,10 +308,7 @@ Rectangle {
                     clip: true
                     spacing: 6
                     ScrollBar.vertical: ScrollBar {}
-
-                    // Yalniz sekme acikken hesaplanir; `bridge.pdf.revision` degisince (alinti/not eklendi, silindi)
-                    // baglama yeniden degerlendirilir.
-                    model: root.activeTab === 2 ? bridge.pdf.notebookItems(root.labelFilter, root.tagFilter, root.orphanFilter, bridge.pdf.revision) : []
+                    model: root.activeTab === 2 ? root.filteredNotebook() : []
 
                     delegate: Rectangle {
                         id: noteItem
@@ -303,7 +316,7 @@ Rectangle {
                         readonly property bool isOrphan: modelData.kind === "highlight" && modelData.status === "orphaned"
                         width: notesList.width - 16
                         x: 8
-                        implicitHeight: noteCol.implicitHeight + 16
+                        implicitHeight: noteCol.implicitHeight + 14
                         radius: Theme.radiusSm
                         color: noteMouse.containsMouse ? Theme.bgHover : Theme.bgElevated
                         border.width: 1
@@ -324,12 +337,29 @@ Rectangle {
                             anchors.leftMargin: 12
                             spacing: 3
 
-                            Text {
-                                text: noteItem.modelData.label + " · Sayfa " + (noteItem.modelData.page + 1)
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 10
-                                font.weight: Font.Bold
-                                color: Theme.textMuted
+                            Row {
+                                width: parent.width
+                                Text {
+                                    width: parent.width - 20
+                                    text: noteItem.modelData.label + " · s. " + (noteItem.modelData.page + 1)
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 10
+                                    font.weight: Font.Bold
+                                    color: Theme.textMuted
+                                }
+                                AppIconButton {
+                                    iconName: "fa5s.trash"
+                                    iconSize: 9
+                                    implicitWidth: 18
+                                    implicitHeight: 18
+                                    tooltip: "Sil"
+                                    onClicked: {
+                                        if (noteItem.modelData.kind === "note")
+                                            bridge.pdf.deleteNote(noteItem.modelData.id)
+                                        else
+                                            bridge.pdf.deleteAnnotation(noteItem.modelData.id)
+                                    }
+                                }
                             }
                             Text {
                                 width: parent.width
@@ -351,170 +381,86 @@ Rectangle {
                                 font.italic: true
                                 color: Theme.accentText
                             }
-                            Text {
-                                width: parent.width
-                                visible: noteItem.modelData.tags.length > 0
-                                text: noteItem.modelData.tags.map(function(t) { return "#" + t }).join("  ")
-                                elide: Text.ElideRight
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 10
-                                color: Theme.textMuted
-                            }
-
-                            // Yetim alinti: sayfada cizilemez; yeni metne baglanabilir ya da silinebilir.
-                            Flow {
-                                width: parent.width
+                            AppButton {
+                                objectName: "relinkButton"
                                 visible: noteItem.isOrphan
-                                spacing: 6
-                                Text {
-                                    height: 24
-                                    verticalAlignment: Text.AlignVCenter
-                                    text: "Konumu bulunamadı"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: 10
-                                    font.weight: Font.Bold
-                                    color: Theme.dangerText
-                                }
-                                AppButton {
-                                    objectName: "relinkButton"
-                                    text: "Yeniden bağla"
-                                    variant: "ghost"
-                                    implicitHeight: 24
-                                    onClicked: root.relinkRequested(noteItem.modelData.id, noteItem.modelData.text)
-                                }
-                                AppButton {
-                                    text: "Sil"
-                                    variant: "ghost"
-                                    implicitHeight: 24
-                                    onClicked: bridge.pdf.deleteAnnotation(noteItem.modelData.id)
-                                }
+                                text: "Yeniden bağla"
+                                variant: "ghost"
+                                implicitHeight: 22
+                                onClicked: root.relinkRequested(noteItem.modelData.id, noteItem.modelData.text)
                             }
                         }
 
                         MouseArea {
                             id: noteMouse
                             anchors.fill: parent
+                            z: -1
                             hoverEnabled: true
                             cursorShape: noteItem.isOrphan ? Qt.ArrowCursor : Qt.PointingHandCursor
-                            // Yetim satirin konumu yok; satir tiklamasi yalnizca dugmelerle (ustteki) calisir.
                             enabled: !noteItem.isOrphan
-                            onClicked: root.pageRequested(
-                                noteItem.modelData.page,
-                                Qt.point(Math.max(0, noteItem.modelData.x), Math.max(0, noteItem.modelData.y)))
+                            onClicked: root.pageRequested(noteItem.modelData.page, Qt.point(-1, -1))
                         }
                     }
                 }
 
                 Text {
-                    anchors.centerIn: parent
-                    width: parent.width - 32
+                    anchors.centerIn: notesList
+                    width: parent.width - 28
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     visible: notesList.count === 0
-                    text: "Henüz alıntı veya not yok. Metin seçip renk seçerek alıntı ekleyebilirsin."
+                    text: "Henüz alıntı veya not yok."
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSm
                     color: Theme.textMuted
                 }
             }
 
-            // --- Kaynakça (referanslar + atıf yapanlar, OpenAlex) ---
+            // --- 3: Kelimeler ---
             Item {
-                id: relatedTab
                 anchors.fill: parent
                 visible: root.activeTab === 3
-
-                readonly property var related: bridge.citations.relatedPapers
-                readonly property var current: related[root.relatedKind]
-
-                // OpenAlex kimliği yoksa: önce bilgi getirilmeli
-                Column {
-                    anchors.centerIn: parent
-                    width: parent.width - 32
-                    spacing: 10
-                    visible: root.paperOpenAlexId === ""
-
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        text: "Referans ve atıf listesi için makalenin OpenAlex kaydı gerekir."
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSm
-                        color: Theme.textMuted
-                    }
-
-                    AppButton {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: "OpenAlex'ten Getir"
-                        iconName: "fa5s.cloud-download-alt"
-                        variant: "primary"
-                        onClicked: if (root.resource && root.resource.id) bridge.citations.fetchPaperMetadata(root.resource.id)
-                    }
-                }
-
-                Item {
+                ListView {
+                    id: termList
                     anchors.fill: parent
-                    visible: root.paperOpenAlexId !== ""
-
-                    Row {
-                        id: relatedSwitch
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.margins: 8
-                        spacing: 6
-
-                        Repeater {
-                            model: [
-                                { kind: "references", label: "Referanslar" },
-                                { kind: "citations", label: "Atıf Yapanlar" }
-                            ]
-                            delegate: AppFilterChip {
-                                required property var modelData
-                                text: modelData.label
-                                count: relatedTab.related[modelData.kind].items.length
-                                isSelected: root.relatedKind === modelData.kind
-                                onClicked: root.relatedKind = modelData.kind
+                    clip: true
+                    spacing: 6
+                    topMargin: 8
+                    ScrollBar.vertical: ScrollBar {}
+                    model: root.activeTab === 3 ? bridge.pdf.terms : []
+                    delegate: Rectangle {
+                        required property var modelData
+                        width: termList.width - 16
+                        x: 8
+                        implicitHeight: termCol.implicitHeight + 14
+                        radius: Theme.radiusSm
+                        color: Theme.bgElevated
+                        border.width: 1
+                        border.color: Theme.borderSubtle
+                        Column {
+                            id: termCol
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 2
+                            Row {
+                                width: parent.width
+                                Text { width: parent.width - 20; text: modelData.word + " — " + modelData.translation; wrapMode: Text.Wrap; font.family: Theme.fontFamily; font.pixelSize: Theme.fontXs; font.weight: Font.DemiBold; color: Theme.textPrimary }
+                                AppIconButton { iconName: "fa5s.trash"; iconSize: 9; implicitWidth: 18; implicitHeight: 18; tooltip: "Sil"; onClicked: bridge.pdf.deleteTerm(modelData.id) }
                             }
+                            Text { width: parent.width; visible: modelData.context !== ""; text: modelData.context; maximumLineCount: 2; elide: Text.ElideRight; wrapMode: Text.Wrap; font.family: Theme.fontFamily; font.pixelSize: 10; color: Theme.textMuted }
                         }
-                    }
-
-                    ListView {
-                        id: relatedList
-                        anchors.top: relatedSwitch.bottom
-                        anchors.topMargin: 8
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        clip: true
-                        spacing: 6
-                        model: relatedTab.current.items
-                        ScrollBar.vertical: ScrollBar {}
-
-                        delegate: PaperListItem {
-                            required property var modelData
-                            width: relatedList.width - 16
-                            x: 8
-                            paper: modelData
-                            onSaveRequested: bridge.market.saveMarketResult(modelData)
-                        }
-                    }
-
-                    Text {
-                        anchors.centerIn: relatedList
-                        width: parent.width - 32
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        visible: relatedList.count === 0
-                        text: relatedTab.current.loading ? "Yükleniyor..."
-                              : (relatedTab.current.error !== "" ? relatedTab.current.error
-                                 : "OpenAlex'te bu liste için kayıt bulunamadı.")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSm
-                        color: relatedTab.current.error !== "" ? Theme.dangerText : Theme.textMuted
+                        MouseArea { anchors.fill: parent; z: -1; cursorShape: modelData.page >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor; enabled: modelData.page >= 0; onClicked: root.pageRequested(modelData.page, Qt.point(-1, -1)) }
                     }
                 }
+                Text { anchors.centerIn: parent; width: parent.width - 28; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; visible: termList.count === 0; text: "Henüz kelime yok. Metin seçip «Kelime» ile ekleyebilirsin."; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSm; color: Theme.textMuted }
+            }
+
+            // --- 4: Kaynakça (OpenAlex) ---
+            PdfRelatedTab {
+                anchors.fill: parent
+                visible: root.activeTab === 4
+                resource: root.resource
+                relatedKind: root.relatedKind
             }
         }
     }

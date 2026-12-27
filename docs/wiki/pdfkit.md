@@ -227,3 +227,13 @@ Faz 2 alıntı alanı ve çapa çözümleyici · Faz 3 UI veri akışı (artıml
 **İlgili sayfalar:** [[qml_arayuz]] · [[core_servisler]] · [[dizin_yapisi]] · [[log]]
 
 **Metinde Ara - tekrarlayan ozet (2026-10-14):** `SearchService` ayni belgede birebir ayni ozeti (`snippet.text`) veren sayfalardan yalniz en alakalisini tutar (tekrar eden ust/alt bilgi); `group.matches` dusulen sayfa kadar azalir; `pages_of` de ayni kurali uygular.
+
+## PDF.js (QtWebEngine) okuyucu geçişi (2026-12-27)
+
+`QtQuick.Pdf` tabanlı okuyucu katmanı (`PdfPageArea`, `PdfHighlightHits`, `PdfNoteLayer`, `PdfSelectionOverlay` silindi) **Mozilla PDF.js (`pdfjs-dist@6.5.438`, Apache-2.0, 5.04 MB)** + `QtWebEngine` + `QWebChannel` + `pkm-pdf://` mimarisiyle değiştirildi (`QtWebEngine` zaten kurulu olduğundan ek ikili yük yok).
+
+- **Özel şema ve thread-safe yol kaydı (`ui_qml/pdf_web_scheme.py`):** `pkm-pdf://viewer/*` (`assets/pdfviewer/` + dahili `qwebchannel.js`) ve `pkm-pdf://doc/<id>.pdf` (bayt akışı, Windows dosya kilidi bırakmaz; off-the-record `QQuickWebEngineProfile`, dizin kaçışı engelli). `PdfPathRegistry` (`threading.Lock` + `dict[int, Path]`) ana thread'de `PdfWebBridge._push_document` tarafından doldurulur; IO thread'indeki `PdfSchemeHandler` ve görüntü-yükleyici thread'indeki `PdfThumbImageProvider` SQLAlchemy oturumuna hiç dokunmaz.
+- **Küçük resimler (`ui_qml/pdf_thumb_provider.py`):** `image://pdfthumb/<docId>/<page>` `pypdfium2` + `PDFIUM_LOCK` + `Format_BGR888` ile Pillow gerektirmeden üretilir (LRU 128); `PdfSidePanel` yalnızca Sayfalar sekmesi açıkken (`activeTab === 0`) yükler.
+- **Köprü (`ui_qml/bridges/pdf_web_bridge.py`, `bridge.pdf.web`):** tek `invoke(action, payload_json)` slotu, `documentPayloadChanged`/`annotationsUpdated`/`commandSent`/`themeUpdated`/`metricsChanged` sinyalleri, `onViewerReady`/`onPageMetrics`/`onReadingState`. Rich komutlar `pdfkit/ui/commands.py` modül düzeyindedir (`add_rich_highlight`, `relink_rich`, `add_rich_term`).
+- **Arayüz türleri ve migration (`e4a7c9b2d105`):** `pdf_annotations.kind` (`highlight` | `underline` | `area`, varsayılan `highlight`). `assets/pdfviewer/` altında `index.html`, `viewer.css` (Orijinal/Sepya/Gece okuma teması, tek/çift sayfa), `app.js` (HiDPI, Ctrl+Wheel, kısayollar, 400 ms okuma durumu), `selection.js` (sayfa-aşan/çok sütunlu seçim, renk/altı çizili/kelime/yeniden bağlama), `annotations.js` (SVG çokgen katmanı, not pinleri, gömülü PDF anotasyon tarama/içe aktarma), `search.js` (Türkçe katlamalı arama).
+- **Bilgi Havuzu senkronu:** `AnnotationsBridge` (`pdfAnnotationsDeleted`, `pdfTermDeleted`) üzerinden havuzdan silinen PDF alıntı ve kelimeleri açık okuyucuya anında yansır (hayalet vurgu hatası düzeltildi).

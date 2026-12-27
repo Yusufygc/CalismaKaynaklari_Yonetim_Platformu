@@ -27,7 +27,8 @@ def _passes(annotation, label_key: str, tag: str, only_orphaned: bool) -> bool:
 
 def _highlight_item(annotation, rect) -> dict:
     return {
-        "kind": "highlight", "id": annotation.id, "page": annotation.page if annotation.page is not None else -1,
+        "kind": "highlight", "annotationKind": annotation.kind, "id": annotation.id,
+        "page": annotation.page if annotation.page is not None else -1,
         "color": effective_color(annotation.label_key, annotation.color),
         "label": name_for_label(annotation.label_key), "text": annotation.quote_exact,
         "comment": annotation.comment or "", "status": annotation.status, "tags": annotation.tags,

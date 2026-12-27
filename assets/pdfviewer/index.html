@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PKM PDF Okuyucu</title>
+  <link rel="stylesheet" href="pkm-pdf://viewer/vendor/pdf_viewer.css" />
+  <link rel="stylesheet" href="pkm-pdf://viewer/viewer.css" />
+  <script src="pkm-pdf://viewer/qwebchannel.js"></script>
+</head>
+<body class="theme-original spread-single">
+  <div id="embeddedBanner" class="embedded-banner hidden">
+    <span id="embeddedBannerText"></span>
+    <button id="embeddedImportBtn" class="pkm-btn pkm-btn-primary">İçe Aktar</button>
+    <button id="embeddedDismissBtn" class="pkm-btn pkm-btn-ghost">Gizle</button>
+  </div>
+
+  <div id="viewerScroll" class="viewer-scroll">
+    <div id="pagesRoot" class="pages-root"></div>
+    <div id="statusMessage" class="status-message hidden"></div>
+  </div>
+
+  <div id="selectionToolbar" class="selection-toolbar hidden"></div>
+  <div id="popoverLayer" class="popover-layer hidden"></div>
+
+  <script type="module" src="pkm-pdf://viewer/app.js"></script>
+</body>
+</html>

@@ -9,12 +9,14 @@ _LOG_DIR = tempfile.mkdtemp(prefix="pkm_test_log_")
 os.environ["LOG_FILE"] = os.path.join(_LOG_DIR, "app.log")
 
 import pytest  # noqa: E402
+from PySide6.QtWebEngineQuick import QtWebEngineQuick
 from PySide6.QtWidgets import QApplication
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 import pdfkit.infra.orm  # noqa: F401  (pdf_* tablolari Base.metadata'ya kayitli olsun)
 from models import Base
+from ui_qml.pdf_web_scheme import register_pdf_scheme
 from utils.db_utils import register_sqlite_functions
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -44,6 +46,8 @@ def _no_real_registry(monkeypatch):
 
 @pytest.fixture(scope="session")
 def qapp():
+    register_pdf_scheme()
+    QtWebEngineQuick.initialize()
     app = QApplication.instance() or QApplication([])
     return app
 

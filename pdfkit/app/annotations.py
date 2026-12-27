@@ -11,6 +11,7 @@ from pdfkit.domain.annotations import (
     STATUS_ORPHANED,
     STATUS_PENDING,
     STATUS_UNANCHORED,
+    VALID_KINDS,
     Annotation,
     PageNote,
     Segment,
@@ -92,7 +93,7 @@ class AnnotationService:
             raise InvalidAnnotationError("Alinti en az bir parca (sayfa konumu) icermeli.")
         if not is_known_label(label_key):
             raise InvalidAnnotationError(f"Bilinmeyen anlam etiketi: {label_key}")
-        self._require_document(document_id)
+        _require_document(self._documents, document_id)
         row = PdfAnnotationRow(
             uid=new_uid(),
             document_id=document_id,
@@ -131,14 +132,25 @@ class AnnotationService:
         ]
 
     def get_highlight(self, annotation_id: int) -> Annotation:
-        return annotation_from_row(self._annotation_row(annotation_id))
+        return annotation_from_row(_annotation_row(self._repo, annotation_id))
+
+    def set_kind(self, annotation_id: int, kind: str) -> Annotation:
+        if kind not in VALID_KINDS:
+            raise InvalidAnnotationError(f"Bilinmeyen alinti turu: {kind}")
+
+        def change() -> Annotation:
+            row = _annotation_row(self._repo, annotation_id)
+            row.kind = kind
+            return annotation_from_row(row)
+
+        return self._write(change)
 
     def set_label(self, annotation_id: int, label_key: str, color: str | None = None) -> Annotation:
         if not is_known_label(label_key):
             raise InvalidAnnotationError(f"Bilinmeyen anlam etiketi: {label_key}")
 
         def change() -> Annotation:
-            row = self._annotation_row(annotation_id)
+            row = _annotation_row(self._repo, annotation_id)
             row.label_key, row.color = label_key, color
             return annotation_from_row(row)
 
@@ -146,7 +158,7 @@ class AnnotationService:
 
     def set_comment(self, annotation_id: int, comment: str | None) -> Annotation:
         def change() -> Annotation:
-            row = self._annotation_row(annotation_id)
+            row = _annotation_row(self._repo, annotation_id)
             row.comment = (comment or "").strip() or None
             return annotation_from_row(row)
 
@@ -154,14 +166,14 @@ class AnnotationService:
 
     def set_tags(self, annotation_id: int, tags: list[str]) -> Annotation:
         def change() -> Annotation:
-            row = self._annotation_row(annotation_id)
+            row = _annotation_row(self._repo, annotation_id)
             row.tags = _clean_tags(tags)
             return annotation_from_row(row)
 
         return self._write(change)
 
     def delete_highlight(self, annotation_id: int) -> None:
-        self._write(lambda: self._repo.delete(self._annotation_row(annotation_id)))
+        self._write(lambda: self._repo.delete(_annotation_row(self._repo, annotation_id)))
 
     def delete_highlights(self, annotation_ids: list[int]) -> int:
         """Birden cok alintiyi tek islemde siler; silinen sayisini dondurur (olmayan kimlikler atlanir)."""
@@ -177,7 +189,7 @@ class AnnotationService:
             raise InvalidAnnotationError("Yeniden baglama icin metin ve konum gerekli.")
 
         def change() -> Annotation:
-            row = self._annotation_row(annotation_id)
+            row = _annotation_row(self._repo, annotation_id)
             row.quote_exact, row.quote_prefix, row.quote_suffix = quote_exact.strip(), prefix, suffix
             _apply_segments(row, segments, engine_fp, STATUS_OK)
             return annotation_from_row(row)
@@ -186,7 +198,7 @@ class AnnotationService:
 
     def apply_resolution(self, annotation_id: int, resolution: Resolution, engine_fp: str | None) -> Annotation:
         def change() -> Annotation:
-            row = self._annotation_row(annotation_id)
+            row = _annotation_row(self._repo, annotation_id)
             if resolution.status == STATUS_OK:
                 if resolution.prefix is not None:
                     row.quote_prefix = resolution.prefix[-128:]
@@ -247,7 +259,7 @@ class AnnotationService:
             raise InvalidAnnotationError("Not metni bos olamaz.")
         if page < 0:
             raise InvalidAnnotationError("Sayfa numarasi negatif olamaz.")
-        self._require_document(document_id)
+        _require_document(self._documents, document_id)
         row = PdfPageNoteRow(uid=new_uid(), document_id=document_id, page=page, x=x, y=y, text=text.strip())
         return self._write(lambda: self._repo.add_note(row))
 
@@ -259,14 +271,14 @@ class AnnotationService:
             raise InvalidAnnotationError("Not metni bos olamaz.")
 
         def change() -> PageNote:
-            row = self._note_row(note_id)
+            row = _note_row(self._repo, note_id)
             row.text = text.strip()
             return note_from_row(row)
 
         return self._write(change)
 
     def delete_note(self, note_id: int) -> None:
-        self._write(lambda: self._repo.delete(self._note_row(note_id)))
+        self._write(lambda: self._repo.delete(_note_row(self._repo, note_id)))
 
     # ------------------------------------------------------------------ #
     # Kelimeler
@@ -278,7 +290,7 @@ class AnnotationService:
     ) -> Term:
         if not (word or "").strip() or not (translation or "").strip():
             raise InvalidAnnotationError("Kelime ve anlami bos olamaz.")
-        self._require_document(document_id)
+        _require_document(self._documents, document_id)
         segments = segments or []
         row = PdfTermRow(
             uid=new_uid(), document_id=document_id, word=word.strip(), translation=translation.strip(),
@@ -313,21 +325,24 @@ class AnnotationService:
             self._session.rollback()
             raise
 
-    def _require_document(self, document_id: int) -> None:
-        if self._documents.get_by_id(document_id) is None:
-            raise NotFoundError(f"Belge bulunamadi: id={document_id}")
 
-    def _annotation_row(self, annotation_id: int) -> PdfAnnotationRow:
-        row = self._repo.get_annotation(annotation_id)
-        if row is None:
-            raise NotFoundError(f"Alinti bulunamadi: id={annotation_id}")
-        return row
+def _require_document(documents: DocumentRepository, document_id: int) -> None:
+    if documents.get_by_id(document_id) is None:
+        raise NotFoundError(f"Belge bulunamadi: id={document_id}")
 
-    def _note_row(self, note_id: int) -> PdfPageNoteRow:
-        row = self._repo.get_note(note_id)
-        if row is None:
-            raise NotFoundError(f"Not bulunamadi: id={note_id}")
-        return row
+
+def _annotation_row(repo: AnnotationRepository, annotation_id: int) -> PdfAnnotationRow:
+    row = repo.get_annotation(annotation_id)
+    if row is None:
+        raise NotFoundError(f"Alinti bulunamadi: id={annotation_id}")
+    return row
+
+
+def _note_row(repo: AnnotationRepository, note_id: int) -> PdfPageNoteRow:
+    row = repo.get_note(note_id)
+    if row is None:
+        raise NotFoundError(f"Not bulunamadi: id={note_id}")
+    return row
 
 
 def _clean_tags(tags: list[str] | None) -> list[str]:

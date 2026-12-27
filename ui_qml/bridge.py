@@ -13,6 +13,7 @@ from ui_qml.bridges.intake_bridge import IntakeBridge
 from ui_qml.bridges.library_bridge import LibraryBridge
 from ui_qml.bridges.linkedin_bridge import LinkedInBridge
 from ui_qml.bridges.market_bridge import MarketBridge
+from ui_qml.bridges.pdf_web_bridge import PdfWebBridge
 from ui_qml.bridges.reader_bridge import ReaderBridge
 from ui_qml.bridges.searches_bridge import SearchesBridge
 from ui_qml.bridges.settings_bridge import SettingsBridge
@@ -28,6 +29,20 @@ from ui_qml.saved_search_state import SavedSearchState
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
+
+
+def _wire_external_pdf_deletes(annotations: AnnotationsBridge, pdf: PdfBridge) -> None:
+    def on_deleted(ids: list) -> None:
+        if pdf._model.remove_many(ids):
+            pdf._changed(len(ids))
+
+    def on_term_deleted(_term_id: int) -> None:
+        pdf._session.reload_terms()
+        pdf.termsChanged.emit()
+        pdf._changed(True)
+
+    annotations.pdfAnnotationsDeleted.connect(on_deleted)
+    annotations.pdfTermDeleted.connect(on_term_deleted)
 
 
 def _resolve_controllers(session: "Session | None", controllers: Controllers | None) -> Controllers:
@@ -97,6 +112,8 @@ class QmlBridge(QObject):
         search_state = SavedSearchState(self)
         self._annotations = AnnotationsBridge(self._ctx, self._reader, self)
         self._pdf = PdfBridge(self._ctx.pdf_library, self)
+        self._pdf.web_bridge = PdfWebBridge(self._ctx, self._pdf, self._pdf)
+        _wire_external_pdf_deletes(self._annotations, self._pdf)
         self._pdf.notification.connect(self._on_pdf_notification)
         self._pdf.contentChanged.connect(self._on_pdf_content_changed)
         self._pdf.readingProgressChanged.connect(lambda _resource_id: self._library.refresh_progress())

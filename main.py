@@ -22,6 +22,8 @@ from ui_qml.bridge import QmlBridge
 from ui_qml.context import Controllers
 from ui_qml.deep_links import ACTIVATE_MESSAGE, extract_link_arg
 from ui_qml.image_provider import IconImageProvider
+from ui_qml.pdf_thumb_provider import PdfThumbImageProvider
+from ui_qml.pdf_web_scheme import register_pdf_scheme
 from utils.db_utils import get_session, init_db, snapshot_database_daily
 
 
@@ -53,7 +55,8 @@ def _create_application() -> QGuiApplication:
     # (koyu temayla cakisiyordu). Basic stil tum ozellestirmeleri uyguluyor.
     QQuickStyle.setStyle("Basic")
 
-    # WebEngine (LinkedIn senkron penceresi) uygulama nesnesinden once baslatilmali.
+    # `pkm-pdf://` ozel semasi ve WebEngine (PDF.js okuyucu + LinkedIn) uygulama nesnesinden once baslatilmali.
+    register_pdf_scheme()
     QtWebEngineQuick.initialize()
 
     app = QGuiApplication(sys.argv)
@@ -77,6 +80,7 @@ def _create_engine(bridge: QmlBridge) -> QQmlApplicationEngine:
     """QML motorunu kurar ve `main.qml`'i yukler (ikon saglayici, import yolu, `bridge` context'i)."""
     engine = QQmlApplicationEngine()
     engine.addImageProvider("icon", IconImageProvider())  # qtawesome: image://icon/...
+    engine.addImageProvider("pdfthumb", PdfThumbImageProvider(bridge.ctx.pdf_paths))
 
     qml_dir = resource_path("qml")
     engine.addImportPath(str(qml_dir))

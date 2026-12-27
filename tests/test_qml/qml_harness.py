@@ -8,6 +8,7 @@ from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtTest import QTest
 
 from ui_qml.image_provider import IconImageProvider
+from ui_qml.pdf_thumb_provider import PdfThumbImageProvider
 
 QML_DIR = Path(__file__).resolve().parents[2] / "qml"
 
@@ -42,6 +43,7 @@ def make_engine(bridge) -> QQmlApplicationEngine:
     engine.captured_warnings = []
     engine.warnings.connect(lambda ws: engine.captured_warnings.extend(w.toString() for w in ws))
     engine.addImageProvider("icon", IconImageProvider())
+    engine.addImageProvider("pdfthumb", PdfThumbImageProvider(bridge.ctx.pdf_paths))
     engine.addImportPath(str(QML_DIR))
     engine.rootContext().setContextProperty("bridge", bridge)
     engine.load(str(QML_DIR / "main.qml"))

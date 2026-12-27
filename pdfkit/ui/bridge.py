@@ -61,12 +61,17 @@ class PdfBridge(QObject):
         self._focus_timer = QTimer(self)
         self._focus_timer.setSingleShot(True)
         self._focus_timer.setInterval(_FOCUS_HIGHLIGHT_MS)
-        self._focus_timer.timeout.connect(lambda: self._set_focused_annotation(0))
+        self._focus_timer.timeout.connect(lambda: self._set_focused(0))
         self._reading = ReadingStateKeeper(library, self)
         self._reading.timer.timeout.connect(self._flush_reading_state)
+        self.web_bridge: QObject | None = None
         app = QCoreApplication.instance()
         if app is not None:
             app.aboutToQuit.connect(self._flush_reading_state)  # uygulama kapanirken son konum kaybolmasin
+
+    @Property(QObject, constant=True)
+    def web(self) -> QObject:
+        return self.web_bridge
 
     # ------------------------------------------------------------------ #
     # Okuma
@@ -82,7 +87,6 @@ class PdfBridge(QObject):
 
     @Property(dict, notify=currentDocumentChanged)
     def currentDocument(self) -> dict:
-        """Acik belgenin ozeti: {resourceId, documentId, fileUrl, pageCount, hasTextLayer}; kapaliysa {}."""
         return self._header
 
     @Property(list, notify=termsChanged)
@@ -91,24 +95,18 @@ class PdfBridge(QObject):
 
     @Property(dict, notify=readingStateChanged)
     def readingState(self) -> dict:
-        """Belge acilirken okuma durumu: {hasState, page, x, y, zoom}; kayit yoksa hasState=False."""
         return self._reading_state
 
     @Property(int, notify=revisionChanged)
     def revision(self) -> int:
-        """Belge acilip kapaninca ve her basarili yazmadan sonra artar; `notebookItems` gibi turetilmis
-        listelerin QML baglamalarini yeniden degerlendirmek icin kullanilir."""
         return self._revision
 
     @Property(dict, notify=jumpTargetChanged)
     def jumpTarget(self) -> dict:
-        """Derin baglantiyla istenen atlama: {token, page, x, y, annotationId}; yoksa {}. `token` her istekte artar
-        (ayni hedefe tekrar atlanabilsin)."""
         return self._jump_target
 
     @Property(int, notify=focusedAnnotationChanged)
     def focusedAnnotationId(self) -> int:
-        """Derin baglantiyla acilan ve kisa sure vurgulanan alinti (0 = yok)."""
         return self._focused_annotation
 
     @Slot(int, int, str)
@@ -141,11 +139,11 @@ class PdfBridge(QObject):
         self._jump_token += 1
         self._jump_target = {"token": self._jump_token, **target}
         self.jumpTargetChanged.emit()
-        self._set_focused_annotation(target["annotationId"])
+        self._set_focused(target["annotationId"])
         if target["annotationId"]:
             self._focus_timer.start()
 
-    def _set_focused_annotation(self, annotation_id: int) -> None:
+    def _set_focused(self, annotation_id: int) -> None:
         if annotation_id != self._focused_annotation:
             self._focused_annotation = annotation_id
             self.focusedAnnotationChanged.emit()
@@ -188,7 +186,10 @@ class PdfBridge(QObject):
         pending, self._pending_jump = self._pending_jump, None
         if opened and pending and pending[0] == resource_id:
             self._resolve_jump(pending[1], pending[2], pending[3])
-        self._set_header(_document_header(resource_id, document, self._library) if opened and document else {})
+        header = _document_header(resource_id, document, self._library) if opened and document else {}
+        if header != self._header:
+            self._header = header
+            self.currentDocumentChanged.emit()
         self.termsChanged.emit()
         self._bump_revision()
         return opened
@@ -200,7 +201,9 @@ class PdfBridge(QObject):
         self._flush_reading_state()
         self._session.close()
         self._load_reading_state(None)
-        self._set_header({})
+        if self._header:
+            self._header = {}
+            self.currentDocumentChanged.emit()
         self.termsChanged.emit()
         self._bump_revision()
 
@@ -312,15 +315,11 @@ class PdfBridge(QObject):
     def _changed(self, result):
         """Basarili (sifir olmayan / True) yazma sonrasi `contentChanged` yayar; sonucu aynen dondurur."""
         if result and self._header:
-            self._bump_revision()
+            self._revision += 1
+            self.revisionChanged.emit()
             self.contentChanged.emit(self._header["resourceId"])
         return result
 
     def _bump_revision(self) -> None:
         self._revision += 1
         self.revisionChanged.emit()
-
-    def _set_header(self, header: dict) -> None:
-        if header != self._header:
-            self._header = header
-            self.currentDocumentChanged.emit()

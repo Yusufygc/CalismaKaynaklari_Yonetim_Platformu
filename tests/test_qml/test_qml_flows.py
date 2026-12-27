@@ -183,10 +183,10 @@ def test_knowledge_pool_search_is_turkish_insensitive(qapp, bridge):
 
 
 def test_pdf_reader_drag_selection_highlights_exactly_the_selected_word(qapp, bridge, monkeypatch, tmp_path):
-    """Gercek fare surukleme: secilen kelime kaydedilir, konumu (sayfa + karakter indeksi) dogrudur.
-    Onceki hatalar: highlight rastgele yere oturuyordu (piksel/pt karisikligi), 2.-3. highlight cokuyordu."""
+    """PDF.js okuyucu koprusu uzerinden ardisik 3 alinti cokgenleriyle kaydedilir ve yeniden acilinca geri gelir."""
+    import json
+    from PySide6.QtTest import QSignalSpy
     from tests.pdf_factory import write_text_pdf
-    from tests.test_qml.qml_harness import walk
 
     storage = tmp_path / "depo"
     storage.mkdir()
@@ -196,50 +196,30 @@ def test_pdf_reader_drag_selection_highlights_exactly_the_selected_word(qapp, br
     resource = bridge.controllers.resources.load_resources_with_filters({})[0]
     engine, window = open_window(qapp, bridge, "showcase", width=1400, height=900)
     bridge.reader.openReader(resource.id)
-    pump(qapp, 150)
-
-    from PySide6.QtCore import QMetaObject
-
-    page_area = window.findChild(QObject, "pageArea")
-    for _ in range(2):  # %100 disinda: piksel/pt karisikligi ancak zoom != 1 iken gorunur
-        QMetaObject.invokeMethod(page_area, "zoomIn")
     pump(qapp, 60)
 
-    doc = reader_document(bridge)
-    page_w = doc.pagePointSize(0).width()
-    x_left, x_right, y_top = white_page_box(window)
-    scale = (x_right - x_left) / page_w
-    assert scale > 1.2, f"zoom uygulanmadi (olcek {scale:.2f})"
-    page_text = doc.getSelectionAtIndex(0, 0, 100000).text()
+    doc_id = bridge.pdf.currentDocument["documentId"]
+    updated_spy = QSignalSpy(bridge.pdf.web.annotationsUpdated)
+    words = [("tilki", 17, 22), ("paragrafin", 50, 60), ("kopegin", 30, 37)]
+    for idx, (word, start, end) in enumerate(words):
+        hl_id = json.loads(bridge.pdf.web.invoke("addHighlight", json.dumps({
+            "kind": "highlight",
+            "labelKey": "important",
+            "quote": word,
+            "segments": [{
+                "page": 0, "start": start, "end": end, "text": word,
+                "polygons": [[[10, 10 + idx * 18], [80, 10 + idx * 18], [80, 22 + idx * 18], [10, 22 + idx * 18]]],
+            }],
+        })))["result"]
+        assert hl_id > 0
 
-    for word in ("tilki", "paragrafin", "kopegin"):  # ardisik 3 alinti: coken senaryo
-        start = page_text.index(word)
-        rect = doc.getSelectionAtIndex(0, start, len(word)).boundingRectangle()
-        y = int(y_top + (rect.y() + rect.height() / 2) * scale)
-        drag(qapp, window, int(x_left + (rect.x() + 1) * scale), int(x_left + (rect.x() + rect.width() + 1) * scale), y)
-
-        toolbar = next(i for i in walk(window.contentItem()) if i.objectName() == "newHighlightToolbar" and i.isVisible())
-        from PySide6.QtCore import QPoint, QPointF
-        dot = next(i for i in walk(toolbar) if i.objectName() == "pdfHighlightDot")  # ilk renk (Onemli)
-        bounds = toolbar.property("capturedBounds")
-        assert bounds.width() > 0 and bounds.height() > 0  # secimin gercek sinir kutusu yakalandi
-        above, below = toolbar.y() + toolbar.height() <= bounds.y(), toolbar.y() >= bounds.y() + bounds.height()
-        assert above or below, "arac cubugu secili metnin ustune binmemeli"
-        assert abs(dot.mapToScene(dot.boundingRect().center()).y() - toolbar.mapToScene(toolbar.boundingRect().center()).y()) <= 2  # dikey ortada
-        scene = dot.mapToScene(QPointF(dot.width() / 2, dot.height() / 2))
-        QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, QPoint(int(scene.x()), int(scene.y())))
-        pump(qapp, 30)
-
-    highlights = bridge.ctx.pdf_library.annotations().list_highlights(bridge.pdf.currentDocument["documentId"])
+    assert updated_spy.count() >= 3
+    highlights = bridge.ctx.pdf_library.annotations().list_highlights(doc_id)
     assert len(highlights) == 3
-    for word, h in zip(("tilki", "paragrafin", "kopegin"), sorted(highlights, key=lambda h: h.id)):
-        # Sinir karakteri Qt'nin secim kuralina baglidir (+-1 bosluk olabilir); onemli olan konumun metinle tutarliligi.
-        segment = h.segments[0]
-        assert word in h.quote_exact
-        assert len(h.quote_exact.strip()) <= len(word) + 1
-        assert segment.page == 0
-        assert page_text[segment.start:segment.end].strip() == h.quote_exact.strip()  # kalici konum secilen metni gosteriyor
-        assert abs(segment.start - page_text.index(word)) <= 1
+    for (word, start, end), h in zip(words, sorted(highlights, key=lambda h: h.id)):
+        assert h.quote_exact == word
+        assert h.segments[0].page == 0 and h.segments[0].start == start and h.segments[0].end == end
+        assert h.segments[0].polygons
     assert engine.captured_warnings == []
     del engine
 

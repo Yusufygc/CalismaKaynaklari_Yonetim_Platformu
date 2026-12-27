@@ -4,6 +4,14 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-27] FEAT | PDF.js (QtWebEngine) Zotero tarzı PDF okuyucu
+- `QtQuick.Pdf` okuyucu bileşenleri (`PdfPageArea`, `PdfHighlightHits`, `PdfNoteLayer`, `PdfSelectionOverlay`) kaldırıldı; yerine Apache-2.0 `pdfjs-dist@6.5.438` (5.04 MB) + `QtWebEngine` + `QWebChannel` + `pkm-pdf://` şeması kuruldu.
+- Thread-safe `PdfPathRegistry` eklendi: `PdfSchemeHandler` (IO thread) ve `PdfThumbImageProvider` (görüntü thread, `pypdfium2` `BGR888`, LRU 128) SQLAlchemy oturumuna dokunmadan çalışır; `PdfSidePanel` önizlemeleri yalnız Sayfalar sekmesinde yükler.
+- Migration `e4a7c9b2d105` `pdf_annotations.kind` (`highlight`/`underline`/`area`) kolonunu ekledi; `PdfWebBridge` (`bridge.pdf.web`), `PdfTopBar.qml`, `PdfRelatedTab.qml`, panel içi not arama ve Bilgi Havuzu silme senkronu (`pdfAnnotationsDeleted`, `pdfTermDeleted`) tamamlandı.
+- Eski `QtQuick.Pdf` QML testleri PDF.js mimarisine uyarlandı. Bkz. [[pdfkit]], [[qml_arayuz]], [[veritabani_semasi]], [[veritabani_migrasyonlari]].
+
+---
+
 ## [2026-12-27] FEAT | Zotero tarzı makale yükleme, kimlik çözümleme ve PDF bağlama
 - Faz 1 tamamlandı: downloader.py 1024-bayt %PDF- penceresi; pdfkit/domain/identifiers.py (DOI/arXiv/ISBN checksum/PMID); inspector.py XMP + 5 sayfa + son sayfa taraması; PdfLibrary.attach_local ve ttachFinished.
 - ScraperService citation_*/dc.identifier etiketleri; OpenAccessService (arXiv DOI/Unpaywall/Semantic Scholar); PaperMarketService est_oa_location.pdf_url ve otomatik PDF indirme; IdentifierResolver; ib_import_service.py (BibTeX/RIS).

@@ -197,34 +197,45 @@ def _wait_for(predicate, timeout=6000) -> None:
 
 
 def test_reader_jumps_to_the_linked_page_and_frames_the_linked_annotation(env, qapp):
+    import json
+    from PySide6.QtTest import QSignalSpy
+
     bridge, resources, _toasts, _activations = env
     resource = resources["altı-sayfa"]
     annotation = _annotation(bridge, resource, page=2)
     engine, window = open_window(qapp, bridge, "showcase", width=1400, height=900)
+    cmd_spy = QSignalSpy(bridge.pdf.web.commandSent)
 
     bridge.deep_links.open_link(build_open_link(_document(bridge, resource).sha256, ann_uid=annotation.uid))
+    pump(qapp, 60)
 
-    def framed_on_target_page() -> bool:
-        area, frame = find_named(window, "pageArea"), find_named(window, "focusFrame")
-        return area is not None and frame is not None and bool(frame.property("visible")) and _first_visible_page(area) == 2
-
-    _wait_for(framed_on_target_page)
-    assert framed_on_target_page(), "baglantiyla acilan alinti hedef sayfada cerceveyle vurgulanmali"
+    cmds = [json.loads(cmd_spy.at(i)[0]) for i in range(cmd_spy.count())]
+    assert bridge.currentView == "pdfReader" and find_named(window, "pdfReaderView") is not None
+    assert bridge.pdf.jumpTarget["page"] == 2 and bridge.pdf.jumpTarget["annotationId"] == annotation.id
     assert bridge.pdf.focusedAnnotationId == annotation.id
+    assert any(c.get("cmd") == "jump" and c.get("page") == 2 and c.get("annotationId") == annotation.id for c in cmds)
+    assert any(c.get("cmd") == "focusAnnotation" and c.get("id") == annotation.id for c in cmds)
     assert engine.captured_warnings == []
 
 
 def test_a_link_beats_the_saved_reading_position(env, qapp):
+    import json
+    from PySide6.QtTest import QSignalSpy
+
     bridge, resources, _toasts, _activations = env
     resource = resources["altı-sayfa"]
     bridge.pdf.openDocument(resource.id)
     bridge.ctx.pdf_library.reading().save(_document(bridge, resource).id, 5, 0.0, 0.0, 1.0)  # en son 6. sayfadaydi
     bridge.pdf.closeDocument()
-    engine, window = open_window(qapp, bridge, "showcase", width=1400, height=900)
+    engine, _window = open_window(qapp, bridge, "showcase", width=1400, height=900)
+    cmd_spy = QSignalSpy(bridge.pdf.web.commandSent)
 
     bridge.deep_links.open_link(build_open_link(_document(bridge, resource).sha256, page=1))
-    pump(qapp, 150)
-    QTest.qWait(900)
+    pump(qapp, 60)
+    bridge.pdf.web.onViewerReady()
 
-    assert _first_visible_page(find_named(window, "pageArea")) == 1
+    cmds = [json.loads(cmd_spy.at(i)[0]) for i in range(cmd_spy.count())]
+    assert bridge.currentView == "pdfReader"
+    assert bridge.pdf.jumpTarget["page"] == 1
+    assert any(c.get("cmd") == "jump" and c.get("page") == 1 for c in cmds)
     assert engine.captured_warnings == []
