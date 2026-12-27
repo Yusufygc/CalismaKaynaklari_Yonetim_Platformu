@@ -2,6 +2,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, Signal
 
+from core.logger import log
 from pdfkit.api import read_outline
 from workers.emit import emit_safely
 
@@ -12,7 +13,7 @@ class PdfOutlineWorkerSignals(QObject):
 
 class PdfOutlineWorker(QRunnable):
     """PDF anahatini (pypdfium2) arka planda okur: buyuk PDF'lerde UI thread'i bloklanmasin.
-    `read_outline` hata yakalayip bos liste dondurdugu icin burada ek try/except gerekmez."""
+    `is_file()` veya `read_outline` hata verirse loglanir ve bos liste yayilir."""
 
     def __init__(self, file_url: str, path: Path) -> None:
         super().__init__()
@@ -21,5 +22,9 @@ class PdfOutlineWorker(QRunnable):
         self.signals = PdfOutlineWorkerSignals()
 
     def run(self) -> None:
-        outline = read_outline(self._path) if self._path.is_file() else []
+        try:
+            outline = read_outline(self._path) if self._path.is_file() else []
+        except Exception:
+            log.exception("PDF anahati okunamadi: %s", self._path)
+            outline = []
         emit_safely(self.signals, "finished", self._file_url, outline)

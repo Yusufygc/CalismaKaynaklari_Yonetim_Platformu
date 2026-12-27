@@ -7,6 +7,10 @@ omit =
     .venv/*
     md/*
     docs/*
+    */shibokensupport/*
+    shibokensupport/*
+    pyscript
+    signature_bootstrap.py
 
 [report]
 skip_empty = True

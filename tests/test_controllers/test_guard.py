@@ -4,6 +4,8 @@ from contextlib import contextmanager
 from controllers._guard import guarded, run_guarded
 from controllers.resource_controller import ResourceController
 from core.events import event_bus
+from core.exceptions import ValidationError
+from pdfkit.domain.errors import NotAPdfError
 
 
 @contextmanager
@@ -16,23 +18,42 @@ def _errors():
         event_bus.error_occurred.disconnect(received.append)
 
 
-def test_guarded_returns_default_and_reports(qapp):
+def test_guarded_returns_default_and_reports_domain_error(qapp):
     @guarded("Islem yapilamadi", False)
     def boom():
-        raise RuntimeError("db kilitli")
+        raise ValidationError("Başlık boş olamaz.")
 
     with _errors() as errors:
         assert boom() is False
-    assert errors == ["db kilitli"]
+    assert errors == ["Başlık boş olamaz."]
 
 
-def test_run_guarded_returns_default_and_reports(qapp):
+def test_run_guarded_reports_pdfkit_error_message(qapp):
+    def boom():
+        raise NotAPdfError("PDF bozuk")
+
+    with _errors() as errors:
+        assert run_guarded(boom, "Dosya acilamadi", False) is False
+    assert errors == ["PDF bozuk"]
+
+
+def test_guarded_masks_unexpected_exception_details(qapp):
+    @guarded("Islem yapilamadi", False)
+    def boom():
+        raise RuntimeError("sqlite3.OperationalError: database is locked")
+
+    with _errors() as errors:
+        assert boom() is False
+    assert errors == ["Islem yapilamadi: beklenmeyen bir hata oluştu."]
+
+
+def test_run_guarded_masks_unexpected_exception_details(qapp):
     def boom():
         raise RuntimeError("servis hatasi")
 
     with _errors() as errors:
         assert run_guarded(boom, "Hata", False) is False
-    assert errors == ["servis hatasi"]
+    assert errors == ["Hata: beklenmeyen bir hata oluştu."]
 
 
 def test_guarded_factory_default_is_not_shared(qapp):

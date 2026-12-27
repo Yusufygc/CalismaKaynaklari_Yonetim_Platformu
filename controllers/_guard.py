@@ -7,7 +7,9 @@ from functools import wraps
 from typing import Any
 
 from core.events import event_bus
+from core.exceptions import PKMBaseError
 from core.logger import log
+from pdfkit.domain.errors import PdfkitError
 
 
 def run_guarded(fn: Callable[[], Any], message: str, default: Any = None, *, notify: bool = True) -> Any:
@@ -15,10 +17,15 @@ def run_guarded(fn: Callable[[], Any], message: str, default: Any = None, *, not
     Degisebilir varsayilan icin fabrika verin (`dict`): her hatada yeni nesne doner, paylasilmaz."""
     try:
         return fn()
-    except Exception as exc:
+    except (PKMBaseError, PdfkitError) as exc:
         log.exception("%s: %s", message, exc)
         if notify:
             event_bus.error_occurred.emit(str(exc))
+        return default() if callable(default) else default
+    except Exception as exc:
+        log.exception("%s: %s", message, exc)
+        if notify:
+            event_bus.error_occurred.emit(f"{message}: beklenmeyen bir hata oluştu.")
         return default() if callable(default) else default
 
 

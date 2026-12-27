@@ -1,4 +1,6 @@
+import faulthandler
 import sys
+import threading
 from pathlib import Path
 
 # Dev modunda proje kökünü sys.path'e ekle. Frozen exe'de PyInstaller
@@ -12,8 +14,9 @@ from PySide6.QtWebEngineQuick import QtWebEngineQuick
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
 
+from core.config import settings
 from core.fonts import register_bundled_fonts
-from core.logger import log
+from core.logger import install_qt_message_handler, log
 from core.paths import pdf_storage_dir, resource_path, user_data_dir
 from core.single_instance import (
     ACTIVATE_MESSAGE,
@@ -35,6 +38,26 @@ from ui_qml.pdf_web_scheme import register_pdf_scheme
 from utils.db_utils import get_session, init_db, snapshot_database_daily
 
 
+_FAULT_LOG_HANDLE = None
+
+
+def _enable_faulthandler(crash_log_path: Path | None = None) -> Path | None:
+    """Native cokmelerde (PySide6/WebEngine/pypdfium2) C-seviyesi izi `crash.log`'a yazar."""
+    global _FAULT_LOG_HANDLE
+    target = Path(crash_log_path) if crash_log_path is not None else Path(settings.LOG_FILE).with_name("crash.log")
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        handle = target.open("a", encoding="utf-8")
+        faulthandler.enable(file=handle, all_threads=True)
+    except OSError:
+        log.warning("Faulthandler acilamadi: %s", target, exc_info=True)
+        return None
+    if _FAULT_LOG_HANDLE is not None and _FAULT_LOG_HANDLE is not handle:
+        _FAULT_LOG_HANDLE.close()
+    _FAULT_LOG_HANDLE = handle
+    return target
+
+
 def _install_global_exception_hook() -> None:
     """Son çare güvenlik ağı: `PKMBaseError` dışındaki, servis/controller
     katmanının hiç beklemediği bir hata (örn. gerçek bir programlama hatası)
@@ -43,10 +66,28 @@ def _install_global_exception_hook() -> None:
     (core/logger.py: konsol sadece WARNING+, dosya her şeyi tutuyor)."""
 
     def _hook(exc_type, exc_value, exc_tb) -> None:
-        log.critical("Yakalanmamis/beklenmeyen hata:", exc_info=(exc_type, exc_value, exc_tb))
+        if not issubclass(exc_type, KeyboardInterrupt):
+            log.critical("Yakalanmamis/beklenmeyen hata:", exc_info=(exc_type, exc_value, exc_tb))
         sys.__excepthook__(exc_type, exc_value, exc_tb)
 
+    def _thread_hook(args: threading.ExceptHookArgs) -> None:
+        if args.exc_type is not SystemExit:
+            thread_name = getattr(args.thread, "name", "?")
+            log.critical(
+                "Arka plan thread'inde yakalanmamis hata (%s):",
+                thread_name,
+                exc_info=(args.exc_type, args.exc_value, args.exc_traceback),
+            )
+        threading.__excepthook__(args)
+
     sys.excepthook = _hook
+    threading.excepthook = _thread_hook
+
+
+def _install_runtime_diagnostics() -> None:
+    _install_global_exception_hook()
+    _enable_faulthandler()
+    install_qt_message_handler()
 
 
 def _create_application() -> QGuiApplication:
@@ -140,7 +181,7 @@ def _release_telegram_lock(handle) -> None:
 
 def _run_headless_telegram_sync() -> int:
     """GUI/WebEngine acmadan bekleyen Telegram ogelerini SQLite'a aktarir (`--telegram-sync`)."""
-    _install_global_exception_hook()
+    _install_runtime_diagnostics()
     QCoreApplication(sys.argv)
     if send_message(default_name(), SYNC_TELEGRAM_MESSAGE):
         log.info("Uygulama acik; Telegram esitleme istegi calisan ornege iletildi.")
@@ -176,7 +217,7 @@ def _handle_instance_message(message: str, bridge: QmlBridge) -> None:
 def main() -> None:
     if "--telegram-sync" in sys.argv[1:]:
         sys.exit(_run_headless_telegram_sync())
-    _install_global_exception_hook()
+    _install_runtime_diagnostics()
     app = _create_application()
     log.info("Uygulama baslatiliyor (QML Arayuzu)...")
     instance = _claim_single_instance()

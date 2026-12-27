@@ -197,6 +197,11 @@ UI ile service arasındaki köprü. Her method try/except ile sarılır; hata �
 | `InvalidURLError` | URL formatı bozuk veya scheme eksik |
 | `DuplicateRecordError` | Aynı isimde kategori/tag ekleme girişimi |
 
+**Gözlemlenebilirlik ve hata sınırı (2026-12-28):**
+- `controllers/_guard.py::run_guarded`: `PKMBaseError`/`PdfkitError` hatalarında kullanıcıya iş kuralı mesajı (`str(exc)`) iletilir; beklenmeyen sistem hataları yalnızca `app.log`'a tam traceback ile yazılır, UI toast'una genel mesaj (`"<işlem>: beklenmeyen bir hata oluştu."`) gider.
+- `core/logger.py`: `sys.stdout` `None` iken (paketli pencereli exe / `pythonw`) `StreamHandler` eklenmez; `_RedactingFormatter` mesaj ve traceback içindeki Telegram bot token desenini (`bot***`) maskeler; `install_qt_message_handler()` Qt/QML mesajlarını `[Qt]` önekiyle `pkm` logger'ına yönlendirir.
+- `main.py`: `sys.excepthook` yanında `threading.excepthook` ve `faulthandler` (`crash.log`) etkinleştirilir.
+
 ## İlgili Sayfalar
 [[veritabani_semasi]] · [[dizin_yapisi]] · [[mimari_kurallari]] · [[event_bus]]
 

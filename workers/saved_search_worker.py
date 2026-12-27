@@ -22,7 +22,12 @@ class SavedSearchCheckWorker(QRunnable):
         service = PaperMarketService()
         results = []
         for search in self._searches:
-            page = service.search_page(search["topic"], "recent", MarketFilters.from_dict(search["filters"]))
+            try:
+                page = service.search_page(search["topic"], "recent", MarketFilters.from_dict(search["filters"]))
+            except Exception as exc:
+                log.exception("Kayitli arama kontrolu beklenmeyen hata: id=%s", search.get("id"))
+                results.append({"id": search.get("id"), "newCount": 0, "error": str(exc) or exc.__class__.__name__})
+                continue
             if page.error:
                 log.warning("Kayitli arama kontrolu basarisiz: id=%s - %s", search["id"], page.error)
                 results.append({"id": search["id"], "newCount": 0, "error": page.error})

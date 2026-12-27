@@ -4,6 +4,15 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-28] FIX | Loglama, hata yakalama ve test altyapısı iyileştirmeleri
+- core/logger.py: _RedactingFormatter (mesaj ve traceback içinde Telegram token maskeleme), stdout=None iken StreamHandler eklememe ve install_qt_message_handler() eklendi; utils/db_utils.py kullanılmayan logging.config importu silindi.
+- main.py: 	hreading.excepthook, aulthandler (crash.log) ve Qt mesaj yönlendirmesi _install_runtime_diagnostics() altında birleştirildi (GUI ve --telegram-sync).
+- controllers/_guard.py: PKMBaseError/PdfkitError ile beklenmeyen sistem hataları ayrıldı; iç hata ayrıntısı toast yerine yalnızca pp.log'a yazılır.
+- workers/saved_search_worker.py, workers/pdf_outline_worker.py ve pdfkit/ui/library.py: yakalanmayan/sessiz yutulan hatalar korunup loglandı.
+- .coveragerc: shibokensupport/pyscript/signature_bootstrap.py dışlanarak CoverageWarning temizlendi; 	est_guard.py, 	est_logger_sql.py, 	est_main_hooks.py, 	est_worker_errors.py ve 	est_models.py eklendi/güncellendi.
+
+---
+
 ## [2026-12-28] FIX | YouTube kapak resimleri için HTTP/1.1 QML ağ fabrikası
 - `ui_qml/network_factory.py` eklendi ve `main.py`'de QML motoruna bağlandı: `Http2AllowedAttribute=False` ayarlayarak `i.ytimg.com` gibi HTTP/2 bağlantısını kapatan sunuculardan gelen `RemoteHostClosedError` hatasını çözer.
 - `qml/components/AppCard.qml`: Yedek gradyan banner `thumbnailImg.status !== Image.Ready` durumunda da gösteriliyor; `thumbnailImg` `opacity` ile yüklendiğinde görünür oluyor.

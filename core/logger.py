@@ -1,9 +1,24 @@
 import logging
+import re
 import sys
 from logging.handlers import RotatingFileHandler
 from core.config import settings
 
-_FORMATTER = logging.Formatter(
+_BOT_TOKEN_RE = re.compile(r"\bbot\d+:[A-Za-z0-9_-]{20,}")
+
+
+def _redact_tokens(text: str) -> str:
+    return _BOT_TOKEN_RE.sub("bot***", text)
+
+
+class _RedactingFormatter(logging.Formatter):
+    """Mesaj ve traceback icindeki Telegram bot token desenini maskeler."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        return _redact_tokens(super().format(record))
+
+
+_FORMATTER = _RedactingFormatter(
     fmt="%(asctime)s | %(levelname)-8s | %(name)s:%(lineno)d | %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
 )
@@ -20,7 +35,7 @@ def _build_file_handler() -> RotatingFileHandler:
     return handler
 
 
-class _ConsoleFormatter(logging.Formatter):
+class _ConsoleFormatter(_RedactingFormatter):
     """Konsolda sadece tek satirlik mesaj: traceback'ler (beklenen dogrulama
     hatalari dahil) yalnizca dosyaya yazilir, konsolu doldurmaz."""
 
@@ -49,14 +64,38 @@ def _build_logger(file_handler: RotatingFileHandler) -> logging.Logger:
     logger.setLevel(getattr(logging, settings.LOG_LEVEL.upper(), logging.DEBUG))
     logger.propagate = False  # kok logger'a sizip baska handler'larca tekrar basilmasin
 
-    console_handler = logging.StreamHandler(_console_stream())
-    console_handler.setFormatter(_CONSOLE_FORMATTER)
-    # Konsol sadece hata/uyari gorsun; tam gecmis (INFO/DEBUG dahil) dosyada kalir.
-    console_handler.setLevel(logging.WARNING)
+    stream = _console_stream()
+    if stream is not None:
+        console_handler = logging.StreamHandler(stream)
+        console_handler.setFormatter(_CONSOLE_FORMATTER)
+        # Konsol sadece hata/uyari gorsun; tam gecmis (INFO/DEBUG dahil) dosyada kalir.
+        console_handler.setLevel(logging.WARNING)
+        logger.addHandler(console_handler)
 
-    logger.addHandler(console_handler)
     logger.addHandler(file_handler)
     return logger
+
+
+def install_qt_message_handler():
+    """Qt/QML mesajlarini `pkm` logger'ina yonlendirir ve onceki handler'i doner."""
+    from PySide6.QtCore import QtMsgType, qInstallMessageHandler
+
+    levels = {
+        QtMsgType.QtDebugMsg: logging.DEBUG,
+        QtMsgType.QtInfoMsg: logging.INFO,
+        QtMsgType.QtWarningMsg: logging.WARNING,
+        QtMsgType.QtCriticalMsg: logging.ERROR,
+        QtMsgType.QtFatalMsg: logging.CRITICAL,
+    }
+
+    def _handler(msg_type, context, message: str) -> None:
+        level = levels.get(msg_type, logging.WARNING)
+        location = ""
+        if context is not None and context.file:
+            location = f" ({context.file}:{context.line})"
+        log.log(level, "[Qt]%s %s", location, message)
+
+    return qInstallMessageHandler(_handler)
 
 
 def _configure_sqlalchemy_logging(file_handler: RotatingFileHandler) -> None:

@@ -356,7 +356,8 @@ def _adopt_one(service: DocumentService, catalog: ResourceCatalogPort, item: Leg
     new_path = service.store.absolute(prepared.stored.rel_path)
     try:
         service.register(prepared, item.resource_id, "local")
-    except Exception:
+    except Exception as exc:
+        log.warning("Eski PDF kaydedilemedi: %s - %s", item.path, exc)
         return False
     if new_path != item.path and not catalog.repoint(item, new_path):
         return False
