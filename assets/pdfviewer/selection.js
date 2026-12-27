@@ -1,5 +1,6 @@
 // Dogal DOM metin secimini (cok sutunlu ve sayfa asan dahil) page-point segment listesine cevirir.
 import { clampPopover } from "./annotations.js";
+import { transformPolygon } from "./coords.js";
 
 function mergeLineRects(rects) {
   if (!rects.length) return [];
@@ -22,7 +23,7 @@ function mergeLineRects(rects) {
   return merged;
 }
 
-export function extractSelectionPayload(pageSlots, pageScale) {
+export function extractSelectionPayload(pageSlots, pageScale, baseSizes = [], rotation = 0) {
   const sel = window.getSelection();
   if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
   const fullText = sel.toString().trim();
@@ -45,12 +46,16 @@ export function extractSelectionPayload(pageSlots, pageScale) {
       }));
     if (!localRects.length) continue;
     const merged = mergeLineRects(localRects);
-    const polygons = merged.map((r) => [
-      [r.x, r.y],
-      [r.x + r.w, r.y],
-      [r.x + r.w, r.y + r.h],
-      [r.x, r.y + r.h],
-    ]);
+    const base = baseSizes[pageIdx];
+    const polygons = merged.map((r) => {
+      const corners = [
+        [r.x, r.y],
+        [r.x + r.w, r.y],
+        [r.x + r.w, r.y + r.h],
+        [r.x, r.y + r.h],
+      ];
+      return base ? transformPolygon(corners, base.w, base.h, rotation, true) : corners;
+    });
     segments.push({ page: pageIdx, start: 0, end: fullText.length, text: fullText, polygons });
   }
   if (!segments.length) return null;

@@ -47,19 +47,41 @@ Item {
     // Kart Gövdesi (Hover animasyonlu)
     Rectangle {
         id: cardBody
+        readonly property bool isHovered: mouseArea.containsMouse || simplePinMouse.containsMouse || simpleFavMouse.containsMouse || richPinMouse.containsMouse || richFavMouse.containsMouse
         anchors.fill: parent
-        anchors.topMargin: mouseArea.containsMouse ? 0 : 3
-        anchors.bottomMargin: mouseArea.containsMouse ? 3 : 0
+        anchors.topMargin: isHovered ? 0 : 3
+        anchors.bottomMargin: isHovered ? 3 : 0
         radius: Theme.radiusMd
-        color: root.isSelected ? Theme.accentSubtle : (mouseArea.containsMouse ? Theme.bgElevated : Theme.bgSurface)
+        color: root.isSelected ? Theme.accentSubtle : (isHovered ? Theme.bgElevated : Theme.bgSurface)
         border.width: root.isSelected ? 2 : 1
-        border.color: root.isSelected ? Theme.accent : (mouseArea.containsMouse ? Theme.borderStrong : Theme.borderSubtle)
+        border.color: root.isSelected ? Theme.accent : (isHovered ? Theme.borderStrong : Theme.borderSubtle)
         clip: true
 
         Behavior on anchors.topMargin { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
         Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
         Behavior on color { ColorAnimation { duration: Theme.animFast } }
         Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
+
+        // Kart Tıklama: ilk çocuk olduğu için Pin/Favori butonlarının altında kalır ve onların tıklamalarını yutmaz.
+        MouseArea {
+            id: mouseArea
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: function(mouse) {
+                if (mouse.button === Qt.RightButton)
+                    root.contextMenuRequested(mouse.x, mouse.y)
+                else if (mouse.modifiers & Qt.ControlModifier)
+                    root.ctrlClicked()
+                else
+                    root.clicked()
+            }
+            onDoubleClicked: function(mouse) {
+                if (mouse.button === Qt.LeftButton && !(mouse.modifiers & Qt.ControlModifier))
+                    root.openRequested()
+            }
+        }
 
         // Sade modda sol kenar kategori şeridi
         Rectangle {
@@ -139,6 +161,7 @@ Item {
 
                     // Pin Butonu
                     Rectangle {
+                        objectName: "cardPinButton"
                         width: 24
                         height: 24
                         radius: Theme.radiusPill
@@ -154,10 +177,11 @@ Item {
                         }
 
                         MouseArea {
+                            id: simplePinMouse
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
+                            onClicked: function(mouse) {
                                 mouse.accepted = true
                                 root.pinToggled()
                             }
@@ -166,6 +190,7 @@ Item {
 
                     // Favori Butonu
                     Rectangle {
+                        objectName: "cardFavoriteButton"
                         width: 24
                         height: 24
                         radius: Theme.radiusPill
@@ -181,10 +206,11 @@ Item {
                         }
 
                         MouseArea {
+                            id: simpleFavMouse
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
+                            onClicked: function(mouse) {
                                 mouse.accepted = true
                                 root.favoriteToggled()
                             }
@@ -200,6 +226,24 @@ Item {
                 visible: !root.isSimple
                 clip: true
 
+                // Küçük Resim Yoksa veya Yüklenemediyse Şık Gradyan Banner
+                Rectangle {
+                    anchors.fill: parent
+                    visible: root.thumbnailUrl === "" || thumbnailImg.status !== Image.Ready
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Theme.gradientHeaderStart }
+                        GradientStop { position: 1.0; color: Qt.alpha(root.categoryColor, Theme.isDark ? 0.25 : 0.15) }
+                    }
+
+                    // Arka plan filigran ikonu
+                    AppIcon {
+                        anchors.centerIn: parent
+                        name: root.hasPdf ? "fa5s.file-pdf" : "fa5s.globe"
+                        size: 38
+                        color: Qt.alpha(Theme.textMuted, 0.25)
+                    }
+                }
+
                 // Küçük Resim Varsa
                 Image {
                     id: thumbnailImg
@@ -207,6 +251,7 @@ Item {
                     source: root.thumbnailUrl
                     fillMode: Image.PreserveAspectCrop
                     visible: root.thumbnailUrl !== ""
+                    opacity: status === Image.Ready ? 1 : 0
                     smooth: true
                     cache: true
                 }
@@ -228,24 +273,6 @@ Item {
                         name: "fa5s.play"
                         size: 14
                         color: Theme.textOnAccent
-                    }
-                }
-
-                // Küçük Resim Yoksa Şık Gradyan Banner
-                Rectangle {
-                    anchors.fill: parent
-                    visible: root.thumbnailUrl === ""
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: Theme.gradientHeaderStart }
-                        GradientStop { position: 1.0; color: Qt.alpha(root.categoryColor, Theme.isDark ? 0.25 : 0.15) }
-                    }
-
-                    // Arka plan filigran ikonu
-                    AppIcon {
-                        anchors.centerIn: parent
-                        name: root.hasPdf ? "fa5s.file-pdf" : "fa5s.globe"
-                        size: 38
-                        color: Qt.alpha(Theme.textMuted, 0.25)
                     }
                 }
 
@@ -293,6 +320,7 @@ Item {
 
                     // Pin Butonu
                     Rectangle {
+                        objectName: "cardPinButton"
                         width: 26
                         height: 26
                         radius: Theme.radiusPill
@@ -308,10 +336,11 @@ Item {
                         }
 
                         MouseArea {
+                            id: richPinMouse
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
+                            onClicked: function(mouse) {
                                 mouse.accepted = true
                                 root.pinToggled()
                             }
@@ -320,6 +349,7 @@ Item {
 
                     // Favori Butonu
                     Rectangle {
+                        objectName: "cardFavoriteButton"
                         width: 26
                         height: 26
                         radius: Theme.radiusPill
@@ -335,10 +365,11 @@ Item {
                         }
 
                         MouseArea {
+                            id: richFavMouse
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
+                            onClicked: function(mouse) {
                                 mouse.accepted = true
                                 root.favoriteToggled()
                             }
@@ -564,26 +595,5 @@ Item {
                     }
                 }
             }
-
-        // Kart Tıklama (Ctrl+Tık: çoklu seçim, Sağ tık: bağlam menüsü)
-        MouseArea {
-            id: mouseArea
-            anchors.fill: parent
-            hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            cursorShape: Qt.PointingHandCursor
-            onClicked: function(mouse) {
-                if (mouse.button === Qt.RightButton)
-                    root.contextMenuRequested(mouse.x, mouse.y)
-                else if (mouse.modifiers & Qt.ControlModifier)
-                    root.ctrlClicked()
-                else
-                    root.clicked()
-            }
-            onDoubleClicked: function(mouse) {
-                if (mouse.button === Qt.LeftButton && !(mouse.modifiers & Qt.ControlModifier))
-                    root.openRequested()
-            }
-        }
     }
 }

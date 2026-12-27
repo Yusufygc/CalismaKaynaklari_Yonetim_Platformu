@@ -52,16 +52,15 @@ html, body {
 
 .spread-odd .pages-root,
 .spread-even .pages-root {
-  flex-direction: row;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
   justify-content: center;
-  align-items: flex-start;
+  align-items: start;
   gap: 16px;
 }
 
-.spread-odd .page-slot:first-child {
-  margin-left: 10%;
-  margin-right: 10%;
+.spread-even .page-slot:first-child {
+  grid-column: 2;
 }
 
 .page-slot {

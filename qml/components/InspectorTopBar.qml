@@ -13,55 +13,61 @@ Item {
     width: parent.width
     height: 48
 
-    Row {
+    // Sol Taraf: Harici URL Butonu (sağdaki aksiyonlarla çakışmadan elide olur)
+    Rectangle {
+        id: urlPill
+        objectName: "inspectorUrlPill"
+        visible: Boolean(root.resource && root.resource.url)
         anchors.left: parent.left
         anchors.leftMargin: 16
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 8
+        readonly property real maxPillWidth: Math.max(80, rightActions.x - 16 - 10)
+        width: Math.min(urlRow.implicitWidth + 16, maxPillWidth)
+        height: 26
+        radius: Theme.radiusPill
+        color: urlMouse.containsMouse ? Theme.bgHover : Theme.bgSurface
+        border.width: 1
+        border.color: urlMouse.containsMouse ? Theme.borderStrong : Theme.borderSubtle
+        clip: true
 
-        // Harici URL Butonu
-        Rectangle {
-            visible: Boolean(root.resource && root.resource.url)
-            implicitWidth: urlRow.implicitWidth + 16
-            implicitHeight: 26
-            radius: Theme.radiusPill
-            color: urlMouse.containsMouse ? Theme.bgHover : Theme.bgSurface
-            border.width: 1
-            border.color: urlMouse.containsMouse ? Theme.borderStrong : Theme.borderSubtle
+        Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
-            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+        Row {
+            id: urlRow
+            anchors.left: parent.left
+            anchors.leftMargin: 8
+            anchors.right: parent.right
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
 
-            Row {
-                id: urlRow
-                anchors.centerIn: parent
-                spacing: 6
-
-                AppIcon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "fa5s.external-link-alt"
-                    size: 11
-                    color: Theme.accent
-                }
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.resource && root.resource.domain ? root.resource.domain : "Bağlantıyı Aç"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontXs
-                    font.weight: Font.Medium
-                    color: Theme.accentText
-                }
+            AppIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "fa5s.external-link-alt"
+                size: 11
+                color: Theme.accent
             }
 
-            MouseArea {
-                id: urlMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    if (root.resource && root.resource.url) {
-                        bridge.reader.openResourceUrl(root.resource.url)
-                    }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(0, urlRow.width - 11 - 6)
+                elide: Text.ElideRight
+                text: root.resource && root.resource.domain ? root.resource.domain : "Bağlantıyı Aç"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontXs
+                font.weight: Font.Medium
+                color: Theme.accentText
+            }
+        }
+
+        MouseArea {
+            id: urlMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                if (root.resource && root.resource.url) {
+                    bridge.reader.openResourceUrl(root.resource.url)
                 }
             }
         }
@@ -69,6 +75,8 @@ Item {
 
     // Sağ Taraf: Pin, Favori, Kapat
     Row {
+        id: rightActions
+        objectName: "inspectorTopActions"
         anchors.right: parent.right
         anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter

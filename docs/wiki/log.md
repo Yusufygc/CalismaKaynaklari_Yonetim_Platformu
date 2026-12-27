@@ -4,6 +4,31 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-28] FIX | YouTube kapak resimleri için HTTP/1.1 QML ağ fabrikası
+- `ui_qml/network_factory.py` eklendi ve `main.py`'de QML motoruna bağlandı: `Http2AllowedAttribute=False` ayarlayarak `i.ytimg.com` gibi HTTP/2 bağlantısını kapatan sunuculardan gelen `RemoteHostClosedError` hatasını çözer.
+- `qml/components/AppCard.qml`: Yedek gradyan banner `thumbnailImg.status !== Image.Ready` durumunda da gösteriliyor; `thumbnailImg` `opacity` ile yüklendiğinde görünür oluyor.
+
+---
+
+## [2026-12-28] FIX | Çekmece üst çubuğu çakışması ve kart pin/favori tıklaması
+- `qml/components/InspectorTopBar.qml`: URL kapsülü sağdaki Pin/Favori/Kapat düğmeleriyle çakışmaması için `maxPillWidth` + `Text.ElideRight` ile sınırlandı.
+- `qml/components/AppCard.qml`: Tam kart `MouseArea`'sı `cardBody`'nin ilk çocuğu yapılarak Pin ve Favori butonlarının tıklamalarını yutması giderildi (hover durumu tüm butonları kapsayacak şekilde `isHovered`'a bağlandı). Regresyon testleri `test_faz3_academic_ux.py`'ye eklendi.
+
+---
+
+## [2026-12-27] FIX | PDF.js Ctrl+Wheel yakınlaştırmada bozuk/ters/beyaz sayfa
+- `assets/pdfviewer/app.js`: `renderSlot` artık mevcut DOM `<canvas>`'ına yazmak yerine ayrık `<canvas>` ve `.textLayer` üzerinde render edip tamamlanınca `replaceWith` ile değiştirir; `renderGen` + `renderTasks` + `cancelAllRenders()` eşzamanlı PDF.js render çakışmasını engeller (`RenderingCancelledException` yakalanır).
+- `wheel` (`Ctrl+Wheel`) olayı anında `resizeSlots()` ile imleç odaklı CSS ölçekleme yapar ve HiDPI yeniden çizimi 120 ms debounce (`zoomRenderTimer`) ile çalıştırır. Bkz. [[pdfkit]].
+
+---
+
+## [2026-12-27] FIX | PDF.js çift sayfa CSS Grid ve döndürmede çizim/not hizalama
+- `assets/pdfviewer/coords.js` eklendi: kanonik 0° sayfa-noktası uzayı ile 0/90/180/270° döndürülmüş görünüm uzayı arasında tam geri dönüşümlü dönüşüm.
+- `annotations.js`, `selection.js` ve `app.js` güncellendi: `rotate` artık PDF'i baştan yüklemeden `page.rotate + rotation` ile yerinde döndürür; vurgular, altı çizililer, alan işaretleri ve not pinleri dönen metni izler; dönükken eklenen yeni çizimler kanonik uzaya çevrilip kaydedilir.
+- `viewer.css` çift sayfa düzeni `flex-wrap` yerine kesin 2 sütunlu CSS Grid'e alındı (`setSpread` `fitMode = "width"` ile iki sayfayı yan yana sığdırır). Bkz. [[pdfkit]].
+
+---
+
 ## [2026-12-27] FEAT | Bağlantı Vitrini çoklu seçim (Ctrl+Tık) ve sağ tık silme menüsü
 - `ui_qml/bridges/library_bridge.py`: `deleteResource` `@Slot("QVariantList")` desteği ve `_delete_many` yardımcısıyla tek yenileme + tek bildirimle toplu silme (metot sayısı korunarak).
 - `qml/components/AppCard.qml` ve `qml/views/ShowcaseView.qml`: Ctrl+Tık çoklu seçim vurgusu + seçim rozeti, yüzen seçim çubuğu (`Seçilenleri Sil (N)`), `Delete`/`Esc` kısayolları ve sağ tık bağlam menüsü (`Aç`, `Sabitle`, `Favori`, `Seç`, `Sil` / `Seçilenleri Sil (N)`), `ConfirmDialog` onayı.

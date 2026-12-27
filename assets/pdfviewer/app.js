@@ -1,5 +1,6 @@
 import * as pdfjsLib from "pkm-pdf://viewer/vendor/pdf.mjs";
 import { openAnnotationPopover, openNotePopover, renderPageOverlay, scanEmbeddedAnnotations } from "./annotations.js";
+import { toBasePoint, toViewPoint, transformPolygon, viewDimensions } from "./coords.js";
 import { foldTr, createSearchController } from "./search.js";
 import { extractSelectionPayload, openTermPopover, showSelectionToolbar } from "./selection.js";
 
@@ -15,8 +16,12 @@ const embeddedBanner = document.getElementById("embeddedBanner");
 let channel = null;
 let pdfDoc = null;
 let pageSlots = [];
-let pageSizes = [];
+let baseSizes = [];
+let pageRotations = [];
 let pageRendered = new Set();
+let renderGen = 0;
+const renderTasks = new Map();
+let zoomRenderTimer = null;
 let pageTexts = [];
 let currentScale = 1.0;
 let fitMode = "width";
@@ -73,9 +78,9 @@ function refreshOverlays(onlyPages = null) {
   const indices = onlyPages ? Array.from(onlyPages) : pageSlots.map((_, idx) => idx);
   for (const i of indices) {
     const slot = pageSlots[i];
-    if (!slot || !pageSizes[i]) continue;
+    if (!slot || !baseSizes[i]) continue;
     renderPageOverlay(slot, {
-      pageIndex: i, pageW: pageSizes[i].w, pageH: pageSizes[i].h,
+      pageIndex: i, baseW: baseSizes[i].w, baseH: baseSizes[i].h, rotation,
       annotations, notes, searchHits: hits, activeHit: active, focusedId,
       onEditAnn: (ann, x, y) => openAnnotationPopover(popoverLayer, ann, x, y, labels, {
         close: closePopover,
@@ -145,7 +150,7 @@ async function ensureAllPageTexts() {
   for (let i = 0; i < pdfDoc.numPages; i++) {
     if (pageTexts[i]) continue;
     const page = await pdfDoc.getPage(i + 1);
-    const vp = page.getViewport({ scale: 1, rotation });
+    const vp = page.getViewport({ scale: 1, rotation: (pageRotations[i] + rotation) % 360 });
     const tc = await page.getTextContent();
     let folded = "";
     const items = [];
@@ -183,61 +188,105 @@ const search = createSearchController({
 });
 
 function computeScale() {
-  if (!pageSizes.length) return 1.0;
-  const maxW = Math.max(...pageSizes.map((s) => s.w));
-  const maxH = Math.max(...pageSizes.map((s) => s.h));
-  const availW = Math.max(240, scroller.clientWidth - 56);
+  if (!baseSizes.length) return 1.0;
+  const viewSizes = baseSizes.map((s) => viewDimensions(s.w, s.h, rotation));
+  const maxW = Math.max(...viewSizes.map((s) => s.w));
+  const maxH = Math.max(...viewSizes.map((s) => s.h));
+  const isSpread = spreadMode !== "single";
+  const availW = Math.max(240, scroller.clientWidth - (isSpread ? 56 : 48));
   const availH = Math.max(240, scroller.clientHeight - 40);
-  const divisor = spreadMode === "single" ? 1 : 2.08;
+  const divisor = isSpread ? 2 : 1;
   if (fitMode === "width") return Math.max(0.25, Math.min(4.0, (availW / divisor) / maxW));
   if (fitMode === "page") return Math.max(0.25, Math.min(4.0, Math.min((availW / divisor) / maxW, availH / maxH)));
   return currentScale;
+}
+
+function cancelAllRenders() {
+  clearTimeout(zoomRenderTimer);
+  zoomRenderTimer = null;
+  renderGen++;
+  for (const task of renderTasks.values()) {
+    try { task.cancel(); } catch {}
+  }
+  renderTasks.clear();
+  pageRendered.clear();
 }
 
 async function renderSlot(pageIdx) {
   if (!pdfDoc || pageRendered.has(pageIdx)) return;
   const slot = pageSlots[pageIdx];
   if (!slot) return;
+  const myGen = renderGen;
+  const prevTask = renderTasks.get(pageIdx);
+  if (prevTask) {
+    try { prevTask.cancel(); } catch {}
+    renderTasks.delete(pageIdx);
+  }
   pageRendered.add(pageIdx);
   const page = await pdfDoc.getPage(pageIdx + 1);
-  const vp = page.getViewport({ scale: currentScale, rotation });
-  const dpr = window.devicePixelRatio || 1;
-  let canvas = slot.querySelector("canvas");
-  if (!canvas) {
-    canvas = document.createElement("canvas");
-    slot.prepend(canvas);
+  if (myGen !== renderGen) {
+    pageRendered.delete(pageIdx);
+    return;
   }
+  const vp = page.getViewport({ scale: currentScale, rotation: (pageRotations[pageIdx] + rotation) % 360 });
+  const dpr = window.devicePixelRatio || 1;
+  // Ayrik canvas: eski goruntu CSS ile olcekli kalir, eszamanli iki render ayni baglama hic dokunmaz.
+  const canvas = document.createElement("canvas");
   canvas.width = Math.floor(vp.width * dpr);
   canvas.height = Math.floor(vp.height * dpr);
-  await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp, transform: [dpr, 0, 0, dpr, 0, 0] }).promise;
-
-  let tlDiv = slot.querySelector(".textLayer");
-  if (!tlDiv) {
-    tlDiv = document.createElement("div");
-    tlDiv.className = "textLayer";
-    slot.appendChild(tlDiv);
+  const task = page.render({ canvasContext: canvas.getContext("2d"), viewport: vp, transform: [dpr, 0, 0, dpr, 0, 0] });
+  renderTasks.set(pageIdx, task);
+  try {
+    await task.promise;
+  } catch (err) {
+    if (err?.name === "RenderingCancelledException") {
+      if (myGen === renderGen) pageRendered.delete(pageIdx);
+      return;
+    }
+    throw err;
+  } finally {
+    if (renderTasks.get(pageIdx) === task) renderTasks.delete(pageIdx);
   }
-  tlDiv.innerHTML = "";
+  if (myGen !== renderGen) return;
+  const oldCanvas = slot.querySelector("canvas");
+  if (oldCanvas) oldCanvas.replaceWith(canvas);
+  else slot.prepend(canvas);
+
+  const tlDiv = document.createElement("div");
+  tlDiv.className = "textLayer";
   pdfjsLib.setLayerDimensions(tlDiv, vp);
   const tl = new pdfjsLib.TextLayer({ textContentSource: page.streamTextContent(), container: tlDiv, viewport: vp });
   await tl.render();
+  if (myGen !== renderGen) return;
+  const oldTl = slot.querySelector(".textLayer");
+  if (oldTl) oldTl.replaceWith(tlDiv);
+  else slot.appendChild(tlDiv);
   refreshOverlays(new Set([pageIdx]));
 }
 
-function layoutPages() {
+function resizeSlots() {
   if (!pdfDoc) return;
-  currentScale = computeScale();
-  pageRendered.clear();
   for (let i = 0; i < pageSlots.length; i++) {
     const slot = pageSlots[i];
-    const sz = pageSizes[i];
+    const sz = viewDimensions(baseSizes[i].w, baseSizes[i].h, rotation);
     slot.style.width = `${Math.round(sz.w * currentScale)}px`;
     slot.style.height = `${Math.round(sz.h * currentScale)}px`;
     slot.dataset.scale = String(currentScale);
   }
   refreshOverlays();
-  renderVisible();
   reportMetrics();
+}
+
+function rerenderVisible() {
+  cancelAllRenders();
+  renderVisible();
+}
+
+function layoutPages() {
+  if (!pdfDoc) return;
+  currentScale = computeScale();
+  resizeSlots();
+  rerenderVisible();
 }
 
 function renderVisible() {
@@ -288,8 +337,10 @@ function attachSlotHandlers(slot, pageIdx) {
     const rect = slot.getBoundingClientRect();
     const xPt = (e.clientX - rect.left) / currentScale;
     const yPt = (e.clientY - rect.top) / currentScale;
+    const base = baseSizes[pageIdx];
+    const [bx, by] = base ? toBasePoint(xPt, yPt, base.w, base.h, rotation) : [xPt, yPt];
     setTool("select");
-    openNotePopover(popoverLayer, { id: 0, page: pageIdx, x: xPt, y: yPt, text: "" }, e.clientX, e.clientY, {
+    openNotePopover(popoverLayer, { id: 0, page: pageIdx, x: bx, y: by, text: "" }, e.clientX, e.clientY, {
       close: closePopover,
       onSave: (n, text) => invoke("addNote", { page: n.page, x: n.x, y: n.y, text }),
       onDelete: () => {},
@@ -332,19 +383,24 @@ function attachSlotHandlers(slot, pageIdx) {
     const minX = Math.min(start.x, x), maxX = Math.max(start.x, x);
     const minY = Math.min(start.y, y), maxY = Math.max(start.y, y);
     if (maxX - minX < 8 || maxY - minY < 8) return;
+    const base = baseSizes[pageIdx];
+    const corners = [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]];
+    const basePoly = base ? transformPolygon(corners, base.w, base.h, rotation, true) : corners;
     invoke("addHighlight", {
       kind: "area", labelKey: "important", quote: `[Alan · s.${pageIdx + 1}]`,
-      segments: [{ page: pageIdx, start: 0, end: 0, text: "", polygons: [[[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]]] }],
+      segments: [{ page: pageIdx, start: 0, end: 0, text: "", polygons: [basePoly] }],
     });
   });
 }
 
 async function loadDocument(payload) {
+  cancelAllRenders();
   trackView = false;
   hideToolbar();
   closePopover();
   search.clear();
   embeddedBanner.classList.add("hidden");
+  if (!docMeta || docMeta.documentId !== payload.documentId) rotation = 0;
   docMeta = payload;
   annotations = payload.annotations || [];
   notes = payload.notes || [];
@@ -352,7 +408,8 @@ async function loadDocument(payload) {
   if (payload.theme) applyThemeTokens(payload.theme);
   pagesRoot.innerHTML = "";
   pageSlots = [];
-  pageSizes = [];
+  baseSizes = [];
+  pageRotations = [];
   pageTexts = [];
   pageRendered.clear();
   if (!payload.documentId || !payload.pdfUrl) {
@@ -375,8 +432,9 @@ async function loadDocument(payload) {
   statusEl.classList.add("hidden");
   for (let i = 1; i <= pdfDoc.numPages; i++) {
     const p = await pdfDoc.getPage(i);
-    const vp = p.getViewport({ scale: 1, rotation });
-    pageSizes.push({ w: vp.width, h: vp.height });
+    const vp = p.getViewport({ scale: 1 });
+    baseSizes.push({ w: vp.width, h: vp.height });
+    pageRotations.push(p.rotate || 0);
     const slot = document.createElement("div");
     slot.className = "page-slot";
     slot.dataset.page = String(i - 1);
@@ -411,7 +469,21 @@ function applyJump(target) {
     search.run(target.find);
     return;
   }
-  scrollToPageRect(Math.min(target.page || 0, pageSlots.length - 1), [target.x || 0, target.y || 0, 10, 10]);
+  const idx = Math.min(target.page || 0, pageSlots.length - 1);
+  const base = baseSizes[idx];
+  const [vx, vy] = base ? toViewPoint(target.x || 0, target.y || 0, base.w, base.h, rotation) : [target.x || 0, target.y || 0];
+  scrollToPageRect(idx, [vx, vy, 10, 10]);
+}
+
+function applyRotation() {
+  if (!pdfDoc) return;
+  const prevPage = topViewState()?.page || 0;
+  const activeQuery = search.getQuery();
+  rotation = (rotation + 90) % 360;
+  pageTexts = [];
+  layoutPages();
+  scrollToPageRect(Math.max(0, Math.min(prevPage, pageSlots.length - 1)), null);
+  if (activeQuery) search.run(activeQuery);
 }
 
 function handleCommand(raw) {
@@ -423,13 +495,13 @@ function handleCommand(raw) {
     case "fitPage": fitMode = "page"; layoutPages(); break;
     case "goToPage": scrollToPageRect(Math.max(0, Math.min(Number(msg.page || 0), pageSlots.length - 1)), null); break;
     case "rotate":
-      rotation = (rotation + 90) % 360;
-      if (docMeta) loadDocument({ ...docMeta, annotations, notes });
+      applyRotation();
       break;
     case "setSpread":
       spreadMode = msg.mode || "single";
       document.body.classList.remove("spread-single", "spread-odd", "spread-even");
       document.body.classList.add(`spread-${spreadMode}`);
+      fitMode = "width";
       layoutPages();
       break;
     case "setReadingTheme":
@@ -452,7 +524,7 @@ function handleCommand(raw) {
 document.addEventListener("mouseup", () => {
   if (toolMode !== "select") return;
   setTimeout(() => {
-    const payload = extractSelectionPayload(pageSlots, currentScale);
+    const payload = extractSelectionPayload(pageSlots, currentScale, baseSizes, rotation);
     if (!payload) { hideToolbar(); return; }
     showSelectionToolbar(toolbar, payload, labels, { relinkId }, {
       hide: hideToolbar,
@@ -482,9 +554,21 @@ scroller.addEventListener("scroll", () => { renderVisible(); reportMetrics(); sc
 scroller.addEventListener("wheel", (e) => {
   if (!e.ctrlKey && !e.metaKey) return;
   e.preventDefault();
+  if (!pdfDoc) return;
+  const rect = scroller.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const contentX = scroller.scrollLeft + mx;
+  const contentY = scroller.scrollTop + my;
+  const oldScale = currentScale;
   fitMode = "custom";
-  currentScale = Math.max(0.25, Math.min(4.0, currentScale * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
-  layoutPages();
+  currentScale = Math.max(0.25, Math.min(4.0, oldScale * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+  const ratio = currentScale / oldScale;
+  resizeSlots();
+  scroller.scrollLeft = Math.max(0, contentX * ratio - mx);
+  scroller.scrollTop = Math.max(0, contentY * ratio - my);
+  clearTimeout(zoomRenderTimer);
+  zoomRenderTimer = setTimeout(() => rerenderVisible(), 120);
 }, { passive: false });
 window.addEventListener("resize", () => { if (fitMode !== "custom") layoutPages(); });
 document.addEventListener("keydown", (e) => {

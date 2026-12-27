@@ -29,6 +29,7 @@ from services.update_service import cleanup_update_dir
 from ui_qml.bridge import QmlBridge
 from ui_qml.context import Controllers
 from ui_qml.image_provider import IconImageProvider
+from ui_qml.network_factory import install_http1_network_factory
 from ui_qml.pdf_thumb_provider import PdfThumbImageProvider
 from ui_qml.pdf_web_scheme import register_pdf_scheme
 from utils.db_utils import get_session, init_db, snapshot_database_daily
@@ -86,6 +87,7 @@ def _create_application() -> QGuiApplication:
 def _create_engine(bridge: QmlBridge) -> QQmlApplicationEngine:
     """QML motorunu kurar ve `main.qml`'i yukler (ikon saglayici, import yolu, `bridge` context'i)."""
     engine = QQmlApplicationEngine()
+    install_http1_network_factory(engine)
     engine.addImageProvider("icon", IconImageProvider())  # qtawesome: image://icon/...
     engine.addImageProvider("pdfthumb", PdfThumbImageProvider(bridge.ctx.pdf_paths))
 

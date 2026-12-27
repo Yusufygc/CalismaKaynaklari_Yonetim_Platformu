@@ -34,12 +34,12 @@ Tüm UI bileşenleri hard-coded değerler yerine aşağıdaki merkezi dosyalarda
 - **Loglama:** Sadece konsola print atmak yasaktır. `core/logger.py` üzerinden yapılandırılmış, hem dosyaya (app.log) hem konsola yazan standart `logging` modülü kullanılmalıdır.
 
 ## 6. Wiki dosyaları güncellemesi
-Her işlemden sonra ilgili wiki dosyası güncellenir ve `docs/wiki/log.md`'nin **en üstüne** `## [YYYY-AA-GG] İŞLEM_TİPİ | Kısa açıklama` girdisi eklenir.
+Her işlemden sonra ilgili wiki dosyası güncellenir ve `docs/wiki/log.md`'nin **en üstüne** `## [YYYY-AA-GG] İŞLEM_TİPİ | Kısa açıklama` girdisi eklenir. Çözülen hataların kök sebebi, çözümü, regresyon testi ve tekrarlanmaması gereken teknik dersleri `rules.md`'ye değil [[cozulen_hatalar]] sayfasına yazılır.
 
 **İzinli işlem tipleri:** `FEAT` (yeni özellik), `FIX` (hata düzeltme), `REFACTOR` (davranış değiştirmeyen yeniden düzenleme), `REVIEW` (kod/mimari inceleme), `LINT` (bakım, ölü kod, wiki sağlığı), `INGEST` (dış kaynak/doküman alma). Eski girdilerdeki tipler (BUILD, UI, PERF, ...) olduğu gibi bırakılır; yeni girdiler bu altı tipten birini kullanır.
 
 ## 7. Tekrarlanmaması Gereken Hatalar (Denetimden Çıkan Dersler)
-Aşağıdaki maddeler gerçekten yaşanmış hatalardan çıkarıldı; kod yazarken/incelerken kontrol listesi olarak kullanılır.
+Aşağıdaki maddeler gerçekten yaşanmış hatalardan çıkarıldı; kod yazarken/incelerken kontrol listesi olarak kullanılır. Sonradan çözülen hataların ayrıntılı kayıtları ve teknik dersleri [[cozulen_hatalar]] sayfasındadır.
 
 **Boyut ve karmaşıklık eşikleri** (denetim betiği `audit_metrics.py` ile ölçülür; aşılırsa bölmeden merge edilmez)
 - Dosya ≤ 500 satır; sınıf ≤ 300 satır ve ≤ 20 metot (property getter ve slot dahil); fonksiyon ≤ 50 satır; CC ≤ 10; parametre ≤ 5; import ≤ 25; QML dosyası ≤ 500 satır.
@@ -94,4 +94,4 @@ yapılan işlmeler uygun ve detaylı açıklamalarla commit edilecek. Türkçe h
 
 ---
 
-**İlgili sayfalar:** [[mimari_kurallari]] · [[index]] · [[log]]
+**İlgili sayfalar:** [[mimari_kurallari]] · [[cozulen_hatalar]] · [[index]] · [[log]]

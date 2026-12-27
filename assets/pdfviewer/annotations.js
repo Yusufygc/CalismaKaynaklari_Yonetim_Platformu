@@ -1,4 +1,6 @@
 // SVG alinti katmani (highlight / underline / area), sayfa notlari, popover'lar ve gomulu PDF alintisi tarama.
+import { toViewPoint, transformPolygon, viewDimensions } from "./coords.js";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 function svgEl(tag, attrs = {}) {
@@ -22,13 +24,14 @@ export function clampPopover(el, x, y) {
 }
 
 export function renderPageOverlay(slot, ctx) {
-  const { pageIndex, pageW, pageH, annotations, notes, searchHits, activeHit, focusedId, onEditAnn, onEditNote } = ctx;
+  const { pageIndex, baseW, baseH, rotation = 0, annotations, notes, searchHits, activeHit, focusedId, onEditAnn, onEditNote } = ctx;
+  const { w: viewW, h: viewH } = viewDimensions(baseW, baseH, rotation);
   let svg = slot.querySelector(".pkm-overlay");
   if (!svg) {
     svg = svgEl("svg", { class: "pkm-overlay" });
     slot.appendChild(svg);
   }
-  svg.setAttribute("viewBox", `0 0 ${pageW} ${pageH}`);
+  svg.setAttribute("viewBox", `0 0 ${viewW} ${viewH}`);
   svg.innerHTML = "";
 
   // Arama eslesmeleri
@@ -49,15 +52,20 @@ export function renderPageOverlay(slot, ctx) {
     for (const seg of ann.segments || []) {
       if (seg.page !== pageIndex || !seg.polygons?.length) continue;
       for (const poly of seg.polygons) {
-        const pts = poly.map((p) => `${p[0]},${p[1]}`).join(" ");
-        const xs = poly.map((p) => p[0]);
-        const ys = poly.map((p) => p[1]);
+        const viewPoly = transformPolygon(poly, baseW, baseH, rotation, false);
+        const pts = viewPoly.map((p) => `${p[0]},${p[1]}`).join(" ");
+        const xs = viewPoly.map((p) => p[0]);
+        const ys = viewPoly.map((p) => p[1]);
         const minX = Math.min(...xs), maxX = Math.max(...xs);
         const minY = Math.min(...ys), maxY = Math.max(...ys);
 
         if (ann.kind === "underline") {
+          const bxs = poly.map((p) => p[0]);
+          const bys = poly.map((p) => p[1]);
+          const p1 = toViewPoint(Math.min(...bxs), Math.max(...bys) - 1, baseW, baseH, rotation);
+          const p2 = toViewPoint(Math.max(...bxs), Math.max(...bys) - 1, baseW, baseH, rotation);
           svg.appendChild(svgEl("line", {
-            x1: minX, y1: maxY - 1, x2: maxX, y2: maxY - 1,
+            x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1],
             stroke: ann.color, "stroke-width": 2.2,
           }));
           const hit = svgEl("polygon", { class: "pkm-hit", points: pts, fill: "transparent" });
@@ -90,12 +98,13 @@ export function renderPageOverlay(slot, ctx) {
   slot.querySelectorAll(".pkm-note-pin").forEach((n) => n.remove());
   for (const note of notes) {
     if (note.page !== pageIndex) continue;
+    const [vx, vy] = toViewPoint(note.x, note.y, baseW, baseH, rotation);
     const pin = document.createElement("div");
     pin.className = "pkm-note-pin";
     pin.textContent = "✎";
     pin.title = note.text;
-    pin.style.left = `${(note.x / pageW) * 100}%`;
-    pin.style.top = `${(note.y / pageH) * 100}%`;
+    pin.style.left = `${(vx / viewW) * 100}%`;
+    pin.style.top = `${(vy / viewH) * 100}%`;
     pin.addEventListener("click", (e) => { e.stopPropagation(); onEditNote(note, e.clientX, e.clientY); });
     slot.appendChild(pin);
   }

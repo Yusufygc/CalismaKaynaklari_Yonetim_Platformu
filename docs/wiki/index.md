@@ -10,6 +10,7 @@
 | Sayfa | Özet |
 |-------|------|
 | [[rules]] | Projenin anayasası: yazılım prensipleri, katman/DI kuralları, wiki ve commit disiplini, izinli log işlem tipleri |
+| [[cozulen_hatalar]] | Çözülen hataların kök sebepleri, düzeltmeleri, regresyon testleri ve tekrarlanmaması gereken teknik dersler |
 | [[mimari_kurallari]] | SOLID, Clean Code, DRY, merkezi varlık yönetimi, katman kuralları |
 | [[dizin_yapisi]] | Proje kök dizini, her modülün sorumluluğu, katman tablosu |
 
