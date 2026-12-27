@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from workers.extract_worker import ExtractWorker
+from workers.identifier_resolve_worker import IdentifierResolveWorker
 from workers.open_access_worker import OpenAccessWorker
 from workers.paper_metadata_worker import PaperMetadataWorker
 from workers.reading_suggestion_worker import ReadingSuggestionWorker
@@ -19,6 +20,7 @@ CASES = [
     ("workers.extract_worker.ArticleExtractionService", "extract_full_text", lambda: ExtractWorker(7, "https://x.org"), (7, None)),
     ("workers.open_access_worker.OpenAccessService", "find_pdf_url", lambda: OpenAccessWorker(7, "10.1/x"), (7, None)),
     ("workers.paper_metadata_worker.PaperMarketService", "find_paper_strict", lambda: PaperMetadataWorker(7, "10.1/x", "T"), (7, None, "ag yok")),
+    ("workers.identifier_resolve_worker.IdentifierResolver", "resolve", lambda: IdentifierResolveWorker("10.1/x", {"status": "INBOX"}), (None, {"status": "INBOX"}, "ag yok")),
     ("workers.reading_suggestion_worker.ReadingSuggestionService", "suggest", lambda: ReadingSuggestionWorker(["W1"]), ([], "ag yok")),
     ("workers.related_papers_worker.PaperMarketService", "related_papers", lambda: RelatedPapersWorker("W1", "cited"), ("W1", "cited", [], "ag yok")),
 ]

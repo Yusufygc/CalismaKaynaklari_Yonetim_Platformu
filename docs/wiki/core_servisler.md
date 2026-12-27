@@ -60,9 +60,16 @@ Aynı şekil: `get_by_resource(resource_id)`, `get_all_with_resource()`.
 
 | Metod | Açıklama |
 |-------|----------|
-| `extract_metadata(url)` | `og_title`, `og_description`, `thumbnail`, `favicon` çıkarır. Request/parse hatasında log yazar ve `{}` döndürür. |
+| `extract_metadata(url)` | `og_title`, `og_description`, `thumbnail`, `favicon` ve akademik `citation_*` / `dc.identifier` etiketlerini (`authors`, `year`, `venue`, `doi`, `oa_pdf_url`) çıkarır. Request/parse hatasında log yazar ve `{}` döndürür. |
 
 **SSRF redirect koruması (2026-09-28):** `is_blocked_host(url)` önceden sadece istek öncesi orijinal URL'e karşı kontrol ediliyordu — `requests.get` varsayılan olarak redirect'leri takip ettiğinden, dışarıdan erişilebilir bir URL iç ağ adresine yönlendirirse guard bunu göremiyordu (TOCTOU/SSRF bypass). `_safe_get()` eklendi: `allow_redirects=False` ile manuel redirect takibi yapıp her hop'ta `is_blocked_host` tekrar çağırıyor, `_MAX_REDIRECTS=5` sınırı var.
+
+### Akademik Yükleme ve Kimlik Çözümleme (2026-12-27, Faz 1)
+- **`services/identifier_resolver.py::IdentifierResolver`:** DOI (`OpenAlex` → `Crossref` + açık erişim PDF zenginleştirme), arXiv Atom XML, ISBN (OpenLibrary) ve PMID (PubMed E-utilities + PMC PDF) çözümleyicisi. `resolve_for_pdf` Zotero önceliğini (`arXiv → DOI → ISBN → çelişmeyen başlık`) uygular.
+- **`services/open_access_service.py::OpenAccessService`:** `arXiv DOI` kısa yolu → `OpenAlex` → `Unpaywall` → `Semantic Scholar` → `OpenAlex` kesin başlık yedeği sırasıyla açık erişim PDF arar.
+- **`services/paper_market_service.py::PaperMarketService`:** `_best_pdf_url` artık `primary_location.pdf_url` yanında `best_oa_location.pdf_url` ve açık erişimli `locations` kayıtlarını da yakalar; `PaperResult.pdf_url` `extra_metadata["oa_pdf_url"]` olarak saklanır ve `MarketSaver` kayıt sonrası arka plan PDF indirmesi başlatır.
+- **`services/bib_import_service.py`:** harici bağımlılık gerektirmeyen saf Python BibTeX (`.bib`/`.bibtex`) ve RIS (`.ris`) ayrıştırıcısı (`UTF-8-SIG` / `UTF-8` / `latin-1`).
+- **`ui_qml/bridges/intake_bridge.py::IntakeBridge` (`bridge.library.intake`):** `classifyInput`, `addByIdentifier`, `attachPdf`, `importPaths`/`importFolder`/`importBibliography` ve `_BatchPdfQueue` ilerleme sayacı (tek özet bildirim). Çalışma anında `models`/`sqlalchemy` import etmez. Arayüz: `ResourceIntakeBar.qml`, `ResourceFormModal.qml` (kopya URL kontrolü korunur), `InspectorDrawer.qml`, `ReaderView.qml` ("PDF Bağla") ve `main.qml` sürükle-bırak + ilerleme kapsülü.
 
 ### TagService — `services/tag_service.py`
 

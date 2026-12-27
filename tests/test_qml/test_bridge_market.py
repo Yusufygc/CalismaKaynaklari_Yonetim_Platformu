@@ -164,6 +164,7 @@ def test_qml_bridge_search_articles_ignores_blank_topic(qapp, session, monkeypat
 def test_qml_bridge_save_market_result_creates_resource(qapp, session, monkeypatch):
     bridge = QmlBridge(session)
     monkeypatch.setattr(bridge.ctx.extractor, "schedule", lambda *args: None)
+    monkeypatch.setattr(bridge.ctx.pdf_files, "start_download", lambda *args: None)
 
     bridge.market.saveMarketResult({
         "title": "Attention Is All You Need",

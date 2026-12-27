@@ -256,18 +256,55 @@ ApplicationWindow {
             }
         }
 
-        // 6. Yerel PDF Sürükle-Bırak
+        // 5b. Toplu PDF / klasör içe aktarma ilerleme kapsülü
+        Rectangle {
+            id: batchPill
+            objectName: "batchImportPill"
+            visible: bridge.library.intake.isBatchRunning
+            anchors.right: parent.right
+            anchors.rightMargin: 24
+            anchors.bottom: toast.top
+            anchors.bottomMargin: 8
+            z: 9998
+            implicitWidth: batchRow.implicitWidth + 24
+            implicitHeight: 34
+            radius: Theme.radiusPill
+            color: Theme.popoverBg
+            border.width: 1
+            border.color: Theme.accent
+
+            Row {
+                id: batchRow
+                anchors.centerIn: parent
+                spacing: 8
+
+                AppIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "fa5s.file-import"
+                    size: 13
+                    color: Theme.accent
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "İçe aktarılıyor: " + bridge.library.intake.batchDone + " / " + bridge.library.intake.batchTotal
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSm
+                    color: Theme.textPrimary
+                }
+            }
+        }
+
+        // 6. Yerel PDF / Klasör / BibTeX-RIS Sürükle-Bırak
         DropArea {
             id: pdfDropArea
             anchors.fill: parent
             onDropped: function(drop) {
                 if (!drop.hasUrls) return
-                for (var i = 0; i < drop.urls.length; i++) {
-                    var u = drop.urls[i].toString()
-                    if (u.toLowerCase().endsWith(".pdf")) {
-                        bridge.library.importLocalPdf(u)
-                    }
-                }
+                var urls = []
+                for (var i = 0; i < drop.urls.length; i++)
+                    urls.push(drop.urls[i].toString())
+                bridge.library.intake.importPaths(urls)
             }
         }
 
@@ -293,7 +330,7 @@ ApplicationWindow {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "PDF'i buraya bırak"
+                    text: "PDF, klasör veya BibTeX/RIS dosyasını buraya bırak"
                     font.family: Theme.fontHeading
                     font.pixelSize: Theme.fontLg
                     font.weight: Font.DemiBold

@@ -232,6 +232,7 @@ def serialize_paper(paper: PaperResult) -> dict:
         "authorIds": paper.author_ids,
         "isOpenAccess": paper.is_open_access,
         "hasPdf": paper.has_pdf,
+        "pdfUrl": paper.pdf_url or "",
         "libraryResourceId": 0,
     }
 

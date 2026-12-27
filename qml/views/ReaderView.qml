@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import "../components"
 import "../theme"
@@ -10,6 +11,14 @@ Item {
     property var resource: bridge.reader.currentReaderResource
     property int baseFontSize: 16
     property int zoomLevel: 0
+
+    FileDialog {
+        id: readerAttachPdfDialog
+        title: "Bu Makaleye PDF Bağla"
+        fileMode: FileDialog.OpenFile
+        nameFilters: ["PDF dosyaları (*.pdf)"]
+        onAccepted: if (root.resource && root.resource.id) bridge.library.intake.attachPdf(root.resource.id, selectedFile)
+    }
 
     Column {
         anchors.fill: parent
@@ -265,10 +274,10 @@ Item {
                             visible: !statusPanel.busy
                             text: {
                                 if (statusPanel.phase === "noOpenAccess")
-                                    return "Yayıncı sayfası otomatik okumaya kapalı ve ücretsiz bir PDF bulunamadı. Makaleyi tarayıcıda açıp kendi PDF'ini indirebilir, sonra \"Bilgisayardan PDF Yükle\" ile ekleyebilirsin."
+                                    return "Yayıncı sayfası otomatik okumaya kapalı ve ücretsiz bir PDF bulunamadı. Makaleyi tarayıcıda açıp kendi PDF'ini indirebilir, sonra aşağıdaki «PDF Bağla» ile doğrudan bu makaleye ekleyebilirsin."
                                 if (bridge.reader.canFindOpenAccess)
-                                    return "Yayıncı sayfaları (örneğin Elsevier, Springer) robotların okumasına izin vermeyebilir. Makalenin ücretsiz (açık erişimli) bir PDF kopyasını arayabilirsin."
-                                return "Site otomatik okumaya izin vermiyor olabilir ya da sayfada okunacak makale metni yok. Tekrar deneyebilir ya da sayfayı tarayıcıda açabilirsin."
+                                    return "Yayıncı sayfaları (örneğin Elsevier, Springer) robotların okumasına izin vermeyebilir. Makalenin ücretsiz (açık erişimli) bir PDF kopyasını arayabilir ya da kendi PDF'ini bağlayabilirsin."
+                                return "Site otomatik okumaya izin vermiyor olabilir ya da sayfada okunacak makale metni yok. Tekrar deneyebilir, PDF bağlayabilir ya da sayfayı tarayıcıda açabilirsin."
                             }
                         }
 
@@ -282,6 +291,13 @@ Item {
                                 iconName: "fa5s.file-pdf"
                                 variant: "primary"
                                 onClicked: bridge.reader.findOpenAccessPdf()
+                            }
+                            AppButton {
+                                objectName: "attachPdfButton"
+                                text: "PDF Bağla"
+                                iconName: "fa5s.paperclip"
+                                variant: statusPanel.phase === "noOpenAccess" ? "primary" : "secondary"
+                                onClicked: readerAttachPdfDialog.open()
                             }
                             AppButton {
                                 objectName: "retryExtractionButton"

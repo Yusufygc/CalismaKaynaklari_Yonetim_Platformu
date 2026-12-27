@@ -14,14 +14,26 @@ Item {
     property bool isScraping: false
     property string loadedUrl: ""  // düzenlemede forma ilk yüklenen adres (kopya uyarısı yalnız değişince çıkar)
 
+    readonly property string detectedKind: bridge.library.intake.classifyInput(urlInput.text)
+    readonly property bool isAcademicId: detectedKind === "doi" || detectedKind === "arxiv" || detectedKind === "isbn" || detectedKind === "pmid"
+
+    readonly property string academicHint: {
+        if (!isAcademicId) return ""
+        const names = { doi: "DOI", arxiv: "arXiv", isbn: "ISBN", pmid: "PMID" }
+        return names[detectedKind] + " algılandı — «Hızlı Ekle» künyeyi ve açık erişimli PDF'i otomatik getirir."
+    }
+
     // Adres alanının altındaki uyarı: biçim hatası ya da aynı adresin zaten kayıtlı olması ("" = uyarı yok).
     readonly property string urlHint: {
         const value = urlInput.text.trim()
         if (value === "" || value === root.loadedUrl) return ""
-        if (!/^(https?:\/\/[^\s\/]+\.[^\s]+|file:\/\/\/.+)$/i.test(value))
-            return "Adres http:// ya da https:// ile başlamalı (örnek: https://ornek.com/makale)."
-        const duplicate = bridge.library.duplicateTitleFor(value, root.resourceId)
-        return duplicate !== "" ? "Bu bağlantı zaten kayıtlı: " + duplicate : ""
+        const isHttpOrFile = /^(https?:\/\/[^\s\/]+\.[^\s]+|file:\/\/\/.+)$/i.test(value)
+        if (isHttpOrFile) {
+            const duplicate = bridge.library.duplicateTitleFor(value, root.resourceId)
+            return duplicate !== "" ? "Bu bağlantı zaten kayıtlı: " + duplicate : ""
+        }
+        if (root.isAcademicId) return ""
+        return "Adres http:// ya da https:// ile başlamalı (ya da DOI / arXiv / ISBN girin)."
     }
 
     signal closed()
@@ -71,30 +83,10 @@ Item {
         isOpen = true
     }
 
-    FileDialog {
-        id: pdfFileDialog
-        title: "PDF Dosyası Seç"
-        fileMode: FileDialog.OpenFiles
-        nameFilters: ["PDF dosyaları (*.pdf)"]
-        onAccepted: {
-            root.importsInFlight = selectedFiles.length
-            root.importsSucceeded = 0
-            for (const file of selectedFiles)
-                bridge.library.importLocalPdf(file)
-        }
-    }
-
-    // Kopyalama arka planda: her dosya için bridge.library.pdfImportFinished(ok) gelir; en az biri başarılıysa kapan.
-    property int importsInFlight: 0
-    property int importsSucceeded: 0
-
     Connections {
-        target: bridge.library
-        function onPdfImportFinished(ok) {
-            if (root.importsInFlight === 0) return  // Sürükle-bırakla gelen içe aktarma: pencereyi etkilemez
-            root.importsInFlight--
-            if (ok) root.importsSucceeded++
-            if (root.importsInFlight === 0 && root.importsSucceeded > 0)
+        target: bridge.library.intake
+        function onIdentifierResolved(ok, _id) {
+            if (ok && root.isOpen)
                 root.closeModal()
         }
     }
@@ -167,7 +159,7 @@ Item {
                 spacing: 6
 
                 Text {
-                    text: "BAĞLANTI / URL"
+                    text: "BAĞLANTI, DOI, arXiv VEYA ISBN"
                     font.family: Theme.fontFamily
                     font.pixelSize: 10
                     font.weight: Font.Bold
@@ -188,6 +180,7 @@ Item {
 
                         TextInput {
                             id: urlInput
+                            objectName: "resourceUrlInput"
                             anchors.fill: parent
                             anchors.leftMargin: 10
                             anchors.rightMargin: 10
@@ -200,9 +193,9 @@ Item {
                             Text {
                                 anchors.fill: parent
                                 verticalAlignment: Text.AlignVCenter
-                                text: "https://ornek.com/makale"
+                                text: "https://... · 10.1038/... · arXiv:2301.12345 · ISBN"
                                 font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBase
+                                font.pixelSize: Theme.fontSm
                                 color: Theme.textMuted
                                 visible: !urlInput.text && !urlInput.activeFocus
                             }
@@ -210,16 +203,40 @@ Item {
                     }
 
                     AppButton {
-                        text: root.isScraping ? "Çekiliyor..." : "Bilgi Çek"
-                        iconName: "fa5s.magic"
-                        variant: "subtle"
+                        objectName: "fetchOrQuickAddButton"
+                        text: root.isAcademicId
+                              ? (bridge.library.intake.isResolving ? "Aranıyor..." : "Hızlı Ekle")
+                              : (root.isScraping ? "Çekiliyor..." : "Bilgi Çek")
+                        iconName: root.isAcademicId ? "fa5s.bolt" : "fa5s.magic"
+                        variant: root.isAcademicId ? "primary" : "subtle"
                         implicitHeight: 36
-                        enabledState: !root.isScraping && urlInput.text.length > 5
+                        enabledState: root.isAcademicId
+                                      ? !bridge.library.intake.isResolving
+                                      : (!root.isScraping && urlInput.text.length > 5)
                         onClicked: {
-                            root.isScraping = true
-                            bridge.library.scrapeUrl(urlInput.text)
+                            if (root.isAcademicId) {
+                                const statuses = ["INBOX", "PLANNED", "IN_PROGRESS", "COMPLETED"]
+                                const catId = (categoryCombo.currentIndex > 0 && categoryCombo.currentIndex <= bridge.settings.categories.length)
+                                              ? bridge.settings.categories[categoryCombo.currentIndex - 1].id : 0
+                                bridge.library.intake.addByIdentifier(
+                                    urlInput.text, catId, statuses[statusCombo.currentIndex], priorityCombo.currentIndex + 1)
+                            } else {
+                                root.isScraping = true
+                                bridge.library.scrapeUrl(urlInput.text)
+                            }
                         }
                     }
+                }
+
+                Text {
+                    objectName: "academicHintText"
+                    width: parent.width
+                    visible: root.academicHint !== "" && root.urlHint === ""
+                    text: root.academicHint
+                    wrapMode: Text.WordWrap
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSm
+                    color: Theme.accentText
                 }
 
                 Text {
@@ -233,15 +250,10 @@ Item {
                     color: Theme.dangerText
                 }
 
-                // Yeni kaynakta: bilgisayardan bir veya birden fazla PDF seç (kopyalanıp
-                // uygulama depolamasına alınır, native okuyucuda açılır).
-                AppButton {
-                    visible: root.resourceId === 0
-                    text: "Bilgisayardan PDF Yükle"
-                    iconName: "fa5s.file-pdf"
-                    variant: "subtle"
-                    implicitHeight: 32
-                    onClicked: pdfFileDialog.open()
+                ResourceIntakeBar {
+                    width: parent.width
+                    resourceId: root.resourceId
+                    onImportCompleted: root.closeModal()
                 }
             }
 

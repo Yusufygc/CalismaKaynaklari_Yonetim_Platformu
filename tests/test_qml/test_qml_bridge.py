@@ -163,6 +163,7 @@ def test_qml_bridge_highlights_and_vocabulary(qapp, session, monkeypatch):
 def test_qml_bridge_add_highlight_with_pdf_position(qapp, session, monkeypatch):
     bridge = QmlBridge(session)
     monkeypatch.setattr(bridge.ctx.extractor, "schedule", lambda *args: None)
+    monkeypatch.setattr(bridge.ctx.pdf_files, "start_download", lambda *args: None)
 
     bridge.market.saveMarketResult({
         "title": "PDF Kaynak", "authors": [], "year": None, "citationCount": 0,

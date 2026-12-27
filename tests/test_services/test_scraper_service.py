@@ -161,3 +161,30 @@ def test_extract_metadata_blocks_when_dns_resolution_fails(monkeypatch):
     )
 
     assert ScraperService().extract_metadata("http://does-not-resolve.invalid/") == {}
+
+
+def test_extract_metadata_reads_academic_citation_tags(monkeypatch):
+    html = """
+    <html><head>
+      <meta name="citation_title" content="Deep Academic Study">
+      <meta name="citation_author" content="Lovelace, Ada">
+      <meta name="citation_author" content="Turing, Alan">
+      <meta name="citation_publication_date" content="2023/05/01">
+      <meta name="citation_journal_title" content="Journal of Testing">
+      <meta name="citation_doi" content="10.1000/jtest.2023.1">
+      <meta name="citation_pdf_url" content="/articles/deep.pdf">
+    </head></html>
+    """
+    monkeypatch.setattr(
+        "core.net_utils.guarded_get",
+        lambda *args, **kwargs: FakeResponse(html, url="https://dergipark.example/paper/1"),
+    )
+
+    meta = ScraperService().extract_metadata("https://dergipark.example/paper/1")
+
+    assert meta["og_title"] == "Deep Academic Study"
+    assert meta["authors"] == ["Lovelace, Ada", "Turing, Alan"]
+    assert meta["year"] == 2023
+    assert meta["venue"] == "Journal of Testing"
+    assert meta["doi"] == "10.1000/jtest.2023.1"
+    assert meta["oa_pdf_url"] == "https://dergipark.example/articles/deep.pdf"

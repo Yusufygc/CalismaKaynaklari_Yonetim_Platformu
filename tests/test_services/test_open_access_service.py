@@ -86,7 +86,12 @@ def test_without_a_doi_the_exact_title_match_provides_the_open_copy(monkeypatch)
 
 
 def test_the_title_lookup_falls_back_after_a_doi_without_copy_and_skips_short_or_unmatched_titles(monkeypatch):
-    responses = iter([FakeResponse({"best_oa_location": None, "locations": []}), FakeResponse({"results": [{"title": "Ayni Baslik Burada Var", "best_oa_location": {"pdf_url": "https://x.example/a.pdf"}}]})])
+    responses = iter([
+        FakeResponse({"best_oa_location": None, "locations": []}),  # OpenAlex DOI bos
+        FakeResponse({"best_oa_location": None, "oa_locations": []}),  # Unpaywall bos
+        FakeResponse({"openAccessPdf": None}),  # Semantic Scholar bos
+        FakeResponse({"results": [{"title": "Ayni Baslik Burada Var", "best_oa_location": {"pdf_url": "https://x.example/a.pdf"}}]}),
+    ])
     monkeypatch.setattr("services.open_access_service.requests.get", lambda url, **kw: next(responses))
     assert OpenAccessService().find_pdf_url("10.1234/abc", "Ayni baslik burada var") == "https://x.example/a.pdf"
 
@@ -94,3 +99,27 @@ def test_the_title_lookup_falls_back_after_a_doi_without_copy_and_skips_short_or
     assert OpenAccessService().find_pdf_url(None, "Kisa") is None and calls == []  # kisa baslik aranmaz
     _patch_get(monkeypatch, FakeResponse({"results": [{"title": "Tamamen Farkli Bir Makale Basligi", "best_oa_location": {"pdf_url": "https://x.example/a.pdf"}}]}))
     assert OpenAccessService().find_pdf_url(None, "Aranan Uzun Bir Makale Basligi") is None
+
+
+def test_arxiv_doi_shortcut_skips_network(monkeypatch):
+    calls = _patch_get(monkeypatch, FakeResponse({}))
+    assert OpenAccessService().find_pdf_url("10.48550/arXiv.2301.12345") == "https://arxiv.org/pdf/2301.12345.pdf"
+    assert calls == []
+
+
+def test_unpaywall_and_semantic_scholar_fallbacks(monkeypatch):
+    def unpaywall_hit(url, **kw):
+        if "unpaywall" in url:
+            return FakeResponse({"best_oa_location": {"url_for_pdf": "https://unpaywall.example/p.pdf"}})
+        return FakeResponse({})
+
+    monkeypatch.setattr("services.open_access_service.requests.get", unpaywall_hit)
+    assert OpenAccessService().find_pdf_url("10.1000/test") == "https://unpaywall.example/p.pdf"
+
+    def s2_hit(url, **kw):
+        if "semanticscholar" in url:
+            return FakeResponse({"openAccessPdf": {"url": "https://s2.example/p.pdf"}})
+        return FakeResponse({})
+
+    monkeypatch.setattr("services.open_access_service.requests.get", s2_hit)
+    assert OpenAccessService().find_pdf_url("10.1000/test") == "https://s2.example/p.pdf"

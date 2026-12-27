@@ -9,6 +9,7 @@ from pdfkit.domain.errors import DownloadError, TooLargeError
 
 PDF_MAGIC = b"%PDF-"
 _CHUNK = 64 * 1024
+_MAGIC_WINDOW = 1024  # PDF 1.7: imza ilk 1024 bayt icinde (BOM/bosluk sonrasi) olabilir
 
 # fetch(url) -> akis halinde (stream=True) yanit nesnesi ya da None (reddedildi: ic ag / yonlendirme siniri).
 # Yanit: `.iter_content(chunk_size)`, `.headers`, `.close()`. SSRF korumasi saglayici tarafindadir (app katmani).
@@ -51,18 +52,30 @@ def _declared_length(response: Any) -> int | None:
 
 def _write_stream(response: Any, target: Path, max_bytes: int, deadline: float, url: str) -> None:
     written = 0
+    verified = False
+    head = bytearray()
     with target.open("wb") as handle:
         for chunk in response.iter_content(chunk_size=_CHUNK):
             if not chunk:
                 continue
-            if written == 0 and not chunk.startswith(PDF_MAGIC):
-                log.info("URL bir PDF degil (imza uyusmuyor): %s", url)
-                raise DownloadError(f"URL bir PDF degil: {url}")
             written += len(chunk)
             if written > max_bytes:
                 raise TooLargeError(f"PDF cok buyuk (>{max_bytes} bayt): {url}")
             if time.monotonic() > deadline:
                 raise DownloadError(f"Indirme zaman asimina ugradi: {url}")
-            handle.write(chunk)
+            if verified:
+                handle.write(chunk)
+                continue
+            head.extend(chunk)
+            if PDF_MAGIC in head[:_MAGIC_WINDOW]:
+                verified = True
+                handle.write(head)
+                head.clear()
+            elif len(head) >= _MAGIC_WINDOW:
+                log.info("URL bir PDF degil (imza uyusmuyor): %s", url)
+                raise DownloadError(f"URL bir PDF degil: {url}")
     if written == 0:
         raise DownloadError(f"Bos yanit: {url}")
+    if not verified:
+        log.info("URL bir PDF degil (imza uyusmuyor): %s", url)
+        raise DownloadError(f"URL bir PDF degil: {url}")

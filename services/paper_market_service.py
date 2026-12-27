@@ -30,6 +30,7 @@ class PaperResult:
     has_pdf: bool = False
     # `authors` ile ayni sirada OpenAlex yazar kimlikleri (bilinmiyorsa '').
     author_ids: list[str] = field(default_factory=list)
+    pdf_url: str | None = None
 
     def to_metadata(self) -> dict:
         """Kaynagin `extra_metadata`'sina yazilacak akademik bilgiler (atif uretimi icin)."""
@@ -40,6 +41,7 @@ class PaperResult:
             "venue": self.venue,
             "doi": self.doi,
             "openalex_id": self.openalex_id,
+            "oa_pdf_url": self.pdf_url,
             "source": "openalex",
         }
         return {k: v for k, v in metadata.items() if v not in (None, "", [])}
@@ -166,10 +168,21 @@ def _reconstruct_abstract(inverted_index: dict | None) -> str | None:
     return " ".join(words).strip() or None
 
 
-def _best_url(work: dict) -> str | None:
+def _best_pdf_url(work: dict) -> str | None:
+    """primary_location -> best_oa_location -> acik erisimli diger konumlarin ilk PDF baglantisi."""
+    for loc in (work.get("primary_location") or {}, work.get("best_oa_location") or {}):
+        if loc.get("pdf_url"):
+            return loc["pdf_url"]
+    for loc in work.get("locations") or []:
+        if loc.get("is_oa") and loc.get("pdf_url"):
+            return loc["pdf_url"]
+    return None
+
+
+def _best_url(work: dict, pdf_url: str | None = None) -> str | None:
     location = work.get("primary_location") or {}
-    if location.get("pdf_url"):
-        return location["pdf_url"]
+    if pdf_url:
+        return pdf_url
     if location.get("landing_page_url"):
         return location["landing_page_url"]
     if work.get("doi"):
@@ -184,7 +197,8 @@ def _authors_and_ids(work: dict) -> tuple[list[str], list[str]]:
 
 
 def _to_paper_result(work: dict) -> PaperResult | None:
-    url = _best_url(work)
+    pdf_url = _best_pdf_url(work)
+    url = _best_url(work, pdf_url)
     if not url:
         return None
     authors, author_ids = _authors_and_ids(work)
@@ -200,8 +214,9 @@ def _to_paper_result(work: dict) -> PaperResult | None:
         openalex_id=_short_openalex_id(work.get("id")),
         venue=(location.get("source") or {}).get("display_name"),
         is_open_access=bool((work.get("open_access") or {}).get("is_oa")),
-        has_pdf=bool(location.get("pdf_url")),
+        has_pdf=bool(pdf_url),
         author_ids=author_ids,
+        pdf_url=pdf_url,
     )
 
 

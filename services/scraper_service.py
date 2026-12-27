@@ -6,9 +6,11 @@ from bs4 import BeautifulSoup
 
 from core.logger import log
 from core.net_utils import safe_http_get
+from pdfkit.api import extract_doi
 from utils.url_utils import youtube_video_id
 
 _YOUTUBE_DURATION_RE = re.compile(r'"lengthSeconds"\s*:\s*"(\d+)"')
+_YEAR_RE = re.compile(r"\b(19|20)\d{2}\b")
 
 
 class ScraperService:
@@ -82,7 +84,41 @@ class ScraperService:
             "canonical_url": self._absolute(self._link_href(soup, "canonical"), base_url),
             "site_name": self._content(soup, "property", "og:site_name"),
         }
-        return {key: value for key, value in metadata.items() if value}
+        academic = self._academic_meta(soup, base_url)
+        if not metadata.get("og_title") and academic.get("citation_title"):
+            metadata["og_title"] = academic["citation_title"]
+        academic.pop("citation_title", None)
+        merged = {**metadata, **academic}
+        return {key: value for key, value in merged.items() if value}
+
+    def _academic_meta(self, soup: BeautifulSoup, base_url: str) -> dict:
+        """Google Scholar / DergiPark / OJS / arXiv / PubMed `citation_*` ve `dc.*` meta etiketleri."""
+        authors = [
+            tag["content"].strip()
+            for tag in soup.find_all("meta", attrs={"name": "citation_author"})
+            if isinstance(tag.get("content"), str) and tag["content"].strip()
+        ]
+        date_raw = self._first_content(
+            soup,
+            ("name", "citation_publication_date"),
+            ("name", "citation_date"),
+            ("name", "citation_year"),
+        )
+        year_match = _YEAR_RE.search(date_raw or "")
+        raw_doi = self._first_content(soup, ("name", "citation_doi"), ("name", "dc.identifier"), ("name", "DC.Identifier"))
+        return {
+            "citation_title": self._content(soup, "name", "citation_title"),
+            "authors": authors or None,
+            "year": int(year_match.group(0)) if year_match else None,
+            "venue": self._first_content(
+                soup,
+                ("name", "citation_journal_title"),
+                ("name", "citation_conference_title"),
+                ("name", "citation_inbook_title"),
+            ),
+            "doi": extract_doi(raw_doi),
+            "oa_pdf_url": self._absolute(self._content(soup, "name", "citation_pdf_url"), base_url),
+        }
 
     @staticmethod
     def _first_content(soup: BeautifulSoup, *candidates: tuple[str, str]) -> str | None:

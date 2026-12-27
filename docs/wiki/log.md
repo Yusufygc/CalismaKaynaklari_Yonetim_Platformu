@@ -4,6 +4,13 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-27] FEAT | Zotero tarzı makale yükleme, kimlik çözümleme ve PDF bağlama
+- Faz 1 tamamlandı: downloader.py 1024-bayt %PDF- penceresi; pdfkit/domain/identifiers.py (DOI/arXiv/ISBN checksum/PMID); inspector.py XMP + 5 sayfa + son sayfa taraması; PdfLibrary.attach_local ve ttachFinished.
+- ScraperService citation_*/dc.identifier etiketleri; OpenAccessService (arXiv DOI/Unpaywall/Semantic Scholar); PaperMarketService est_oa_location.pdf_url ve otomatik PDF indirme; IdentifierResolver; ib_import_service.py (BibTeX/RIS).
+- IntakeBridge (ridge.library.intake) ve ResourceIntakeBar.qml ile tek kapı DOI/arXiv/ISBN/PMID hızlı ekleme, mevcut kaynağa PDF bağlama, klasör ve BibTeX/RIS toplu içe aktarma. Bkz. [[pdfkit]], [[core_servisler]].
+
+---
+
 ## [2026-12-06] FIX | Kurulum doğrulaması doğru kaydı koruyor
 - `build_verify.APP_ID` elle `{7470CA3F-…}` yazılmıştı; Inno yalnız `{{`'yi kaçış sayar, gerçek kaldırma anahtarı `{7470CA3F-…}}_is1`. `RegistrationGuard` var olmayan anahtarı koruyordu; yükseltme denemesinin kaldırıcısı kullanıcının gerçek kaydını sildi (1.0.2 yeniden kurulunca döndü). `APP_ID` artık `.iss`'ten okunuyor (`read_app_id`), `.iss` AppId'si değişmedi. Bkz. [[exe_dagitim_ve_guncelleme]].
 

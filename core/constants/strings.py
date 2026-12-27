@@ -24,6 +24,12 @@ class AppStrings:
         "Bu PDF'in metin katmanı yok (taranmış olabilir): metin seçimi, arama ve alıntı çalışmaz."
     )
     NOTIFICATION_PDF_IMPORTED_FMT = "'{title}' içeri aktarıldı."
+    NOTIFICATION_PDF_ATTACHED_FMT = "PDF '{title}' kaynağına bağlandı."
+    NOTIFICATION_IDENTIFIER_NOT_FOUND = "Girilen kimlikle eşleşen akademik kayıt bulunamadı."
+    NOTIFICATION_IDENTIFIER_FAILED = "Kimlik sorgulanırken ağ/servis hatası oluştu."
+    NOTIFICATION_BATCH_IMPORT_SUMMARY_FMT = "{added} PDF eklendi, {skipped} zaten vardı, {failed} hata."
+    NOTIFICATION_BIB_IMPORTED_FMT = "{added} kaynak aktarıldı ({skipped} zaten vardı)."
+    NOTIFICATION_BIB_EMPTY = "Dosyada geçerli BibTeX/RIS kaydı bulunamadı."
 
     # Bildirimler
     NOTIFICATION_NOTES_SAVED = "Notlar kaydedildi."

@@ -27,6 +27,7 @@ def _payload(paper: dict, tag_names: list[str]) -> dict:
                 "venue": paper.get("venue"),
                 "doi": paper.get("doi"),
                 "openalex_id": paper.get("openalexId"),
+                "oa_pdf_url": paper.get("pdfUrl"),
                 "source": "openalex",
             }.items()
             if value not in (None, "", [])
@@ -73,7 +74,9 @@ class MarketSaver:
         if saved:
             self._library.reload()
             for res in saved:
-                if res.url:
+                if self._ctx.pdf_files.remote_pdf_url(res):
+                    self._ctx.pdf_files.start_download(res)
+                elif res.url:
                     self._ctx.extractor.schedule(res.id, res.url)
         message = _message(saved, skipped, batch)
         if message:

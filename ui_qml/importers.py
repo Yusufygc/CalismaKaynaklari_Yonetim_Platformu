@@ -46,11 +46,18 @@ class MetadataScraper(QObject):
     def _on_scrape_finished(self, resource_id: int, metadata: dict) -> None:
         if not metadata:
             return
-        # Mevcut metadata'yi (yazar/yil, local_pdf vb.) ezmeden birlestir.
+        # Mevcut dolu akademik alanlari (yazar/yil/doi/oa_pdf_url) ve local_pdf'i ezmeden birlestir.
         resources = self._ctx.controllers.resources
         existing = resources.get_resource(resource_id)
-        merged = {**((existing.extra_metadata or {}) if existing else {}), **metadata}
-        resources.update_resource(resource_id, {"extra_metadata": merged})
+        current = dict((existing.extra_metadata or {}) if existing else {})
+        filled, _ = fill_missing(current, metadata)
+        for key, value in metadata.items():
+            if key == "oa_pdf_url":
+                if not filled.get("oa_pdf_url"):
+                    filled["oa_pdf_url"] = value
+            elif key not in ("authors", "year", "venue", "doi", "openalex_id", "citation_count"):
+                filled[key] = value
+        resources.update_resource(resource_id, {"extra_metadata": filled})
 
 
 class PdfImporter(QObject):
@@ -98,8 +105,17 @@ class PdfImporter(QObject):
         inspection = outcome.inspection
         if inspection is not None and not inspection.has_text_layer:
             self._ctx.notify.info(AppStrings.NOTIFICATION_PDF_NO_TEXT_LAYER)
-        if inspection is not None and inspection.doi and self._ctx.auto_metadata_enabled():  # Ayarlar > Kunye
-            worker = PaperMetadataWorker(outcome.resource_id, inspection.doi, None)
+        has_identifier = inspection is not None and bool(
+            inspection.doi or inspection.arxiv_id or inspection.isbn
+        )
+        if has_identifier and self._ctx.auto_metadata_enabled():  # Ayarlar > Kunye (kimliksiz PDF basligi disari gitmez)
+            worker = PaperMetadataWorker(
+                outcome.resource_id,
+                inspection.doi,
+                None,
+                arxiv_id=inspection.arxiv_id,
+                isbn=inspection.isbn,
+            )
             pdf_title = inspection.title
             worker.signals.finished.connect(
                 lambda resource_id, paper, error: self._on_paper_found(resource_id, paper, error, pdf_title)

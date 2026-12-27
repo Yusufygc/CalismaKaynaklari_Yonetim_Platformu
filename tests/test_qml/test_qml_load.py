@@ -61,11 +61,11 @@ def _members(obj) -> dict[str, str]:
 
 _BRIDGE_REF = re.compile(r"\bbridge\.(\w+)(?:\.(\w+))?")
 _HANDLER = re.compile(r"function\s+on([A-Z]\w*)\s*\(")
-_TARGET = re.compile(r"target:\s*bridge(?:\.(\w+))?\b")
+_TARGET = re.compile(r"target:\s*bridge((?:\.\w+)*)\b")
 
 
 def _connections_handlers(source: str) -> set[tuple[str, str]]:
-    """`Connections { target: bridge[.alt] ... function onXyz }` bloklari: {(alt-bridge adi ya da '', sinyal adi)}."""
+    """`Connections { target: bridge[.alt[.ic]] ... function onXyz }` bloklari: {(hedef yol ya da '', sinyal adi)}."""
     signals: set[tuple[str, str]] = set()
     for match in re.finditer(r"Connections\s*\{", source):
         depth, i = 1, match.end()
@@ -75,7 +75,7 @@ def _connections_handlers(source: str) -> set[tuple[str, str]]:
         block = source[match.start():i]
         target = _TARGET.search(block)
         if target:
-            owner = target.group(1) or ""
+            owner = target.group(1).lstrip(".")
             signals |= {(owner, h[0].lower() + h[1:]) for h in _HANDLER.findall(block)}
     return signals
 
@@ -92,18 +92,28 @@ def _qml_bridge_usage() -> dict[tuple[str, str], set[str]]:
     return usage
 
 
+def _resolve_object(bridge, dotted: str):
+    current = bridge
+    for part in dotted.split("."):
+        current = getattr(current, part, None)
+        if current is None:
+            return None
+    return current
+
+
 def _unresolved(bridge, usage) -> dict[str, list[str]]:
     """Kok bridge'de olmayan uyeler ile alt-bridge'de olmayan uyeler (yol: 'market.searchArticles')."""
-    root_members = _members(bridge)
     missing: dict[str, list[str]] = {}
     for first, second in usage:
-        if first not in root_members:
+        target = _resolve_object(bridge, first)
+        if target is None:
             missing[first] = sorted(usage[(first, second)])
             continue
-        child = getattr(bridge, first, None)
-        is_child_bridge = isinstance(child, QObject) and child is not bridge
-        if is_child_bridge and second and second not in _members(child):
+        is_child_bridge = isinstance(target, QObject) and target is not bridge
+        if is_child_bridge and second and second not in _members(target):
             missing[f"{first}.{second}"] = sorted(usage[(first, second)])
+        elif not is_child_bridge and first not in _members(bridge):
+            missing[first] = sorted(usage[(first, second)])
     return missing
 
 
@@ -119,7 +129,11 @@ def test_qml_only_reaches_business_members_through_sub_bridges(qapp, session):
     """Is alani uyeleri (kaynak/okuyucu/market/ayarlar) yalnizca alt-bridge uzerinden kullanilmali;
     kok bridge yalnizca kabuk uyelerini (tema, sayfa, sade mod, bildirim, alt-bridge'ler) sunar."""
     bridge = QmlBridge(session)
-    root_used = {first for (first, second) in _qml_bridge_usage() if second == "" or not isinstance(getattr(bridge, first, None), QObject)}
+    root_used = {
+        first.split(".")[0]
+        for (first, second) in _qml_bridge_usage()
+        if second == "" or not isinstance(_resolve_object(bridge, first), QObject)
+    }
 
     shell = {"isDarkTheme", "currentView", "isSimpleMode", "toggleTheme", "setSimpleMode", "setCurrentView",
              "notificationEmitted", "windowActivationRequested", "isDarkThemeChanged", "currentViewChanged", "isSimpleModeChanged"}

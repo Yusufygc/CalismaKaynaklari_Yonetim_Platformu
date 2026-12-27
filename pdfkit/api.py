@@ -10,6 +10,7 @@ from pdfkit.domain.errors import (
     TooLargeError,
     VaultUnavailableError,
 )
+from pdfkit.domain.identifiers import extract_arxiv_id, extract_doi, extract_isbn, extract_pmid, parse_identifier
 from pdfkit.domain.labels import color_for_label, effective_color, name_for_label
 from pdfkit.domain.models import Document, PdfInspection, SourceInfo
 from pdfkit.domain.vault_note import obsidian_tag
@@ -74,11 +75,16 @@ __all__ = [
     "column_name",
     "document_ids_matching",
     "effective_color",
+    "extract_arxiv_id",
+    "extract_doi",
+    "extract_isbn",
     "extract_page_texts",
+    "extract_pmid",
     "make_matrix",
     "ordered_columns",
     "name_for_label",
     "obsidian_tag",
+    "parse_identifier",
     "parse_open_link",
     "read_outline",
     "render_markdown",

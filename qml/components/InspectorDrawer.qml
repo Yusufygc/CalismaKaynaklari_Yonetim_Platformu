@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import "../theme"
 
@@ -239,6 +240,25 @@ Rectangle {
                             }
                         }
                     }
+                }
+
+                // PDF'i olmayan kaynaklarda mevcut kayda PDF bağla (kopya kaynak oluşturmaz)
+                FileDialog {
+                    id: attachPdfDialog
+                    title: "Bu Kaynağa PDF Bağla"
+                    fileMode: FileDialog.OpenFile
+                    nameFilters: ["PDF dosyaları (*.pdf)"]
+                    onAccepted: if (root.resource) bridge.library.intake.attachPdf(root.resource.id, selectedFile)
+                }
+
+                AppButton {
+                    objectName: "drawerAttachPdfButton"
+                    visible: Boolean(root.resource && root.resource.id && !root.resource.pdfFileUrl && !root.resource.isVideo)
+                    width: parent.width - 40
+                    text: "Bilgisayardan PDF Bağla"
+                    iconName: "fa5s.paperclip"
+                    variant: "subtle"
+                    onClicked: attachPdfDialog.open()
                 }
 
                 // Ayraç

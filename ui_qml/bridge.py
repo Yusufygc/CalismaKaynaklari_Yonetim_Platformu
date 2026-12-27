@@ -9,6 +9,7 @@ from ui_qml.bridges.annotations_bridge import AnnotationsBridge
 from ui_qml.bridges.appearance_bridge import AppearanceBridge
 from ui_qml.bridges.citations_bridge import CitationsBridge
 from ui_qml.bridges.discovery_bridge import DiscoveryBridge
+from ui_qml.bridges.intake_bridge import IntakeBridge
 from ui_qml.bridges.library_bridge import LibraryBridge
 from ui_qml.bridges.linkedin_bridge import LinkedInBridge
 from ui_qml.bridges.market_bridge import MarketBridge
@@ -92,6 +93,7 @@ class QmlBridge(QObject):
         self._settings = SettingsBridge(self._ctx, self)
         self._library = LibraryBridge(self._ctx, self)
         self._reader = ReaderBridge(self._ctx, self._library, self.setCurrentView, self)
+        self._library.intake_bridge = IntakeBridge(self._ctx, self._library, self._reader, self._library)
         search_state = SavedSearchState(self)
         self._annotations = AnnotationsBridge(self._ctx, self._reader, self)
         self._pdf = PdfBridge(self._ctx.pdf_library, self)

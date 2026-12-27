@@ -1,4 +1,5 @@
 from .extract_worker import ExtractWorker, ExtractWorkerSignals
+from .identifier_resolve_worker import IdentifierResolveWorker, IdentifierResolveWorkerSignals
 from .market_search_worker import MarketSearchWorker, MarketSearchWorkerSignals
 from .open_access_worker import OpenAccessWorker, OpenAccessWorkerSignals
 from .paper_metadata_worker import PaperMetadataWorker, PaperMetadataWorkerSignals
@@ -13,6 +14,8 @@ __all__ = [
     "ScrapeWorkerSignals",
     "ExtractWorker",
     "ExtractWorkerSignals",
+    "IdentifierResolveWorker",
+    "IdentifierResolveWorkerSignals",
     "MarketSearchWorker",
     "MarketSearchWorkerSignals",
     "OpenAccessWorker",

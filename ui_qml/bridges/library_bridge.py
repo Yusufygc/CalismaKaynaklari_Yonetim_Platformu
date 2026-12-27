@@ -33,6 +33,22 @@ def _positive_id(value: str) -> int | None:
     return int(value) if value and value.isdigit() and value != "0" else None
 
 
+def _status_key_of(filters: dict) -> str:
+    statuses = filters.get("statuses") or []
+    return statuses[0].name if statuses else "ALL"
+
+
+def _content_matches(pdf_library, enabled: bool, keyword: str) -> list[int]:
+    """Anahtar kelimenin PDF metninde gectigi kaynaklar (tam metin dizininden); kapaliysa/bossa/hatada bos."""
+    if not enabled or not keyword:
+        return []
+    try:
+        return [group.resource_id for group in pdf_library.searching().search_by_resource(keyword)]
+    except Exception:
+        log.exception("Kutuphane aramasinda PDF icerigi taranamadi")
+        return []
+
+
 class LibraryBridge(QObject):
     """Kaynak kutuphanesi: vitrin listesi/filtreleri, detay cekmecesi, kaynak ekleme-duzenleme-silme,
     yerel PDF iceri aktarma ve istatistikler."""
@@ -68,11 +84,16 @@ class LibraryBridge(QObject):
         self._scraper.formScraped.connect(self.urlScraped)
         self._importer = PdfImporter(ctx, self)
         self._importer.finished.connect(self.pdfImportFinished)
+        self.intake_bridge: QObject | None = None
         LibraryEventRouter(self)
 
     # ------------------------------------------------------------------ #
     # Properties
     # ------------------------------------------------------------------ #
+
+    @Property(QObject, constant=True)
+    def intake(self) -> QObject:
+        return self.intake_bridge
 
     @Property(QObject, constant=True)
     def resourcesModel(self) -> QObject:
@@ -166,23 +187,9 @@ class LibraryBridge(QObject):
                 self.filters["keyword"],
                 str(self.filters.get("category_id") or 0),
                 "0",
-                self._status_key(),
+                _status_key_of(self.filters),
                 bool(self.filters.get("favorites_only")),
             )
-
-    def _status_key(self) -> str:
-        statuses = self.filters.get("statuses") or []
-        return statuses[0].name if statuses else "ALL"
-
-    def _content_matches(self, keyword: str) -> list[int]:
-        """Anahtar kelimenin PDF metninde gectigi kaynaklar (tam metin dizininden); kapaliysa/bossa/hatada bos."""
-        if not self._search_in_content or not keyword:
-            return []
-        try:
-            return [group.resource_id for group in self._ctx.pdf_library.searching().search_by_resource(keyword)]
-        except Exception:
-            log.exception("Kutuphane aramasinda PDF icerigi taranamadi")
-            return []
 
     @Slot(str, str, str, str, bool)
     def applyFilter(
@@ -199,13 +206,14 @@ class LibraryBridge(QObject):
         if status_str and status_str != "ALL":
             status = ResourceStatus.__members__.get(status_str)
 
+        clean_keyword = keyword.strip() if keyword else ""
         self.filters = {
-            "keyword": keyword.strip() if keyword else "",
+            "keyword": clean_keyword,
             "category_id": category_id,
             "tag_ids": [tag_id] if tag_id else None,
             "statuses": [status] if status else None,
             "favorites_only": favorite_only,
-            "content_resource_ids": self._content_matches(keyword.strip() if keyword else ""),
+            "content_resource_ids": _content_matches(self._ctx.pdf_library, self._search_in_content, clean_keyword),
         }
         self.reload()
 

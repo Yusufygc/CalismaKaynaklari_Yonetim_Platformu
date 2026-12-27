@@ -128,6 +128,19 @@ class TestPaperResultFlags:
 
         assert paper.is_open_access is False and paper.has_pdf is False
 
+    def test_best_oa_location_pdf_is_captured(self):
+        from services.paper_market_service import _to_paper_result
+
+        work = _work(1)
+        work["open_access"] = {"is_oa": True}
+        work["best_oa_location"] = {"pdf_url": "https://arxiv.org/pdf/2301.12345.pdf"}
+
+        paper = _to_paper_result(work)
+
+        assert paper.has_pdf is True
+        assert paper.pdf_url == "https://arxiv.org/pdf/2301.12345.pdf"
+        assert paper.to_metadata()["oa_pdf_url"] == "https://arxiv.org/pdf/2301.12345.pdf"
+
 
 class TestDiscovery:
     def test_related_kinds_map_to_openalex_filters(self):

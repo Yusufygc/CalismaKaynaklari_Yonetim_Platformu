@@ -11,6 +11,8 @@ class PdfInspection:
     title: str | None
     author: str | None
     doi: str | None
+    arxiv_id: str | None = None
+    isbn: str | None = None
 
 
 @dataclass(frozen=True)

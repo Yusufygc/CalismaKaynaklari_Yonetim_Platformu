@@ -55,6 +55,7 @@ class PdfLibrary(QObject):
     yazimi ana thread'de yapilir. Oturum yalnizca ana thread'de kullanilir."""
 
     importFinished = Signal(object)  # ImportOutcome
+    attachFinished = Signal(int, object)  # kaynak kimligi, ImportOutcome
     downloadFinished = Signal(int, object)  # kaynak kimligi, depodaki dosya yolu (Path) | None
     legacyAdoptionFinished = Signal(int)  # depoya alinan eski PDF sayisi
 
@@ -185,7 +186,7 @@ class PdfLibrary(QObject):
             title, file_url, {"source": "local_pdf", "original_filename": prepared.original_filename}
         )
         if resource_id is None:
-            self._discard_unregistered(service, prepared)
+            _discard_unregistered(service, prepared)
             self.importFinished.emit(ImportOutcome("failed", title=title))
             return
         document = None
@@ -195,11 +196,27 @@ class PdfLibrary(QObject):
             log.warning("Belge kaydi sonraya birakildi: resource_id=%d", resource_id)
         self.importFinished.emit(ImportOutcome("created", resource_id, document, prepared.inspection, title))
 
-    @staticmethod
-    def _discard_unregistered(service: DocumentService, prepared: PreparedPdf) -> None:
-        """Kaydi olusmayan yeni dosyayi karantinaya alir (baska belgenin dosyasina dokunmaz)."""
-        if prepared.stored.created and service.find_by_sha(prepared.stored.sha256) is None:
-            service.store.quarantine(prepared.stored.rel_path)
+    def attach_local(self, resource_id: int, source: Path) -> None:
+        """Yerel PDF'i mevcut kaynaga baglar (yeni kaynak olusturmaz); sonuc `attachFinished(id, ImportOutcome)`."""
+        store = self.store()
+        self._run(lambda: prepare_pdf(source, store), partial(self._on_attach_prepared, resource_id))
+
+    def _on_attach_prepared(self, resource_id: int, prepared: PreparedPdf | None, error: Exception | None) -> None:
+        if error is not None or prepared is None:
+            status = "invalid" if isinstance(error, NotAPdfError) else "failed"
+            self.attachFinished.emit(resource_id, ImportOutcome(status, resource_id=resource_id))
+            return
+        service = self.documents()
+        title = prepared.inspection.title or Path(prepared.original_filename or "belge").stem
+        try:
+            document = service.register(prepared, resource_id, "local")
+        except Exception:
+            _discard_unregistered(service, prepared)
+            self.attachFinished.emit(resource_id, ImportOutcome("failed", resource_id=resource_id, title=title))
+            return
+        self.attachFinished.emit(
+            resource_id, ImportOutcome("attached", resource_id, document, prepared.inspection, title)
+        )
 
     # ------------------------------------------------------------------ #
     # Uzak PDF indirme
@@ -221,7 +238,7 @@ class PdfLibrary(QObject):
         try:
             service.register(prepared, resource_id, "web")
         except Exception:
-            self._discard_unregistered(service, prepared)
+            _discard_unregistered(service, prepared)
             self.downloadFinished.emit(resource_id, None)
             return
         self.downloadFinished.emit(resource_id, service.store.absolute(prepared.stored.rel_path))
@@ -240,21 +257,7 @@ class PdfLibrary(QObject):
             self.legacyAdoptionFinished.emit(0)
             return
         store = service.store
-        self._run(lambda: self._prepare_legacy(pending, store), self._on_legacy_prepared)
-
-    @staticmethod
-    def _prepare_legacy(items: list[LegacyPdf], store: FileStore) -> list[tuple[LegacyPdf, PreparedPdf | None]]:
-        results = []
-        for item in items:
-            try:
-                prepared = None
-                if item.path.is_file():
-                    prepared = prepare_pdf(item.path, store, original_filename=_legacy_display_name(item.path))
-            except Exception as exc:
-                log.warning("Eski PDF depoya alinamadi: %s - %s", item.path, exc)
-                prepared = None
-            results.append((item, prepared))
-        return results
+        self._run(lambda: _prepare_legacy(pending, store), self._on_legacy_prepared)
 
     def _on_legacy_prepared(self, results: list | None, error: Exception | None) -> None:
         if error is not None or not results:
@@ -270,25 +273,13 @@ class PdfLibrary(QObject):
             if not self._adopt_queue:
                 break
             item, prepared = self._adopt_queue.popleft()
-            if prepared is not None and self._adopt_one(service, item, prepared):
+            if prepared is not None and _adopt_one(service, self._catalog, item, prepared):
                 self._adopted += 1
         if self._adopt_queue:
             QTimer.singleShot(0, self._adopt_next)
             return
         log.info("Eski PDF'lerin depoya alinmasi bitti: %d dosya.", self._adopted)
         self.legacyAdoptionFinished.emit(self._adopted)
-
-    def _adopt_one(self, service: DocumentService, item: LegacyPdf, prepared: PreparedPdf) -> bool:
-        new_path = service.store.absolute(prepared.stored.rel_path)
-        try:
-            service.register(prepared, item.resource_id, "local")
-        except Exception:
-            return False
-        if new_path != item.path and not self._catalog.repoint(item, new_path):
-            return False
-        # Eski (uuid onekli) dosya artik hicbir kaynaga bagli degil; `PdfStorageService.sweep_orphans` bir
-        # sonraki acilista karantinaya alir (kullanicinin kendi dosyalarina hicbir zaman dokunulmaz).
-        return True
 
     # ------------------------------------------------------------------ #
     # Cop toplama
@@ -343,6 +334,39 @@ class PdfLibrary(QObject):
             self.migrate_legacy_annotations()
         except Exception:  # Acilisi engellemez; hata zaten loglandi, sonraki acilista yeniden denenir.
             log.warning("Eski PDF kayitlarinin kopyalanmasi atlandi.")
+
+
+def _discard_unregistered(service: DocumentService, prepared: PreparedPdf) -> None:
+    """Kaydi olusmayan yeni dosyayi karantinaya alir (baska belgenin dosyasina dokunmaz)."""
+    if prepared.stored.created and service.find_by_sha(prepared.stored.sha256) is None:
+        service.store.quarantine(prepared.stored.rel_path)
+
+
+def _prepare_legacy(items: list[LegacyPdf], store: FileStore) -> list[tuple[LegacyPdf, PreparedPdf | None]]:
+    results = []
+    for item in items:
+        try:
+            prepared = None
+            if item.path.is_file():
+                prepared = prepare_pdf(item.path, store, original_filename=_legacy_display_name(item.path))
+        except Exception as exc:
+            log.warning("Eski PDF depoya alinamadi: %s - %s", item.path, exc)
+            prepared = None
+        results.append((item, prepared))
+    return results
+
+
+def _adopt_one(service: DocumentService, catalog: ResourceCatalogPort, item: LegacyPdf, prepared: PreparedPdf) -> bool:
+    new_path = service.store.absolute(prepared.stored.rel_path)
+    try:
+        service.register(prepared, item.resource_id, "local")
+    except Exception:
+        return False
+    if new_path != item.path and not catalog.repoint(item, new_path):
+        return False
+    # Eski (uuid onekli) dosya artik hicbir kaynaga bagli degil; `PdfStorageService.sweep_orphans` bir
+    # sonraki acilista karantinaya alir (kullanicinin kendi dosyalarina hicbir zaman dokunulmaz).
+    return True
 
 
 def _legacy_display_name(path: Path) -> str:

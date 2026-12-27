@@ -122,6 +122,7 @@ class BridgeContext:
         self.text_indexer = TextIndexer(self.pdf_library, thread_pool=lambda: self.thread_pool)
         if AUTO_INDEX:
             self.pdf_library.importFinished.connect(self._index_imported)
+            self.pdf_library.attachFinished.connect(self._index_attached)
             self.pdf_library.downloadFinished.connect(self._index_downloaded)
             self.pdf_library.legacyAdoptionFinished.connect(lambda _count: self.text_indexer.scan())
         self.extractor = FullTextExtractor(self)
@@ -138,6 +139,10 @@ class BridgeContext:
 
     def _index_imported(self, outcome: ImportOutcome) -> None:
         if outcome.status == "created" and outcome.document is not None:
+            self.text_indexer.enqueue(outcome.document.id)
+
+    def _index_attached(self, _resource_id: int, outcome: ImportOutcome) -> None:
+        if outcome.status == "attached" and outcome.document is not None:
             self.text_indexer.enqueue(outcome.document.id)
 
     def _index_downloaded(self, resource_id: int, path: object) -> None:
