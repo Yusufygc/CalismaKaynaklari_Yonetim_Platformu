@@ -4,7 +4,7 @@ import "../theme/palettes.js" as Palettes
 import "../theme/fonts.js" as Fonts
 
 // Ayarlar > Görünüm: açık/koyu mod, renk teması ve yazı tipi çifti. Seçim anında uygulanır ve kaydedilir
-// (bridge.appearance; mod: bridge.isDarkTheme). Tema ve yazı tipi tanımları qml/theme/palettes.js ve fonts.js'tedir.
+// (bridge.settings; mod: bridge.isDarkTheme). Tema ve yazı tipi tanımları qml/theme/palettes.js ve fonts.js'tedir.
 Column {
     id: root
     spacing: 20
@@ -84,7 +84,7 @@ Column {
                     id: paletteCard
                     required property var modelData
                     objectName: "paletteCard"
-                    readonly property bool selected: bridge.appearance.paletteId === modelData.id
+                    readonly property bool selected: bridge.settings.paletteId === modelData.id
                     width: (parent.width - 12) / 2
                     height: cardColumn.implicitHeight + 24
                     radius: Theme.radiusMd
@@ -145,7 +145,7 @@ Column {
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: bridge.appearance.setPalette(paletteCard.modelData.id)
+                        onClicked: bridge.settings.setPalette(paletteCard.modelData.id)
                     }
                 }
             }
@@ -182,7 +182,7 @@ Column {
                 required property var modelData
                 objectName: "fontCard"
                 readonly property var resolved: Fonts.resolve(modelData.id, root.installedFonts)
-                readonly property bool selected: bridge.appearance.fontPairId === modelData.id
+                readonly property bool selected: bridge.settings.fontPairId === modelData.id
                 readonly property bool allInstalled: resolved.installed.heading && resolved.installed.body && resolved.installed.reading
                 width: root.width
                 height: fontColumn.implicitHeight + 24
@@ -250,7 +250,7 @@ Column {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: bridge.appearance.setFontPair(fontCard.modelData.id)
+                    onClicked: bridge.settings.setFontPair(fontCard.modelData.id)
                 }
             }
         }
@@ -260,6 +260,6 @@ Column {
         objectName: "resetAppearanceButton"
         text: "Varsayılana dön"
         variant: "ghost"
-        onClicked: bridge.appearance.reset()
+        onClicked: bridge.settings.resetAppearance()
     }
 }

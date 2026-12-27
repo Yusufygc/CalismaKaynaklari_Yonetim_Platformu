@@ -40,15 +40,15 @@ ApplicationWindow {
 
     // Ayarlar > Görünüm: renk teması ve yazı tipi çifti
     Connections {
-        target: bridge.appearance
-        function onPaletteChanged() { Theme.paletteId = bridge.appearance.paletteId }
-        function onFontPairChanged() { Theme.fontPairId = bridge.appearance.fontPairId }
+        target: bridge.settings
+        function onPaletteChanged() { Theme.paletteId = bridge.settings.paletteId }
+        function onFontPairChanged() { Theme.fontPairId = bridge.settings.fontPairId }
     }
 
     Component.onCompleted: {
         Theme.isDark = bridge.isDarkTheme
-        Theme.paletteId = bridge.appearance.paletteId
-        Theme.fontPairId = bridge.appearance.fontPairId
+        Theme.paletteId = bridge.settings.paletteId
+        Theme.fontPairId = bridge.settings.fontPairId
 
         // Pencere konumu hic kaydedilmiyor (QSettings yok) -- her acilis sifirdan.
         // Qt/Windows'un varsayilan yerlestirmesi coklu-ekran/DPI degisikliginde

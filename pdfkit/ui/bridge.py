@@ -5,7 +5,7 @@ from PySide6.QtCore import Property, QCoreApplication, QObject, QTimer, Signal, 
 from pdfkit.domain.annotations import STATUS_ORPHANED
 from pdfkit.domain.labels import LABELS
 from pdfkit.ui.commands import AnnotationCommands
-from pdfkit.ui.jump import find_text_position, locate_target, polygon_bounds
+from pdfkit.ui.jump import find_text_position, locate_target
 from pdfkit.ui.library import PdfLibrary
 from pdfkit.ui.models import AnnotationListModel, NoteListModel
 from pdfkit.ui.notebook import notebook_items, term_item
@@ -30,8 +30,7 @@ class PdfBridge(QObject):
     """QML'in PDF okuyucu icin tek giris noktasi (`bridge.pdf`): belge acma/kapama, alinti/not modelleri ve
     yazma islemleri.
 
-    `annotations` ve `notes` kalici tek modellerdir (belge degisince icerikleri yenilenir); sayfa katmanlari
-    `pageModel(page)` / `notePageModel(page)` ile kendi sayfalarinin filtreli gorunumunu alir. Yazma
+    `annotations` ve `notes` kalici tek modellerdir (belge degisince icerikleri yenilenir). Yazma
     islemleri modeli artimli gunceller; kullaniciya bildirim `notification` sinyaliyle gider."""
 
     currentDocumentChanged = Signal()
@@ -169,12 +168,6 @@ class PdfBridge(QObject):
     def labels(self) -> list:
         return [{"key": label.key, "name": label.name, "color": label.color} for label in LABELS]
 
-    @Slot("QVariantList", result="QVariantMap")
-    def polygonBounds(self, polygons: list) -> dict:
-        """QML'in `PdfSelection.geometry` (QPolygonF listesi; JS'ten okunamaz) cokgenlerinin ortak sinir kutusu:
-        {x, y, width, height}; cokgen yoksa bos sozluk. Secim araci cubugu bunu secili metne binmemek icin kullanir."""
-        return polygon_bounds(polygons)
-
     @Slot(int, result=bool)
     def openDocument(self, resource_id: int) -> bool:
         self._flush_reading_state()
@@ -207,19 +200,6 @@ class PdfBridge(QObject):
         self.termsChanged.emit()
         self._bump_revision()
 
-    @Slot(int, result=QObject)
-    def pageModel(self, page: int) -> QObject:
-        return self._session.page_model(page)
-
-    @Slot(int, result=QObject)
-    def notePageModel(self, page: int) -> QObject:
-        return self._session.note_page_model(page)
-
-    @Slot(int, result=int)
-    def ensureGeometry(self, page: int) -> int:
-        """Sayfa gorunur olunca cagrilir; eksik geometriyi dilimler halinde hesaplar. Ilk dilimde hesaplanan sayi doner."""
-        return self._session.request_geometry(page)
-
     # ------------------------------------------------------------------ #
     # Okuma durumu
     # ------------------------------------------------------------------ #
@@ -244,12 +224,6 @@ class PdfBridge(QObject):
     # Alinti
     # ------------------------------------------------------------------ #
 
-    @Slot("QVariantMap", str, result=int)
-    def addHighlight(self, selection: dict, label_key: str) -> int:
-        """Secili metni alinti olarak kaydeder. `selection`: {page, fromX, fromY, toX, toY} (sayfa noktasi uzayi).
-        Ayni metin zaten alintiliysa yeni kayit olusturmaz, anlam etiketini gunceller. Alinti kimligi ya da 0."""
-        return self._changed(self._commands.add_highlight(selection, label_key))
-
     @Slot(int, str, result=bool)
     def setLabel(self, annotation_id: int, label_key: str) -> bool:
         return self._changed(self._commands.set_label(annotation_id, label_key))
@@ -261,11 +235,6 @@ class PdfBridge(QObject):
     @Slot(int, "QVariantList", result=bool)
     def setTags(self, annotation_id: int, tags: list) -> bool:
         return self._changed(self._commands.set_tags(annotation_id, [str(tag) for tag in tags]))
-
-    @Slot(int, "QVariantMap", result=bool)
-    def relinkAnnotation(self, annotation_id: int, selection: dict) -> bool:
-        """Yetim alintiyi sayfada yeni secilen metne baglar (`selection` addHighlight ile ayni harita)."""
-        return self._changed(self._commands.relink(annotation_id, selection))
 
     @Slot(int, result=bool)
     def deleteAnnotation(self, annotation_id: int) -> bool:
@@ -294,14 +263,6 @@ class PdfBridge(QObject):
     # ------------------------------------------------------------------ #
     # Kelime
     # ------------------------------------------------------------------ #
-
-    @Slot("QVariantMap", str, result=int)
-    def addTerm(self, selection: dict, translation: str) -> int:
-        """Secili kelimeyi, gectigi cumleyle birlikte kelime havuzuna ekler. Kelime kimligi ya da 0."""
-        term_id = self._commands.add_term(selection, translation)
-        if term_id:
-            self.termsChanged.emit()
-        return self._changed(term_id)
 
     @Slot(int, result=bool)
     def deleteTerm(self, term_id: int) -> bool:

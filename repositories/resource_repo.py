@@ -107,16 +107,6 @@ class ResourceRepository(BaseRepository[Resource]):
         self._session.flush()
         return resource
 
-    def linkedin_urns(self) -> set[str]:
-        """LinkedIn'den iceri alinmis kaynaklarin aktivite URN'leri (`extra_metadata.linkedin.urn`)."""
-        urn = func.json_extract(Resource.extra_metadata, "$.linkedin.urn")
-        return {value for (value,) in self._session.query(urn).filter(urn.isnot(None)).all()}
-
-    def has_linkedin_urn(self, urn: str) -> bool:
-        """Bu aktivite URN'siyle iceri alinmis kaynak var mi (tek satirlik sorgu)."""
-        found = func.json_extract(Resource.extra_metadata, "$.linkedin.urn") == urn
-        return self._session.query(Resource.id).filter(found).first() is not None
-
     def id_url_pairs(self) -> list[tuple[int, str]]:
         """Adresi olan kaynaklarin yalnizca (id, url) ikilileri: adres karsilastirmasi icin hafif tarama."""
         rows = _default_order(  # kopya adreste eski yol gibi sabitli/en yeni once

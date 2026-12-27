@@ -1,3 +1,4 @@
+from services.saved_search_service import SavedSearchService
 from datetime import timedelta
 
 import pytest
@@ -54,7 +55,7 @@ def test_save_search_marks_current_results_as_seen(bridge, monkeypatch):
     assert len(saved) == 1
     assert saved[0]["label"] == "gan" and saved[0]["tag"] == "tez" and saved[0]["newCount"] == 0
     assert saved[0]["filters"] == {"yearFrom": "2020"}
-    assert bridge.controllers.saved_searches.load_saved_searches()[0].seen_ids == ["a", "b"]
+    assert SavedSearchService(bridge.controllers.session).list_all()[0].seen_ids == ["a", "b"]
     assert notes[-1] == ("info", "Arama kaydedildi: gan")
     assert bridge.searches.activeSavedSearchId == saved[0]["id"]
 
@@ -83,7 +84,8 @@ def pending_saved_search(bridge, monkeypatch):
     bridge.market.searchArticles("gan")
     bridge.searches.saveSearch("gan", {"openAccess": True}, "tez")
     search_id = bridge.searches.savedSearches[0]["id"]
-    bridge.controllers.saved_searches.record_saved_search_check(search_id, 3)
+    SavedSearchService(bridge.controllers.session).record_check(search_id, 3)
+    bridge.searches.reload_saved_searches()
     assert bridge.searches.savedSearches[0]["newCount"] == 3
     _stub_search(monkeypatch, ("a", "b", "c"))
     return bridge, search_id
@@ -99,7 +101,7 @@ def test_run_saved_search_applies_form_and_marks_seen(pending_saved_search):
     assert applied == [("gan", {"openAccess": True})]
     assert bridge.searches.activeSavedSearchId == search_id
     assert bridge.searches.savedSearches[0]["newCount"] == 0
-    assert bridge.controllers.saved_searches.load_saved_searches()[0].seen_ids == ["a", "b", "c"]
+    assert SavedSearchService(bridge.controllers.session).list_all()[0].seen_ids == ["a", "b", "c"]
 
 
 def test_saving_result_during_saved_search_adds_its_tag(pending_saved_search):
@@ -147,8 +149,8 @@ def test_reset_market_results_clears_active_saved_search(bridge, monkeypatch):
 
 
 def test_check_saved_searches_records_new_counts_and_retries_failures(bridge, session, monkeypatch):
-    ok = bridge.controllers.saved_searches.create_saved_search("ok", {}, None, ["W1"])
-    bad = bridge.controllers.saved_searches.create_saved_search("bad", {}, None, [])
+    ok = SavedSearchService(bridge.controllers.session).create("ok", {}, None, ["W1"])
+    bad = SavedSearchService(bridge.controllers.session).create("bad", {}, None, [])
     for search in (ok, bad):
         search.last_checked_at = None  # hic kontrol edilmemis -> vadesi gelmis
     session.commit()
@@ -167,13 +169,13 @@ def test_check_saved_searches_records_new_counts_and_retries_failures(bridge, se
     assert by_topic["ok"]["newCount"] == 2
     assert by_topic["bad"]["newCount"] == 0
     # Basarisiz kontrol "son kontrol"u guncellemez: bir sonraki acilista yeniden denenir.
-    due_topics = {s.topic for s in bridge.controllers.saved_searches.load_due_saved_searches(timedelta(hours=1))}
+    due_topics = {s.topic for s in SavedSearchService(bridge.controllers.session).due_for_check(timedelta(hours=1))}
     assert due_topics == {"bad"}
     assert bridge.searches._checking is False
 
 
 def test_check_saved_searches_skips_when_none_due(bridge, monkeypatch):
-    bridge.controllers.saved_searches.create_saved_search("fresh", {}, None, [])  # az once olusturuldu -> vadesi gelmedi
+    SavedSearchService(bridge.controllers.session).create("fresh", {}, None, [])  # az once olusturuldu -> vadesi gelmedi
     called = []
     monkeypatch.setattr(
         "workers.saved_search_worker.PaperMarketService.search_page",
@@ -187,7 +189,7 @@ def test_check_saved_searches_skips_when_none_due(bridge, monkeypatch):
 
 def test_check_saved_searches_skips_the_active_one(bridge, session, monkeypatch):
     _stub_search(monkeypatch)
-    search = bridge.controllers.saved_searches.create_saved_search("gan", {}, None, [])
+    search = SavedSearchService(bridge.controllers.session).create("gan", {}, None, [])
     search.last_checked_at = None
     session.commit()
     bridge.searches.reload_saved_searches()

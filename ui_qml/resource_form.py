@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from core.constants.strings import AppStrings
 from models import Resource, ResourceStatus
+from services.tag_service import TagService
 from services.workspace import WORKSPACE_ACADEMIC, WORKSPACE_GENERAL
 from ui_qml.context import BridgeContext
 
@@ -51,7 +52,7 @@ class ResourceFormHandler:
         if "tag_names" in data:
             return [str(t) for t in data["tag_names"]]
         selected_ids = set(data.get("tag_ids") or [])
-        return [t.name for t in self._ctx.controllers.tags.load_tags() if t.id in selected_ids]
+        return [t.name for t in TagService(self._ctx.controllers.session).get_all() if t.id in selected_ids]
 
     def snapshot(self, resource_id: int) -> PreviousResource:
         """Duzenlemeden onceki URL/yerel PDF bilgisi (URL degisirse eski dosyalar temizlensin diye)."""

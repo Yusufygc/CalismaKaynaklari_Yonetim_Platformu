@@ -61,13 +61,6 @@ def local_data_dir() -> Path:
     return target
 
 
-def linkedin_profile_dir() -> Path:
-    """LinkedIn tarayici profili (cerezler, onbellek). Roaming degil: oturum baska makinelere tasinmasin."""
-    target = local_data_dir() / "linkedin_profile"
-    target.mkdir(parents=True, exist_ok=True)
-    return target
-
-
 def pdf_storage_dir() -> Path:
     """Yerel PDF ice aktarimlarinin kopyalandigi yazilabilir dizin (%APPDATA%/PKM/pdfs)."""
     target = user_data_dir() / "pdfs"

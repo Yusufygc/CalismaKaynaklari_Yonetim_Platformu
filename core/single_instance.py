@@ -1,6 +1,6 @@
 """Tek uygulama ornegi + ornekler arasi mesajlasma (QLocalServer/QLocalSocket).
 
-Ikinci kez baslatilan uygulama (ornegin `pkm://` baglantisina tiklaninca) calisan ornege mesaj yollayip cikar. Bu ayni
+Ikinci kez baslatilan uygulama calisan ornege pencereyi one getirme mesaji yollayip cikar. Bu ayni
 zamanda iki ornegin ayni SQLite dosyasini birlikte acmasini onler.
 
 Mesajlar disaridan gelir ve guvenilmez girdidir: boyut sinirlidir, tek satirdir; ne yapilacagina alici karar verir
@@ -11,6 +11,7 @@ import time
 from PySide6.QtCore import QCoreApplication, QObject, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
+ACTIVATE_MESSAGE = "activate"
 MAX_MESSAGE_BYTES = 2048
 _CONNECT_TIMEOUT_MS = 500
 _RETRY_DELAY_S = 0.03

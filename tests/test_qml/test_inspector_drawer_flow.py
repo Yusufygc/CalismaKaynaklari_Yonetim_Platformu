@@ -1,3 +1,4 @@
+from services.highlight_service import HighlightService
 """Kaynak cekmecesi (InspectorDrawer + alt bilesenleri) gercek fare/klavye ile: pin, favori, durum, not, silme, kapatma."""
 import pytest
 
@@ -12,7 +13,7 @@ def drawer(qapp, session, monkeypatch):
     monkeypatch.setattr(bridge.ctx.extractor, "schedule", lambda *args: None)
     bridge.market.saveMarketResult({"title": "Ornek Kaynak", "url": "https://x.org/a"})
     resource = bridge.controllers.resources.load_resources_with_filters({})[0]
-    bridge.controllers.highlights.create_highlight(resource.id, "ilk alinti", "#EAB308")
+    HighlightService(bridge.controllers.session).create_highlight(resource.id, "ilk alinti", "#EAB308")
     engine, window = open_window(qapp, bridge, "showcase")
     bridge.library.selectResource(resource.id)
     pump(qapp, 40)

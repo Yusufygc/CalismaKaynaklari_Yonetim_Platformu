@@ -67,7 +67,7 @@ def test_it_is_on_by_default_and_fills_a_new_pdf_keeping_the_import_origin(env):
 
     resource = _import(bridge, tmp_path)
 
-    assert bridge.metadata.autoFill is True
+    assert bridge.settings.autoFill is True
     assert FakeOpenAlex.calls == [(DOI, None)]  # yalniz DOI gider; basliktan tahmin yok
     meta = resource.extra_metadata
     assert meta["authors"] == ["Ada Yazar", "Can Yazar"] and meta["year"] == 2024 and meta["openalex_id"] == "W42"
@@ -78,16 +78,16 @@ def test_it_is_on_by_default_and_fills_a_new_pdf_keeping_the_import_origin(env):
 def test_turning_it_off_sends_nothing_anywhere_and_the_choice_is_persisted(env):
     bridge, tmp_path, toasts = env
     changes = []
-    bridge.metadata.autoFillChanged.connect(lambda: changes.append(1))
+    bridge.settings.autoFillChanged.connect(lambda: changes.append(1))
 
-    bridge.metadata.setAutoFill(False)
+    bridge.settings.setAutoFill(False)
     resource = _import(bridge, tmp_path)
 
-    assert bridge.ctx.user_settings.get("auto_metadata") is False and not bridge.metadata.autoFill and changes == [1]
+    assert bridge.ctx.user_settings.get("auto_metadata") is False and not bridge.settings.autoFill and changes == [1]
     assert FakeOpenAlex.calls == [] and "authors" not in resource.extra_metadata
     assert not any(text == AppStrings.NOTIFICATION_PAPER_METADATA_SAVED for _kind, text in toasts)
-    bridge.metadata.setAutoFill(True)
-    assert bridge.metadata.autoFill
+    bridge.settings.setAutoFill(True)
+    assert bridge.settings.autoFill
 
 
 def test_a_paper_that_contradicts_the_pdfs_own_title_is_not_written(env):
@@ -172,6 +172,6 @@ def test_the_settings_tab_shows_the_state_and_toggles_it(env, qapp):
     click(qapp, window, find_named(window, "autoMetadataButton"))
     pump(qapp, 20)
 
-    assert find_named(window, "autoMetadataStateText").property("text") == "Kapalı" and not bridge.metadata.autoFill
+    assert find_named(window, "autoMetadataStateText").property("text") == "Kapalı" and not bridge.settings.autoFill
     assert find_named(window, "autoMetadataButton").property("text") == "Etkinleştir"
     assert engine.captured_warnings == []

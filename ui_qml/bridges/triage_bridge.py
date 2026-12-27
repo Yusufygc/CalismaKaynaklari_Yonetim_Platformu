@@ -10,8 +10,8 @@ from typing import Any
 from PySide6.QtCore import Property, QCoreApplication, QObject, Signal, Slot
 
 from core.logger import log
+from services.triage_service import TriageService
 from services.workspace import filter_by_workspace
-from ui_qml.bridges.linkedin_bridge import DISMISSED_URNS_SETTING
 
 
 def _filter_workspace_cards(ctx: Any, library: Any, cards: list[dict]) -> list[dict]:
@@ -109,7 +109,7 @@ class TriageBridge(QObject):
     def start(self) -> None:
         self.finish()  # bitirilmeden ayrilinmis onceki oturumun kararlari kaybolmasin
         self._reset()
-        raw = self._ctx.controllers.triage.inbox_cards(datetime.now(timezone.utc))
+        raw = TriageService(self._ctx.controllers.session).inbox_cards(datetime.now(timezone.utc))
         self._queue = _filter_workspace_cards(self._ctx, self._library, raw)
         self._active = True
         self.changed.emit()
@@ -119,7 +119,7 @@ class TriageBridge(QObject):
         if self.done:
             return
         resource_id = self.current["id"]
-        if self._ctx.controllers.triage.keep(resource_id):
+        if TriageService(self._ctx.controllers.session).keep(resource_id):
             self._history.append(("keep", resource_id))
         self._advance()
 
@@ -138,7 +138,7 @@ class TriageBridge(QObject):
             return
         action, resource_id = self._history.pop()
         if action == "keep":
-            self._ctx.controllers.triage.return_to_inbox(resource_id)
+            TriageService(self._ctx.controllers.session).return_to_inbox(resource_id)
         else:
             self._pending_drops.discard(resource_id)
         # Grup atlamalari yuzunden karar verilen kart hemen geride olmayabilir: kartin kendisine don.
@@ -173,18 +173,11 @@ class TriageBridge(QObject):
         self.changed.emit()
 
     def _apply_drops(self) -> int:
-        triage = self._ctx.controllers.triage
-        dismissed = list(self._ctx.user_settings.get(DISMISSED_URNS_SETTING, []) or [])
+        triage = TriageService(self._ctx.controllers.session)
         deleted = 0
         for resource_id in sorted(self._pending_drops):
             if not triage.exists(resource_id):
                 continue  # oturum sirasinda baska yerden silinmis: hata bildirimi cikmasin
-            urn = triage.linkedin_urn(resource_id)
-            if not self._library.delete_quietly(resource_id):
-                continue
-            deleted += 1
-            if urn and urn not in dismissed:
-                dismissed.append(urn)
-        if deleted:
-            self._ctx.user_settings.set(DISMISSED_URNS_SETTING, dismissed)
+            if self._library.delete_quietly(resource_id):
+                deleted += 1
         return deleted

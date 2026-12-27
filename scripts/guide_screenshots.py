@@ -30,7 +30,6 @@ sys.path.insert(0, str(ROOT))
 
 from PySide6.QtCore import QMarginsF, QRectF, Qt  # noqa: E402
 from PySide6.QtGui import QFont, QPageSize, QPainter, QPdfWriter  # noqa: E402
-from PySide6.QtPdf import QPdfDocument  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
@@ -136,17 +135,6 @@ def write_demo_pdf(path: Path, pages: list[list[str]]) -> Path:
     return path
 
 
-def selection_of(reader: QPdfDocument, phrase: str, page: int = 0) -> dict:
-    """QML'in göndereceği seçim haritası (testlerdeki `selection_of` ile aynı)."""
-    text = reader.getSelectionAtIndex(page, 0, 1_000_000).text()
-    if phrase not in text:
-        raise ValueError(f"Seçilecek ifade PDF metninde yok: {phrase!r} (PDF metni: {text[:400]!r})")
-    start = text.index(phrase)
-    rect = reader.getSelectionAtIndex(page, start, len(phrase)).boundingRectangle()
-    y = rect.y() + rect.height() / 2
-    return {"page": page, "fromX": rect.x() + 1, "fromY": y, "toX": rect.x() + rect.width() + 4, "toY": y}  # +4: son harf seçimin dışında kalmasın
-
-
 class Guide:
     def __init__(self, workdir: Path) -> None:
         from core.user_settings import UserSettings
@@ -176,11 +164,6 @@ class Guide:
         self.bridge.ctx.extractor.schedule = lambda *args: None  # tam metin çıkarımı (web sayfaları) gerekmez
         self.app = QApplication.instance()
         self.resources: dict[str, object] = {}
-        # Gerçek kayıt defterine DOKUNMA: pkm:// kartı görünsün ama "kayıtlı değil" gösterilsin (hiçbir yazma çağrılmaz).
-        from core.protocol_registration import ProtocolRegistration
-
-        ProtocolRegistration.supported = property(lambda self: True)
-        ProtocolRegistration.is_registered = lambda self: False
 
     # ---------------------------------------------------------------- veri
 
@@ -234,18 +217,22 @@ class Guide:
         QTest.qWait(100)
 
     def _annotate(self) -> None:
+        from pdfkit.ui.commands import add_rich_highlight
+
         bridge = self.bridge
         for title, spec in DEMO_PDFS.items():
             resource = self.resources[title]
             bridge.pdf.openDocument(resource.id)
-            reader = QPdfDocument()
-            document = bridge.ctx.pdf_library.documents().document_for_resource(resource.id)
-            reader.load(str(bridge.ctx.pdf_library.file_path(document)))
-            for phrase, label, tags, page in spec["highlights"]:
-                annotation_id = bridge.pdf.addHighlight(selection_of(reader, phrase, page), label)
+            for idx, (phrase, label, tags, page) in enumerate(spec["highlights"]):
+                payload = {
+                    "labelKey": label,
+                    "quote": phrase,
+                    "silent": True,
+                    "segments": [{"page": page, "start": idx * 40, "end": idx * 40 + len(phrase), "text": phrase}],
+                }
+                annotation_id = add_rich_highlight(bridge.pdf._commands, payload)
                 if tags and annotation_id:
                     bridge.ctx.pdf_library.annotations().set_tags(annotation_id, tags)
-            reader.close()
             bridge.pdf.closeDocument()
         QTest.qWait(400)
 
@@ -333,18 +320,6 @@ def _settings(guide: Guide, tab_name: str, name: str):
     guide.shot(window, name)
 
 
-def scene_obsidian(guide: Guide):
-    vault = guide.workdir / "Obsidian Kasam"
-    (vault / ".obsidian").mkdir(parents=True, exist_ok=True)
-    guide.bridge.vault.chooseVault(str(vault))
-    QTest.qWait(200)
-    sync = guide.bridge.ctx.vault_sync  # geçici klasör yolu (kullanıcı adı içerir) görüntüde görünmesin
-    real_status = sync.status
-    sync.status = lambda: {**real_status(), "path": "C:\\Kullanıcılar\\Ayşe\\Belgelerim\\Obsidian Kasam"}
-    sync.statusChanged.emit()
-    _settings(guide, "vaultTab", "ayarlar-obsidian")
-
-
 def scene_kunye(guide: Guide):
     _settings(guide, "metadataTab", "ayarlar-kunye")
 
@@ -368,7 +343,6 @@ SCENES = [
     ("alintilar", scene_alintilar),
     ("arama", scene_arama),
     ("matris", scene_matris),
-    ("obsidian", scene_obsidian),
     ("kunye", scene_kunye),
     ("matris-ayar", scene_matris_ayar),
     ("gorunum", scene_gorunum),

@@ -2,11 +2,13 @@ from collections import Counter
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
+from controllers._guard import run_guarded
 from core.constants.highlight_labels import HIGHLIGHT_LABELS
 from core.constants.strings import AppStrings
-from core.events import event_bus
 from pdfkit.api import PdfkitError
+from services.highlight_service import HighlightService
 from services.schemas import HighlightPosition
+from services.vocabulary_service import VocabularyService
 from ui_qml.bridges.reader_bridge import ReaderBridge
 from ui_qml.context import BridgeContext
 from ui_qml.serializers import (
@@ -62,10 +64,6 @@ class AnnotationsBridge(QObject):
         self._refresh_timer.setSingleShot(True)
         self._refresh_timer.setInterval(_REFRESH_DELAY_MS)
         self._refresh_timer.timeout.connect(self.refresh)
-        event_bus.highlight_added.connect(self.reload_highlights)
-        event_bus.highlight_deleted.connect(self.reload_highlights)
-        event_bus.vocabulary_added.connect(self.reload_vocabulary)
-        event_bus.vocabulary_deleted.connect(self.reload_vocabulary)
 
     @Property(list, notify=highlightsChanged)
     def highlights(self) -> list:
@@ -95,14 +93,14 @@ class AnnotationsBridge(QObject):
 
     def reload_highlights(self, _id: int = 0) -> None:
         pdf_entries = self._ctx.pdf_library.annotations().pool_highlights()
-        items = [serialize_pool_highlight(h) for h in self._ctx.controllers.highlights.load_all_highlights()]
+        items = [serialize_pool_highlight(h) for h in HighlightService(self._ctx.controllers.session).get_all()]
         items += [serialize_pool_pdf_highlight(entry) for entry in pdf_entries]
         self._highlights_cache = items
         self.highlightsChanged.emit()
 
     def reload_vocabulary(self, _id: int = 0) -> None:
         pdf_entries = self._ctx.pdf_library.annotations().pool_terms()
-        items = [serialize_pool_vocabulary(v) for v in self._ctx.controllers.vocabulary.load_all_vocabulary()]
+        items = [serialize_pool_vocabulary(v) for v in VocabularyService(self._ctx.controllers.session).get_all()]
         items += [serialize_pool_pdf_term(entry) for entry in pdf_entries]
         self._vocabulary_cache = items
         self.vocabularyChanged.emit()
@@ -123,11 +121,13 @@ class AnnotationsBridge(QObject):
         """HTML okuyucudan alinti ekler. `position` (opsiyonel): {page, startIndex, length}."""
         if not content.strip():
             return
-        result = self._ctx.controllers.highlights.create_highlight(
-            resource_id, content.strip(), color, _position_from_map(position)
+        svc = HighlightService(self._ctx.controllers.session)
+        result = run_guarded(
+            lambda: svc.create_highlight(resource_id, content.strip(), color, _position_from_map(position)),
+            "Alinti eklenemedi",
         )
         if result is None:
-            return  # Hata zaten event_bus.error_occurred uzerinden toast olarak gosterildi
+            return
         self.reload_highlights()
         self._reader.refresh_current(resource_id)
         self._ctx.notify.info(AppStrings.NOTIFICATION_HIGHLIGHT_SAVED)
@@ -140,7 +140,8 @@ class AnnotationsBridge(QObject):
                 return
             self.pdfAnnotationsDeleted.emit([item_id])
         elif source == HTML_KEY_PREFIX:
-            if not self._ctx.controllers.highlights.delete_highlight(item_id):
+            svc = HighlightService(self._ctx.controllers.session)
+            if not run_guarded(lambda: (svc.delete_highlight(item_id), True)[1], "Alinti silinemedi", False):
                 return
         else:
             return
@@ -158,7 +159,8 @@ class AnnotationsBridge(QObject):
             if pdf_deleted:
                 self.pdfAnnotationsDeleted.emit(pdf_ids)
         if html_ids:
-            deleted += self._ctx.controllers.highlights.delete_highlights(html_ids) or 0
+            svc = HighlightService(self._ctx.controllers.session)
+            deleted += run_guarded(lambda: svc.delete_highlights(html_ids), "Alintilar toplu silinemedi") or 0
         if not deleted:
             return
         self._after_highlight_delete()
@@ -197,8 +199,10 @@ class AnnotationsBridge(QObject):
         """HTML okuyucudan kelime ekler (PDF'te kelime `bridge.pdf.addTerm` ile eklenir)."""
         if not word.strip() or not translation.strip():
             return
-        result = self._ctx.controllers.vocabulary.create_vocabulary(
-            resource_id, word.strip(), translation.strip(), context_sentence.strip() or None
+        svc = VocabularyService(self._ctx.controllers.session)
+        result = run_guarded(
+            lambda: svc.create_vocabulary(resource_id, word.strip(), translation.strip(), context_sentence.strip() or None),
+            "Kelime eklenemedi",
         )
         if result is None:
             return
@@ -213,7 +217,8 @@ class AnnotationsBridge(QObject):
                 return
             self.pdfTermDeleted.emit(item_id)
         elif source == HTML_KEY_PREFIX:
-            if not self._ctx.controllers.vocabulary.delete_vocabulary(item_id):
+            svc = VocabularyService(self._ctx.controllers.session)
+            if not run_guarded(lambda: (svc.delete_vocabulary(item_id), True)[1], "Kelime silinemedi", False):
                 return
         else:
             return

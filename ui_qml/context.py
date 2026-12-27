@@ -8,17 +8,10 @@ from dataclasses import dataclass
 from PySide6.QtCore import QThreadPool
 from sqlalchemy.orm import Session, sessionmaker
 
-from controllers.category_controller import CategoryController
-from controllers.highlight_controller import HighlightController
-from controllers.linkedin_controller import LinkedInController
 from controllers.resource_controller import ResourceController
-from controllers.saved_search_controller import SavedSearchController
-from controllers.tag_controller import TagController
-from controllers.triage_controller import TriageController
-from controllers.vocabulary_controller import VocabularyController
 from core.events import event_bus
 from core.user_settings import UserSettings, default_settings_path
-from pdfkit.api import DEFAULT_VAULT_CELL_LIMIT, ImportOutcome, MatrixOptions, PdfLibrary, TextIndexer, VaultSync
+from pdfkit.api import ImportOutcome, MatrixOptions, PdfLibrary, TextIndexer
 from services.library_index import LibraryIndex
 from services.pdf_download_service import stream_fetch
 from ui_qml.full_text import FullTextExtractor
@@ -29,8 +22,6 @@ from ui_qml.pdf_web_scheme import PdfPathRegistry
 from ui_qml.serializers import ResourceSerializer
 
 SETTING_MATRIX_COLUMNS = "matrix_columns"  # literatur matrisi sutun sirasi (anahtar listesi; yoksa varsayilan)
-SETTING_MATRIX_VAULT_COLUMNS = "matrix_vault_columns"  # Obsidian `_Matris.md`'ye yazilacak sutunlar (yoksa hepsi)
-SETTING_MATRIX_CELL_LIMIT = "matrix_cell_limit"  # o dosyada hucre basina en cok alinti (0 = hepsi)
 SETTING_AUTO_METADATA = "auto_metadata"  # kullanici ayari: yeni PDF'in kunyesi OpenAlex'ten otomatik doldurulsun mu (varsayilan acik)
 AUTO_INDEX = True  # PDF'ler ice aktarilinca/acilista tam metin dizinine kendiliginden alinir (testler kapatir)
 
@@ -47,31 +38,14 @@ def read_session_factory(session: Session):
 
 @dataclass
 class Controllers:
-    """UI sinirindaki controller'lar (eski `MainController` facade'inin yerine dogrudan enjekte edilir)."""
+    """UI sinirindaki paylasilan kaynak controller'i ve SQLAlchemy oturumu."""
 
     resources: ResourceController
-    categories: CategoryController
-    tags: TagController
-    highlights: HighlightController
-    vocabulary: VocabularyController
-    saved_searches: SavedSearchController
-    linkedin: LinkedInController
-    triage: TriageController
     session: Session
 
     @classmethod
     def build(cls, session: Session) -> "Controllers":
-        return cls(
-            resources=ResourceController(session),
-            categories=CategoryController(session),
-            tags=TagController(session),
-            highlights=HighlightController(session),
-            vocabulary=VocabularyController(session),
-            saved_searches=SavedSearchController(session),
-            linkedin=LinkedInController(session),
-            triage=TriageController(session),
-            session=session,
-        )
+        return cls(resources=ResourceController(session), session=session)
 
 
 class LibraryIndexCache:
@@ -119,8 +93,6 @@ class BridgeContext:
             read_session=read_session_factory(controllers.session),
         )
         self.pdf_library.downloadFinished.connect(self.pdf_files.on_download_finished)
-        self.vault_sync = VaultSync(self.pdf_library, thread_pool=lambda: self.thread_pool)
-        self.vault_sync.set_matrix_options(self.matrix_options())
         self.text_indexer = TextIndexer(self.pdf_library, thread_pool=lambda: self.thread_pool)
         if AUTO_INDEX:
             self.pdf_library.importFinished.connect(self._index_imported)
@@ -133,8 +105,7 @@ class BridgeContext:
 
     def matrix_options(self) -> MatrixOptions:
         """Kullanici ayarlarindaki matris secenekleri (bozuk/eksik degerler guvenli hale getirilir)."""
-        get = self.user_settings.get
-        return MatrixOptions.normalized(get(SETTING_MATRIX_COLUMNS), get(SETTING_MATRIX_VAULT_COLUMNS), get(SETTING_MATRIX_CELL_LIMIT, DEFAULT_VAULT_CELL_LIMIT))
+        return MatrixOptions.normalized(self.user_settings.get(SETTING_MATRIX_COLUMNS))
 
     def auto_metadata_enabled(self) -> bool:
         return self.user_settings.get(SETTING_AUTO_METADATA, True) is not False

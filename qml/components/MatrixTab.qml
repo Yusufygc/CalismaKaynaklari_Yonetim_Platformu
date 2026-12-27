@@ -7,7 +7,7 @@ import "../theme"
 // Bilgi Havuzu > Matris: literatür matrisi. Satır = makale, sütun = anlam etiketi (Yöntem, Bulgu / Sonuç, ...), hücre =
 // o makalenin o türdeki alıntıları. Etiket / serbest etiket süzgeçleri üstte, kaynak süzgeci üst çubuktaki arama
 // kutusudur (KnowledgePoolView). Alıntıya tıklamak okuyucuyu o alıntıda açar. Süzülmüş matris Markdown olarak
-// dışa aktarılır ya da panoya kopyalanır (Obsidian'a yapıştırılabilir).
+// dışa aktarılır ya da panoya kopyalanır.
 Item {
     id: root
     signal filtersCleared()
@@ -277,16 +277,12 @@ Item {
                         }
                         Text {
                             objectName: "matrixRowKey"
-                            readonly property string key: matrixRow.modelData.citekey !== ""
-                                ? matrixRow.modelData.citekey
-                                : (matrixRow.modelData.suggestedCitekey !== "" ? matrixRow.modelData.suggestedCitekey + " (öneri)" : "")
                             width: parent.width
                             elide: Text.ElideRight
-                            text: key + (matrixRow.modelData.year > 0 ? (key !== "" ? " · " : "") + matrixRow.modelData.year : "")
+                            text: matrixRow.modelData.year > 0 ? String(matrixRow.modelData.year) : ""
                             visible: text !== ""
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontXs
-                            font.italic: matrixRow.modelData.citekey === ""
                             color: Theme.textMuted
                         }
                     }

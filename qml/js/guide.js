@@ -11,7 +11,7 @@ var sections = [
         title: "Uygulama ne işe yarar?",
         icon: "fa5s.bookmark",
         intro: "Kaynak Yönetim, okuduğun makaleleri, web sayfalarını ve PDF'leri tek yerde toplar. PDF okurken önemli yerleri "
-               + "renklerle işaretlersin; işaretlediğin her şey kendiliğinden bir araya gelir. İstersen Obsidian'daki notlarına da gönderirsin.",
+               + "renklerle işaretlersin; işaretlediğin her şey kendiliğinden bir araya gelir.",
         steps: [
             "Sol üstteki \"Genel | Akademik\" seçiciyle günlük web bağlantılarını ve notlarını makale/PDF çalışmalarından ayrı tut.",
             "Oku: kaynağını ekle ve uygulamanın içinde aç.",
@@ -111,22 +111,7 @@ var sections = [
         ],
         image: "matris.png",
         caption: "Matris: satırlar makale, sütunlar anlam rengi.",
-        tip: "Obsidian'a henüz gönderilmemiş makalelerde \"(öneri)\" yazan kısa bir ad görürsün; Obsidian'a ilk gönderimde bu ad kesinleşir."
-    },
-    {
-        id: "obsidian",
-        title: "Obsidian ile bağlama",
-        icon: "fa5s.gem",
-        intro: "Obsidian kullanıyorsan işaretlerin her PDF için ayrı bir not olarak Obsidian klasörüne yazılabilir. Kullanmıyorsan bu bölümü atlayabilirsin.",
-        steps: [
-            "Ayarlar > Obsidian sekmesinde \"Klasör Seç\" düğmesine bas ve Obsidian'da açtığın klasörü seç.",
-            "\"Şimdi Eşitle\"ye bas. Klasörde \"Papers\" adlı bir klasör oluşur; her PDF için bir not dosyası, ayrıca Kütüphane Dizini, Kelime Defteri ve Literatür Matrisi notları yazılır.",
-            "Bundan sonra yeni işaretlerin birkaç saniye içinde notlara kendiliğinden eklenir.",
-            "\"Bağlantıları Etkinleştir\" dersen Obsidian'daki \"s. 3\" gibi sayfa bağlantılarına tıklayınca uygulama açılır ve PDF tam o işarette durur."
-        ],
-        image: "ayarlar-obsidian.png",
-        caption: "Ayarlar > Obsidian: klasörü seç, \"Şimdi Eşitle\"ye bas.",
-        tip: "Uygulama notlarda yalnızca kendi işaretli bölümünü günceller. Notlara kendi yazdıkların silinmez. İstediğin zaman \"Eşitlemeyi Kapat\" diyebilirsin; mevcut notlara dokunulmaz."
+        tip: ""
     },
     {
         id: "matris-ayarlari",
@@ -134,13 +119,11 @@ var sections = [
         icon: "fa5s.sliders-h",
         intro: "Ayarlar > Matris sekmesinde matrisin görünümünü kendine göre düzenlersin.",
         steps: [
-            "Sütunların sırasını yukarı/aşağı okları ile değiştir. Bilgi Havuzu'ndaki matris, dışa aktarılan dosya ve Obsidian notu aynı sırayı kullanır.",
-            "\"Obsidian'da yaz\" kutusunu kaldırdığın sütun Obsidian'daki matris notunda görünmez.",
-            "Obsidian notunda hücre başına kaç alıntı yazılacağını seç. Fazlası \"... ve N alıntı daha\" satırıyla belirtilir.",
+            "Sütunların sırasını yukarı/aşağı okları ile değiştir. Bilgi Havuzu'ndaki matris ve dışa aktarılan dosya aynı sırayı kullanır.",
             "\"Varsayılana dön\" her şeyi ilk haline getirir."
         ],
         image: "ayarlar-matris.png",
-        caption: "Ayarlar > Matris: sıra, Obsidian'da yazılacak sütunlar ve hücre sınırı.",
+        caption: "Ayarlar > Matris: sütun sırası.",
         tip: ""
     },
     {
@@ -195,8 +178,7 @@ var sections = [
         steps: [
             "PDF'te yazıyı seçemiyorum. PDF taranmış bir görüntü olabilir. Böyle PDF'lerde seçim, işaretleme ve içinde arama çalışmaz; yine de sayfaya not ekleyebilirsin.",
             "Aradığım kelimeyi bulamıyorum. PDF'in aramaya hazırlandığından emin ol (Metinde Ara'nın üstünde ilerleme çıkar) ve kelimenin doğru yazıldığına bak.",
-            "Verilerim nerede duruyor? Hepsi senin bilgisayarında, uygulamanın kendi klasöründe. Obsidian klasörün senin kendi dosyalarındır.",
-            "Obsidian'daki notumu uygulama silebilir mi? Hayır. Uygulama yalnızca kendi işaretli bölümünü günceller.",
+            "Verilerim nerede duruyor? Hepsi senin bilgisayarında, uygulamanın kendi klasöründe.",
             "Kısayollar: Esc tuşu açık pencereyi ya da ayrıntı panelini kapatır; PDF okurken Ctrl+F kelime arama çubuğunu açar."
         ],
         image: "",

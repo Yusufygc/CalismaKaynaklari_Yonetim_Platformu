@@ -4,6 +4,23 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-27] REFACTOR | İnce controller'lar ve mini köprüler birleştirildi
+- `MetadataBridge` ve `AppearanceBridge` silinip `SettingsBridge` (`bridge.settings`) içine birleştirildi (`autoFill/setAutoFill`, `paletteId/fontPairId/setPalette/setFontPair/resetAppearance`); `QmlBridge` metot sayısı `27 → 25`.
+- 6 ince pass-through controller (`triage`, `category`, `tag`, `highlight`, `vocabulary`, `saved_search`) kaldırıldı; `controllers/_guard.py::run_guarded` ile köprüler doğrudan servis katmanına bağlandı. `TriageService` içine `inbox_cards`, `keep`, `return_to_inbox` taşındı.
+- `core/events.py` içinden artık dinleyicisi/yayıcısı kalmayan 7 sinyal (`category_added`, `tag_added`, `highlight_added`, `highlight_updated`, `highlight_deleted`, `vocabulary_added`, `vocabulary_deleted`) kaldırıldı.
+- Canlı kullanıcı veritabanından (online yedek alındıktan sonra) 317 eski LinkedIn kaynağı, kullanılmayan `linkedin` etiketi ve `LinkedIn` kategorisi silindi (`VACUUM` + `integrity_check = ok`, 25 kaynak korundu); `%LOCALAPPDATA%\PKM\linkedin_profile` silindi, `user_settings.json` artık anahtarlardan temizlendi.
+
+---
+
+## [2026-12-27] REFACTOR | Obsidian, LinkedIn ve eski QtPdf katmanı kaldırıldı
+- Obsidian vault senkronu, `pkm://` derin bağlantılar, Windows protokol kaydı (`core/protocol_registration.py`, `ui_qml/deep_links.py`, `ui_qml/bridges/vault_bridge.py`, `pdfkit/*/vault*`, `citekey`, `deeplink`, `VaultSettingsPanel.qml`) kaldırıldı; `pdf_vault_notes` tablosu migration `f6b2c8e1a904` ile düşürüldü. `core/single_instance.py` tek örnek kilidi için korundu; `format_markdown_tag` ve `inline_text` `pdfkit/domain/text.py` içine taşındı.
+- LinkedIn kaydedilenler senkronu (`controllers/linkedin_controller.py`, `services/linkedin_import_service.py`, `utils/linkedin_utils.py`, `workers/linkedin_resolve_worker.py`, `ui_qml/bridges/linkedin_bridge.py`, `qml/linkedin/`, `LinkedInSettingsPanel.qml`, `docs/wiki/linkedin_senkron.md`) ve `TriageService`/`ResourceRepository` içindeki LinkedIn URN bağları kaldırıldı.
+- PDF.js geçişinden kalan ölü `QtQuick.Pdf` / `QPdfDocument` katmanı (`pdfkit/ui/pdf_text.py`, `PageFilterModel`, `DocumentSession.resolve_selection`/`ensure_geometry`, `PdfBridge.pageModel`/`ensureGeometry`/`addHighlight`/`relinkAnnotation`/`addTerm`/`polygonBounds`) temizlendi; `DocumentSession` artık `QPdfDocument` açmıyor.
+- Ayarlar sekmeleri 6'ya indirildi (`0..5`); `MatrixSettingsPanel.qml` ve `qml/js/guide.js` sadeleştirildi.
+- Artık/çakışan eski dokümanlar (`md/`, `docs/plans/`, `docs/superpowers/`, `tasks/`, `tasks.json`, `*_TODO.txt`, `verify.py`) temizlendi.
+
+---
+
 ## [2026-12-27] FEAT | Genel / Akademik çalışma alanı ayrımı ve QWebChannel uyarı temizliği
 - `services/workspace.py` ve `WorkspaceBridge` (`bridge.workspace`, ayar `ui_workspace`) ile uygulama Genel ve Akademik çalışma alanlarına ayrıldı; `WorkspaceSwitcher.qml` sol menüye eklendi.
 - **Bilgi Havuzu** ve **Makale Market** yalnız Akademik'te görünür; durum sayaçları, favoriler ve Gelen Kutusu Ayıklama (`TriageBridge`) her iki modda kendi kaynaklarını süzer; çekmeceden tek tıkla alan taşıma (`moveWorkspaceButton`) eklendi.

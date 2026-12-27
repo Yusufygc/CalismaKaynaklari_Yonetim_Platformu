@@ -7,26 +7,21 @@ from core.events import event_bus
 from pdfkit.api import PdfBridge
 from services.workspace import WORKSPACE_ACADEMIC
 from ui_qml.bridges.annotations_bridge import AnnotationsBridge
-from ui_qml.bridges.appearance_bridge import AppearanceBridge
 from ui_qml.bridges.citations_bridge import CitationsBridge
 from ui_qml.bridges.discovery_bridge import DiscoveryBridge
 from ui_qml.bridges.intake_bridge import IntakeBridge
 from ui_qml.bridges.library_bridge import LibraryBridge
-from ui_qml.bridges.linkedin_bridge import LinkedInBridge
 from ui_qml.bridges.market_bridge import MarketBridge
 from ui_qml.bridges.pdf_web_bridge import PdfWebBridge
 from ui_qml.bridges.reader_bridge import ReaderBridge
 from ui_qml.bridges.searches_bridge import SearchesBridge
 from ui_qml.bridges.settings_bridge import SettingsBridge
-from ui_qml.bridges.metadata_bridge import MetadataBridge
 from ui_qml.bridges.search_bridge import SearchBridge
 from ui_qml.bridges.synthesis_bridge import SynthesisBridge
 from ui_qml.bridges.triage_bridge import TriageBridge
 from ui_qml.bridges.update_bridge import UpdateBridge
-from ui_qml.bridges.vault_bridge import VaultBridge
 from ui_qml.bridges.workspace_bridge import ACADEMIC_VIEWS, WorkspaceBridge
 from ui_qml.context import BridgeContext, Controllers
-from ui_qml.deep_links import DeepLinkRouter
 from ui_qml.saved_search_state import SavedSearchState
 
 if TYPE_CHECKING:
@@ -83,19 +78,15 @@ class QmlBridge(QObject):
     - `bridge.library`  -- kaynak listesi/filtre, detay cekmecesi, kaynak ekle-duzenle-sil, PDF iceri aktarma
     - `bridge.reader`   -- okuyucuyu ac/kapat, PDF indirme/anahat, Markdown disa aktarim
     - `bridge.annotations` -- alinti, kelime havuzu, PDF sayfa notlari
-    - `bridge.pdf`      -- pdfkit: PDF belgesi, alinti modelleri (artimli), sayfa filtreleri (bkz. docs/plans/pdfkit-faz3-plani.md)
-    - `bridge.vault`    -- Obsidian vault klasoru, esitleme durumu (pdfkit.VaultSync)
+    - `bridge.pdf`      -- pdfkit: PDF belgesi, alinti modelleri (artimli)
     - `bridge.contentSearch` -- PDF icerigi tam metin aramasi (pdfkit.SearchService / TextIndexer)
     - `bridge.synthesis` -- Bilgi Havuzu > Matris: literatur matrisi (kaynak x anlam etiketi), suzgecler, Markdown disa aktarim
-    - `bridge.appearance` -- Ayarlar > Gorunum: renk temasi ve yazi tipi cifti (acik/koyu mod `isDarkTheme`/`toggleTheme`)
-    - `bridge.metadata` -- Ayarlar > Kunye: yeni PDF'in kunyesini OpenAlex'ten otomatik doldurma (acik/kapali)
     - `bridge.citations` -- atif metni, OpenAlex bilgisi, referans/atif listeleri
     - `bridge.market`   -- Makale Market aramasi, sayfalama, gecmis, kaydetme/disa aktarma
     - `bridge.discovery` -- Market kart kesfi (referans/atif/benzer/yazar) ve kutuphaneden oneriler
     - `bridge.searches` -- kayitli aramalar ve yeni yayin takibi
-    - `bridge.settings` -- kategori ve etiket yonetimi
+    - `bridge.settings` -- kategori/etiket yonetimi, kunye otomatik doldurma ve gorunum (tema/yazi tipi) ayarlari
     - `bridge.update`   -- surum denetimi, kurulum indirme/baslatma
-    - `bridge.linkedin` -- LinkedIn kaydedilenler senkronu
     - `bridge.triage`   -- Gelen Kutusu ayiklama oturumu
 
     Alt-bridge'ler birbirini dogrudan cagirmaz; kaynak/kategori/etiket degisiklikleri `core.events.event_bus`
@@ -106,7 +97,7 @@ class QmlBridge(QObject):
     currentViewChanged = Signal(str)
     isSimpleModeChanged = Signal(bool)
     notificationEmitted = Signal(str, str)  # type (info/error), message
-    windowActivationRequested = Signal()  # derin baglanti / ikinci ornek: pencere one getirilsin
+    windowActivationRequested = Signal()  # ikinci ornek acilisinda pencere one getirilsin
 
     def __init__(
         self,
@@ -138,22 +129,14 @@ class QmlBridge(QObject):
         self._pdf.web_bridge = PdfWebBridge(self._ctx, self._pdf, self._pdf)
         _wire_external_pdf_deletes(self._annotations, self._pdf)
         _wire_pdf_bridge(self._pdf, self._ctx, self._annotations, self._library)
-        self._vault = VaultBridge(self._ctx, self)
         self._content_search = SearchBridge(self._ctx, self._reader, self._pdf, self)
-        self._metadata = MetadataBridge(self._ctx, self)
-        self._appearance = AppearanceBridge(self._ctx, self)
         self._is_dark_theme = self._ctx.user_settings.get(SETTING_DARK, True) is not False  # son secilen mod
         self._synthesis = SynthesisBridge(self._ctx, self._reader, self._pdf, self)
-        self.deep_links = DeepLinkRouter(self, self._ctx, self)
-        self.deep_links.activationRequested.connect(self.windowActivationRequested)
-        self._pdf.contentChanged.connect(self._ctx.vault_sync.mark_resource)
-        event_bus.resource_updated.connect(self._ctx.vault_sync.mark_resource)
         self._citations = CitationsBridge(self._ctx, self._library, self._reader, self)
         self._market = MarketBridge(self._ctx, self._library, search_state, self, lambda: self._workspace.align(WORKSPACE_ACADEMIC, reload=False))
         self._discovery = DiscoveryBridge(self._ctx, self._library, self)
         self._searches = SearchesBridge(self._ctx, self._market, search_state, self)
         self._update = UpdateBridge(self._ctx, self)
-        self._linkedin = LinkedInBridge(self._ctx, self)
         self._triage = TriageBridge(self._ctx, self._library, self)
 
         self.refresh_all()  # Ilk veri yuklemesi
@@ -169,10 +152,6 @@ class QmlBridge(QObject):
     @Property(QObject, constant=True)
     def workspace(self) -> QObject:
         return self._workspace
-
-    @Property(QObject, constant=True)
-    def linkedin(self) -> QObject:
-        return self._linkedin
 
     @Property(QObject, constant=True)
     def triage(self) -> QObject:
@@ -191,20 +170,8 @@ class QmlBridge(QObject):
         return self._pdf
 
     @Property(QObject, constant=True)
-    def vault(self) -> QObject:
-        return self._vault
-
-    @Property(QObject, constant=True)
     def contentSearch(self) -> QObject:
         return self._content_search
-
-    @Property(QObject, constant=True)
-    def metadata(self) -> QObject:
-        return self._metadata
-
-    @Property(QObject, constant=True)
-    def appearance(self) -> QObject:
-        return self._appearance
 
     @Property(QObject, constant=True)
     def synthesis(self) -> QObject:
@@ -253,7 +220,6 @@ class QmlBridge(QObject):
 
     def run_startup_tasks(self) -> None:
         """Pencere acildiktan sonra bir kez: PDF deposu bakimi ve sessiz guncelleme denetimi."""
-        self._vault.restore()
         self._ctx.pdf_library.start_maintenance()
         # Pencere çizildikten 3 sn sonra sessiz güncelleme denetimi (testlerde ağa çıkmaz)
         QTimer.singleShot(3000, self._update.startupCheck)

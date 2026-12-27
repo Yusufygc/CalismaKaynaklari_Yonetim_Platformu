@@ -1,4 +1,4 @@
-"""SynthesisService: veritabanindan literatur matrisi satirlari (toplu okuma, kunye, citekey, suzgec)."""
+"""SynthesisService: veritabanindan literatur matrisi satirlari (toplu okuma, kunye, suzgec)."""
 import pytest
 from sqlalchemy import delete
 
@@ -6,7 +6,6 @@ from models import Resource
 from pdfkit.api import MatrixFilter, PdfLibrary, SourceInfo
 from pdfkit.app.documents import DocumentService
 from pdfkit.app.importing import prepare_pdf
-from pdfkit.app.vault import CitekeyService
 from pdfkit.domain.annotations import Segment
 from pdfkit.infra.orm import PdfResourceLinkRow
 from tests.pdf_factory import write_multipage_text_pdf
@@ -57,18 +56,8 @@ def test_rows_group_each_documents_annotations_with_source_info(library, session
     assert set(rows) == {first.id, second.id}
 
 
-def test_citekeys_are_included_when_assigned_and_never_created_by_reading(library, session, pdf_store, tmp_path):
-    _resource, document = _add(session, pdf_store, tmp_path, "bir")
-    _highlight(library, document, "yontem", "method")
-    assert library.synthesis().rows()[0].citekey is None  # okumak citekey atamaz (yazma yan etkisi yok)
-
-    CitekeyService(session).ensure(document, SourceInfo("Kuantum", ("Ada Yazar",), 2020))
-
-    assert library.synthesis().rows()[0].citekey == "yazar2020kuantum"
-
-
 def test_documents_without_annotations_or_without_a_resource_are_not_rows(library, session, pdf_store, tmp_path):
-    _add(session, pdf_store, tmp_path, "bos")  # alintisi yok
+    _add(session, pdf_store, tmp_path, "bos")
     _resource, orphaned = _add(session, pdf_store, tmp_path, "kaynaksiz")
     _highlight(library, orphaned, "yontem", "method")
     session.execute(delete(PdfResourceLinkRow).where(PdfResourceLinkRow.document_id == orphaned.id))
@@ -113,8 +102,8 @@ def test_rows_for_reads_only_the_given_documents(library, session, pdf_store, tm
     only_second = library.synthesis().rows_for([second.id])
 
     assert [row.document.id for row in only_second] == [second.id]
-    assert library.synthesis().rows_for([]) == []  # bos liste tum kutuphaneyi OKUMAZ
-    assert library.synthesis().rows_for([999]) == []  # alintisi/belgesi olmayan: satir yok
+    assert library.synthesis().rows_for([]) == []
+    assert library.synthesis().rows_for([999]) == []
 
 
 def test_source_info_is_fetched_in_one_call_for_all_rows_instead_of_one_per_document(session, pdf_store, tmp_path, qapp):
@@ -136,4 +125,4 @@ def test_source_info_is_fetched_in_one_call_for_all_rows_instead_of_one_per_docu
 
     rows = library.synthesis().rows()
 
-    assert len(rows) == 3 and [kind for kind, _ in calls] == ["many"]  # N+1 yok
+    assert len(rows) == 3 and [kind for kind, _ in calls] == ["many"]

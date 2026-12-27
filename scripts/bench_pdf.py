@@ -3,13 +3,9 @@
 Kullanim (proje kokunden):
     .venv/Scripts/python.exe scripts/bench_pdf.py [--pages 15] [--annotations 25,100,300] [--pdf gercek.pdf] [--json cikti.json]
 
-Olcer (UI thread'inde gecen sure -- donma bu sureden dogar):
-  - QPdfDocument.load ve tam metin cikarimi (arka plan isi; sayfa basina sure)
-  - pdfkit: kayitli geometriyle belge acma, tum sayfa modelleri, tek alinti ekleme, toplu silme
-  - pdfkit: eski (geometrisiz) kayitlar icin ilk acilis maliyeti (dilimli, tek seferlik)
-
-Sentetik PDF `build_pdf` ile uretilir: sabit tohum, yogun metin, ASCII Turkce. Gercek bir makale PDF'iyle
-olcmek icin `--pdf` verilir (gomulu yazi tipli gercek PDF'ler sentetikten 2-20 kat agirdir).
+Olcer:
+  - tam metin cikarimi (pypdfium2)
+  - pdfkit: belge acma, tek alinti ekleme (add_rich_highlight), toplu silme
 """
 import argparse
 import json
@@ -34,9 +30,8 @@ _WORDS = (
 def build_pdf(pages: int, lines_per_page: int = 46, seed: int = 7) -> bytes:
     """Cok sayfali (612x792), Helvetica 10pt, yogun metinli gecerli PDF."""
     rng = random.Random(seed)
-    objects: list[bytes] = [b"", b""]  # 1: Catalog, 2: Pages (asagida doldurulur)
+    objects: list[bytes] = [b"", b""]
     kids = []
-    font_ref = None
     page_bodies = []
     for _ in range(pages):
         content = ["BT", "/F1 10 Tf", "50 750 Td", "15 TL"]
@@ -47,7 +42,7 @@ def build_pdf(pages: int, lines_per_page: int = 46, seed: int = 7) -> bytes:
         page_bodies.append("\n".join(content).encode("latin-1"))
     first_page_obj = 4
     font_ref = 3
-    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")  # 3
+    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
     for index, stream in enumerate(page_bodies):
         page_obj = first_page_obj + index * 2
         kids.append(f"{page_obj} 0 R")
@@ -81,50 +76,40 @@ def best_ms(fn, repeat: int = 3) -> float:
 
 
 def run(pages: int, source_pdf: Path | None = None) -> dict:
-    """Taban olcumler: belge yukleme ve tam metin cikarimi (arka plan isi)."""
-    from PySide6.QtPdf import QPdfDocument
-    from PySide6.QtWidgets import QApplication
-
-    from services.article_extraction_service import _extract_pdf_html
+    """Taban olcum: pypdfium2 tam metin cikarimi."""
+    from pdfkit.api import extract_page_texts
 
     results: dict = {}
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:  # Windows: acik QPdfDocument dosyayi kilitler
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         pdf = Path(tmp) / "bench.pdf"
-        pdf.write_bytes(source_pdf.read_bytes() if source_pdf else build_pdf(pages))
+        data = source_pdf.read_bytes() if source_pdf else build_pdf(pages)
+        pdf.write_bytes(data)
         results["pdf_kb"] = round(pdf.stat().st_size / 1024)
         results["source"] = "gercek" if source_pdf else "sentetik"
-
-        _app = QApplication.instance() or QApplication([])
-        doc = QPdfDocument()
-        results["load_ms"] = round(best_ms(lambda: QPdfDocument().load(str(pdf))), 1)
-        doc.load(str(pdf))
-        results["pages"] = doc.pageCount()
-
-        data = pdf.read_bytes()
         start = time.perf_counter()
-        _extract_pdf_html(data)
+        extracted = extract_page_texts(pdf)
         elapsed = time.perf_counter() - start
-        results["extract_ms_per_page"] = round(1000 * elapsed / results["pages"], 1)
+        results["pages"] = len(extracted)
+        results["extract_ms_per_page"] = round(1000 * elapsed / max(1, results["pages"]), 1)
     return results
 
 
 def run_pdfkit(pages: int, annotation_counts: list[int], source_pdf: Path | None = None) -> list[dict]:
-    """pdfkit yolu: kayitli geometriyle belge acma ve eski (geometrisiz) kayitlar icin ilk acilis maliyeti."""
-    from PySide6.QtPdf import QPdfDocument
+    """pdfkit yolu: belge acma, tek alinti ekleme ve toplu silme."""
     from PySide6.QtWidgets import QApplication
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
     import pdfkit.infra.orm  # noqa: F401
     from models import Base, Resource
-    from pdfkit.api import PdfBridge, PdfLibrary
+    from pdfkit.api import PdfBridge, PdfLibrary, extract_page_texts
     from pdfkit.app.documents import DocumentService
     from pdfkit.app.importing import prepare_pdf
     from pdfkit.domain.annotations import Segment
     from pdfkit.infra.file_store import FileStore
+    from pdfkit.ui.commands import add_rich_highlight
     from pdfkit.ui.models import AnnotationListModel
-    from pdfkit.ui.pdf_text import current_engine_fp
-    from pdfkit.ui.session import GEOMETRY_CHUNK, DocumentSession
+    from pdfkit.ui.session import DocumentSession
 
     class _NoCatalog:
         def create_pdf_resource(self, *args):
@@ -153,69 +138,55 @@ def run_pdfkit(pages: int, annotation_counts: list[int], source_pdf: Path | None
         document = DocumentService(db, store).register(prepared, resource.id, "local")
         library = PdfLibrary(db, lambda: store.root, _NoCatalog(), lambda: None, lambda url: None)
         service = library.annotations()
+        texts = extract_page_texts(store.absolute(prepared.stored.rel_path))
+        page_count = max(1, len(texts))
 
-        qdoc = QPdfDocument()
-        qdoc.load(str(store.absolute(prepared.stored.rel_path)))
-        texts = [qdoc.getSelectionAtIndex(p, 0, 1_000_000).text() for p in range(qdoc.pageCount())]
-        fingerprint = current_engine_fp()
-
-        def seed(count: int, with_geometry: bool) -> None:
+        def seed(count: int) -> None:
             for i in range(count):
-                page = i % qdoc.pageCount()
-                start = (i // qdoc.pageCount() * 150) % max(1, len(texts[page]) - 200)
-                selection = qdoc.getSelectionAtIndex(page, start, 120)
-                polygons = [[(p.x(), p.y()) for p in poly] for poly in selection.bounds()] if with_geometry else None
+                page = i % page_count
+                text = texts[page] if texts else "x"
+                start = (i // page_count * 150) % max(1, len(text) - 120)
+                snippet = text[start:start + 120] or "x"
                 service.create_highlight(
-                    document.id, texts[page][start:start + 120] or "x", [Segment(page, start, start + 120, texts[page][start:start + 120], polygons)],
-                    "finding", engine_fp=fingerprint if with_geometry else None,
+                    document.id, snippet, [Segment(page, start, start + len(snippet), snippet)], "finding", engine_fp="pdfjs"
                 )
 
         for count in annotation_counts:
             for existing in service.list_highlights(document.id):
                 service.delete_highlight(existing.id)
-            seed(count, with_geometry=True)
+            seed(count)
             session = DocumentSession(library, AnnotationListModel())
             open_ms = best_ms(lambda: (session.open(resource.id), session.close())[0], repeat=3)
-            session.open(resource.id)
-            page_ms = best_ms(lambda: [session.page_model(p).rowCount() for p in range(qdoc.pageCount())], repeat=1)
-            session.close()
 
             bridge = PdfBridge(library)
             bridge.openDocument(resource.id)
             timings = []
-            for offset in range(5):  # her olcum farkli bir metin: ayni secim tekrarinda etiket guncellenir, ekleme olmaz
-                start = len(texts[0]) // 3 + offset * 40
-                rect = qdoc.getSelectionAtIndex(0, start, 12).boundingRectangle()
-                y = rect.y() + rect.height() / 2
-                selection = {"page": 0, "fromX": rect.x() + 1, "fromY": y, "toX": rect.right() + 1, "toY": y}
+            for offset in range(5):
+                start = (len(texts[0]) // 3 + offset * 40) if texts else offset * 20
+                payload = {
+                    "labelKey": "finding",
+                    "quote": f"ornek alinti {offset}",
+                    "silent": True,
+                    "segments": [{"page": 0, "start": start, "end": start + 12, "text": f"ornek alinti {offset}"}],
+                }
                 begun = time.perf_counter()
-                bridge.addHighlight(selection, "finding")
+                add_rich_highlight(bridge._commands, payload)
                 timings.append((time.perf_counter() - begun) * 1000)
             add_ms = sorted(timings)[len(timings) // 2]
-            for page in range(qdoc.pageCount()):
-                bridge.pageModel(page)  # acik sayfa suzgecleri: silme her birine ulasir
             doomed = [existing.id for existing in service.list_highlights(document.id)][::2]
             begun = time.perf_counter()
             bridge.deleteAnnotations(doomed)
             delete_ms = (time.perf_counter() - begun) * 1000
             bridge.closeDocument()
 
-            for existing in service.list_highlights(document.id):
-                service.delete_highlight(existing.id)
-            seed(count, with_geometry=False)
-            cold = DocumentSession(library, AnnotationListModel())
-            cold.open(resource.id)
-            slice_start = time.perf_counter()
-            first = cold.ensure_geometry(0, limit=GEOMETRY_CHUNK)
-            first_slice_ms = (time.perf_counter() - slice_start) * 1000
-            start_time = time.perf_counter()
-            computed = first + sum(cold.ensure_geometry(p) for p in range(qdoc.pageCount()))
-            cold_ms = (time.perf_counter() - start_time) * 1000 + first_slice_ms
-            cold.close()
             results.append(
-                {"annotations": count, "open_ms": round(open_ms, 1), "page_models_ms": round(page_ms, 1),
-                 "first_open_geometry_ms": round(cold_ms, 1), "first_slice_ms": round(first_slice_ms, 1), "computed": computed, "add_ms": round(add_ms, 1),
-                 "bulk_delete": len(doomed), "bulk_delete_ms": round(delete_ms, 1)}
+                {
+                    "annotations": count,
+                    "open_ms": round(open_ms, 1),
+                    "add_ms": round(add_ms, 1),
+                    "bulk_delete": len(doomed),
+                    "bulk_delete_ms": round(delete_ms, 1),
+                }
             )
     return results
 
@@ -229,15 +200,14 @@ def main() -> None:
     args = parser.parse_args()
 
     results = run(args.pages, args.pdf)
-    print(f"PDF ({results['source']}): {results['pages']} sayfa, {results['pdf_kb']} KB · QPdfDocument.load: {results['load_ms']} ms")
+    print(f"PDF ({results['source']}): {results['pages']} sayfa, {results['pdf_kb']} KB")
     print(f"tam metin cikarimi (pypdfium2): {results['extract_ms_per_page']} ms/sayfa")
     pdfkit_results = run_pdfkit(args.pages, [int(x) for x in args.annotations.split(",")], args.pdf)
     results["pdfkit"] = pdfkit_results
-    print(f"{'pdfkit':>8} {'acilis ms':>12} {'ekleme ms':>11} {'sayfa modelleri ms':>20} {'ilk acilis toplam ms':>22} {'ilk dilim ms':>14} {'toplu silme ms':>16}")
+    print(f"{'pdfkit':>8} {'acilis ms':>12} {'ekleme ms':>11} {'toplu silme ms':>16}")
     for item in pdfkit_results:
         print(
-            f"{item['annotations']:>8} {item['open_ms']:>12} {item['add_ms']:>11} {item['page_models_ms']:>20} "
-            f"{item['first_open_geometry_ms']:>22} {item['first_slice_ms']:>14} "
+            f"{item['annotations']:>8} {item['open_ms']:>12} {item['add_ms']:>11} "
             f"{item['bulk_delete_ms']:>10} ({item['bulk_delete']})"
         )
     if args.json:

@@ -13,24 +13,11 @@ class _EventBus(QObject):
     resource_updated = Signal(int)    # güncellenen kaynak ID'si
     resource_deleted = Signal(int)    # silinen kaynak ID'si
 
-    # --- Kategori sinyalleri ---
-    category_added = Signal(int)
+    # --- Kategori / Etiket sinyalleri ---
     category_updated = Signal(int)
     category_deleted = Signal(int)
-
-    # --- Etiket sinyalleri ---
-    tag_added = Signal(int)
     tag_updated = Signal(int)
     tag_deleted = Signal(int)
-
-    # --- Alinti (Highlight) sinyalleri ---
-    highlight_added = Signal(int)
-    highlight_updated = Signal(int)
-    highlight_deleted = Signal(int)
-
-    # --- Kelime (Vocabulary) sinyalleri ---
-    vocabulary_added = Signal(int)
-    vocabulary_deleted = Signal(int)
 
     # --- Kayitli arama (Makale Market) sinyali ---
     saved_search_changed = Signal()

@@ -3,8 +3,7 @@ import pytest
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtTest import QTest
 
-from tests.test_pdfkit.test_commands import selection_of
-from tests.test_pdfkit.test_pool_and_export import env  # noqa: F401  (fixture)
+from tests.test_pdfkit.test_pool_and_export import add_pdf_highlight, env  # noqa: F401  (fixture)
 from tests.test_qml.qml_harness import click, find_item, find_named, open_window, pump, walk
 from ui_qml.bridges.synthesis_bridge import REFRESH_MS
 
@@ -12,9 +11,9 @@ from ui_qml.bridges.synthesis_bridge import REFRESH_MS
 @pytest.fixture()
 def matrix_env(env):
     """(bridge, resource, notlar): kaynakta 'tilki' Bulgu (#hipotez), 'tembel' Yontem alintilari."""
-    bridge, pdf_resource, _web, reader = env
-    bridge.pdf.addHighlight(selection_of(reader, "tilki"), "finding")
-    bridge.pdf.addHighlight(selection_of(reader, "tembel"), "method")
+    bridge, pdf_resource, _web = env
+    add_pdf_highlight(bridge, "tilki", "finding", start=10)
+    add_pdf_highlight(bridge, "tembel", "method", start=20)
     annotations = bridge.ctx.pdf_library.annotations()
     finding = next(a for a in annotations.list_highlights(bridge.pdf.currentDocument["documentId"]) if a.label_key == "finding")
     annotations.set_tags(finding.id, ["hipotez"])
@@ -217,7 +216,7 @@ def test_clicking_a_quote_opens_the_pdf_reader_on_that_annotation(matrix_env, qa
 
 
 def test_an_empty_library_explains_how_to_fill_the_matrix_and_disables_export(env, qapp):
-    bridge, _pdf, _web, _reader = env
+    bridge, _pdf, _web = env
     engine, window = open_window(qapp, bridge, "knowledge", width=1500, height=900)
     click(qapp, window, find_named(window, "matrixTab"))
     pump(qapp, 30)
@@ -259,17 +258,6 @@ def test_a_title_edit_refreshes_the_open_matrix_and_only_that_documents_row_is_r
     assert bridge.synthesis.matrix["rows"][0]["title"] == "Yeni baslik" and full == []  # tum kutuphane okunmadi
 
 
-def test_documents_without_a_vault_note_show_a_suggested_citekey_and_nothing_is_assigned(matrix_env):
-    bridge, _resource, _toasts = matrix_env
-    bridge.synthesis.setActive(True)
-
-    row = bridge.synthesis.matrix["rows"][0]
-
-    assert row["citekey"] == "" and row["suggestedCitekey"] != ""  # oneri gorunur, gercek anahtar yok
-    assert bridge.ctx.pdf_library.synthesis().rows()[0].citekey is None  # hicbir sey veritabanina atanmadi
-    assert "[[" not in bridge.synthesis.markdown()  # onerilen anahtar baglanti uretmez
-
-
 def test_a_cell_with_many_quotes_shows_three_and_expands_on_demand(matrix_env, qapp):
     from pdfkit.domain.annotations import Segment
 
@@ -291,46 +279,37 @@ def test_a_cell_with_many_quotes_shows_three_and_expands_on_demand(matrix_env, q
     click(qapp, window, _visible(window, "matrixCellToggle")[0])
     pump(qapp, 20)
     assert len(_visible(window, "matrixQuote")) == 3 + 1
-    assert "(öneri)" in find_named(window, "matrixRowKey").property("text")
     assert engine.captured_warnings == []
 
 
 # ---- Ayarlar > Matris ----
 
 
-def test_column_order_and_obsidian_options_are_saved_and_drive_the_matrix_and_the_vault(matrix_env):
+def test_column_order_is_saved_and_drives_the_matrix_and_export(matrix_env):
     bridge, _resource, _toasts = matrix_env
     synthesis = bridge.synthesis
     synthesis.setActive(True)
-    seen = []
-    bridge.ctx.vault_sync.set_matrix_options = lambda options: seen.append(options)  # vault yazimi baska testte
 
     synthesis.moveColumn("method", -2)  # yontem, onemli'nin onune: method, important, finding...
-    synthesis.setVaultColumn("critique", False)
-    synthesis.setCellLimit(4)
 
     assert [c["key"] for c in synthesis.matrix["columns"]][:3] == ["method", "important", "finding"]
     assert [c["key"] for c in synthesis.columnSettings][:2] == ["method", "important"]
-    assert next(c for c in synthesis.columnSettings if c["key"] == "critique")["vault"] is False
-    assert next(c for c in synthesis.columnSettings if c["key"] == "method")["vault"] is True and synthesis.cellLimit == 4
     settings = bridge.ctx.user_settings
-    assert settings.get("matrix_columns")[0] == "method" and "critique" not in settings.get("matrix_vault_columns") and settings.get("matrix_cell_limit") == 4
-    assert seen[-1].order[0] == "method" and "critique" not in seen[-1].vault_columns and seen[-1].cell_limit == 4  # vault'a iletildi
-    assert "| Kaynak | Yöntem | Önemli |" in synthesis.markdown()  # disa aktarma da ayni sira
+    assert settings.get("matrix_columns")[0] == "method"
+    assert "| Kaynak | Yöntem | Önemli |" in synthesis.markdown()
     synthesis.moveColumn("method", -5)  # zaten ilk: degismez
     assert synthesis.columnSettings[0]["key"] == "method"
 
     synthesis.resetOptions()
-    assert [c["key"] for c in synthesis.matrix["columns"]][0] == "important" and synthesis.cellLimit == 10
-    assert settings.get("matrix_columns") is None and settings.get("matrix_vault_columns") is None
+    assert [c["key"] for c in synthesis.matrix["columns"]][0] == "important"
+    assert settings.get("matrix_columns") is None
 
 
 def test_a_filter_keeps_the_user_column_order_and_a_corrupt_setting_falls_back_to_defaults(matrix_env):
     bridge, _resource, _toasts = matrix_env
     bridge.ctx.user_settings.set("matrix_columns", ["uydurma", "general"])
-    bridge.ctx.user_settings.set("matrix_cell_limit", "cok")
     options = bridge.ctx.matrix_options()
-    assert options.order[0] == "general" and options.cell_limit == 10
+    assert options.order[0] == "general"
 
     bridge.synthesis._options = options
     bridge.synthesis.setActive(True)
@@ -352,15 +331,6 @@ def test_the_settings_matrix_tab_lists_columns_and_reorders_them_on_click(matrix
     click(qapp, window, down)  # ilk sutun (Onemli) bir asagi
     pump(qapp, 20)
     assert [c["key"] for c in bridge.synthesis.columnSettings][:2] == ["finding", "important"]
-
-    toggle = [i for i in walk(_visible(window, "matrixColumnRow")[0]) if i.objectName() == "vaultColumnToggle"][0]
-    click(qapp, window, toggle)
-    pump(qapp, 10)
-    assert bridge.synthesis.columnSettings[0]["vault"] is False
-    chip = next(c for c in _visible(window, "cellLimitChip") if c.property("text") == "5")
-    click(qapp, window, chip)
-    pump(qapp, 10)
-    assert bridge.synthesis.cellLimit == 5
 
     click(qapp, window, find_named(window, "resetMatrixOptionsButton"))
     pump(qapp, 10)

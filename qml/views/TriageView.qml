@@ -120,13 +120,6 @@ Item {
                     label: card.freshnessLabel || ""
                     band: card.freshnessBand || "normal"
                 }
-                Text {
-                    visible: !!card.author
-                    text: "· " + (card.author || "")
-                    color: Theme.textSecondary
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSm
-                }
             }
 
             Text {
@@ -162,13 +155,6 @@ Item {
                     variant: "ghost"
                     visible: !!card.url
                     onClicked: root.openLink()
-                }
-                AppButton {
-                    text: "Gönderiyi aç"
-                    iconName: "fa5b.linkedin"
-                    variant: "ghost"
-                    visible: !!card.postUrl && card.postUrl !== card.url
-                    onClicked: bridge.reader.openResourceUrl(card.postUrl)
                 }
             }
         }

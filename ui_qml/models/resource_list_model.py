@@ -84,7 +84,7 @@ class ResourceListModel(QAbstractListModel):
     CreatedAtRole = Qt.ItemDataRole.UserRole + 19
     DurationLabelRole = Qt.ItemDataRole.UserRole + 20
     IsVideoRole = Qt.ItemDataRole.UserRole + 22  # YouTube video adresi: okuyucu acilmaz, tarayicida acilir
-    FreshnessLabelRole = Qt.ItemDataRole.UserRole + 23  # yas etiketi: LinkedIn'de yayin, digerlerinde eklenme tarihi
+    FreshnessLabelRole = Qt.ItemDataRole.UserRole + 23  # eklenme tarihine gore yas etiketi
     FreshnessBandRole = Qt.ItemDataRole.UserRole + 24
     ReadingProgressRole = Qt.ItemDataRole.UserRole + 21  # PDF okuma orani 0..1 (kaynak degil, pdfkit'ten gelir)
     HasPdfRole = Qt.ItemDataRole.UserRole + 25  # pdfkit belge baglantisi var mi (kaynak degil, pdfkit'ten gelir)

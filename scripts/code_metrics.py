@@ -87,7 +87,10 @@ def violations(files: list[str] | None = None) -> dict[str, dict[str, int]]:
     """{"yol:Sinif.metot": {"metrik": deger}} -- yalnizca esigi asan olculer."""
     found: dict[str, dict[str, int]] = {}
     for path in files if files is not None else production_files():
-        source = (ROOT / path).read_text(encoding="utf-8")
+        file_path = ROOT / path
+        if not file_path.is_file():
+            continue
+        source = file_path.read_text(encoding="utf-8")
         _record(found, path, {"file_lines": len(source.splitlines())})
         _walk(ast.parse(source), "", found, path)
     return found

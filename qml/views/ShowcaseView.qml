@@ -3,7 +3,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../components"
 import "../theme"
-import "../linkedin/launcher.js" as LinkedIn
 
 Item {
     id: root
@@ -146,19 +145,6 @@ Item {
                         bridge.triage.start()
                         bridge.setCurrentView("triage")
                     }
-                }
-
-                // LinkedIn kaydedilenler senkronu (yalnız Genel alanda ve hesap bağlıyken)
-                AppButton {
-                    objectName: "linkedInLibrarySyncButton"
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: bridge.linkedin.connected && !bridge.workspace.isAcademic
-                    text: bridge.linkedin.syncing ? "Senkronlanıyor..." : "LinkedIn"
-                    iconName: "fa5b.linkedin"
-                    variant: "secondary"
-                    implicitHeight: 36
-                    enabledState: !bridge.linkedin.syncing
-                    onClicked: LinkedIn.openWindow("sync")
                 }
 
                 // Yeni Kaynak Ekle Butonu

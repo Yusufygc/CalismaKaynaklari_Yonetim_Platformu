@@ -166,12 +166,10 @@ def test_paper_meta_role_formats_author_and_year(qapp, meta, expected):
     assert model.data(index, ResourceListModel.PaperMetaRole) == expected
 
 
-def test_freshness_roles_from_linkedin_publish_date(qapp):
+def test_freshness_roles_from_created_at(qapp):
     from datetime import timedelta, timezone
 
-    published = datetime.now(timezone.utc) - timedelta(days=40)
-    urn = f"urn:li:activity:{int(published.timestamp() * 1000) << 22}"
-    model, index = _model_with(_resource(url="https://github.com/a/b", created_at=datetime(2020, 1, 1),
-                                         extra_metadata={"linkedin": {"urn": urn}}))
+    created = datetime.now(timezone.utc) - timedelta(days=40)
+    model, index = _model_with(_resource(url="https://github.com/a/b", created_at=created))
     values = _by_name(model, index)
     assert values["freshnessLabel"] == "1 ay" and values["freshnessBand"] == "normal"

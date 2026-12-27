@@ -101,8 +101,8 @@ Repo/servis/controller: `repositories/saved_search_repo.py`, `services/saved_sea
 ### `pdf_documents` / `pdf_resource_documents` (pdfkit belge deposu — 2026-10-12, migration `b3a91c5d7e20`)
 Modeller `pdfkit/infra/orm.py` (ortak `Base`). `pdf_documents`: id, `sha256` (benzersiz), `rel_path` (depo köküne göre `store/ab/<sha>/<ad>.pdf`), `byte_size`, `page_count`, `has_text_layer`, `pdf_title`, `pdf_author`, `doi` (indeksli), `source` (`local`/`web`), `original_filename`, `imported_at`. `pdf_resource_documents`: `resource_id` (PK, FK → resources, CASCADE) → `document_id` (FK → pdf_documents, RESTRICT, indeksli); aynı PDF birden çok kaynakta olabilir, hiçbir kaynağa bağlı olmayan belge çöp toplamayla karantinaya alınır. Bkz. [[pdfkit]].
 
-### `pdf_vault_notes` (pdfkit vault citekey — 2026-10-13, migration `a5d1e7c3b920`)
-`PdfVaultNoteRow`: `document_id` (PK, FK → pdf_documents, CASCADE), `citekey` (benzersiz, ≤80; `[a-z0-9]`), `created_at`. Citekey ilk atamada yazılır ve değişmez; not yolu `Papers/<citekey>.md`. Servis `pdfkit/app/vault.py::CitekeyService`; bkz. [[pdfkit]] 'Obsidian vault: not modeli (Faz 5a)'.
+### `pdf_vault_notes` (KALDIRILDI — 2026-12-27, migration `f6b2c8e1a904`)
+Obsidian vault ve `pkm://` derin bağlantı özelliği kaldırılırken `PdfVaultNoteRow` ve `pdf_vault_notes` tablosu düşürüldü.
 
 ### `pdf_text_index` / `pdf_page_fts` (pdfkit tam metin dizini — 2026-10-13, migration `b7e3c5a91d04`)
 `PdfTextIndexRow`: `document_id` (PK, FK → pdf_documents, CASCADE), `status` (`indexing|ok|no_text|failed`), `page_count`, `version`, `indexed_at`. `pdf_page_fts`: FTS5 sanal tablosu (`folded` dizinli, `original` dizinsiz; `rowid = belge × 10000 + sayfa`); ORM metadata'sında yoktur (Alembic `include_object` ile karşılaştırma dışı). Yalnız `ok` belgeler aranır. Ayrıntı: [[pdfkit]] 'Kitaplık araması: tam metin dizini (Faz 6a)'.

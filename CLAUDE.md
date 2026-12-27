@@ -23,10 +23,9 @@ Three-layer separation — UI never touches the database directly:
 
 ```
 QML UI (qml/ views, components, theme)
-  └── QmlBridge → library / reader / market / settings sub-bridges (ui_qml/) → Controllers (controllers/ dir)
-          └── Services (business logic, validation, commit/rollback)
-                  └── Repositories (SQLAlchemy queries only, no business logic)
-                          └── Models (SQLAlchemy declarative, models/ dir)
+  └── QmlBridge → sub-bridges (ui_qml/bridges/) → Services (business logic, commit/rollback; shared ResourceController + run_guarded in controllers/)
+          └── Repositories (SQLAlchemy queries only, no business logic)
+                  └── Models (SQLAlchemy declarative, models/ dir)
 ```
 
 **QML UI & Theme** (`qml/`) — Notion / Linear / Craft minimalist tasarım dili. Singleton `Theme.qml` tüm renk, tipografi, kenarlık ve animasyon token'larını reaktif olarak yönetir.

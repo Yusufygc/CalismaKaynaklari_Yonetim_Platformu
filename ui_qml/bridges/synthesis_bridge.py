@@ -15,10 +15,9 @@ from pdfkit.api import (
     ordered_columns,
     render_markdown,
     tag_counts,
-    with_provisional_citekeys,
 )
 from ui_qml.bridges.reader_bridge import ReaderBridge
-from ui_qml.context import SETTING_MATRIX_CELL_LIMIT, SETTING_MATRIX_COLUMNS, SETTING_MATRIX_VAULT_COLUMNS, BridgeContext
+from ui_qml.context import SETTING_MATRIX_COLUMNS, BridgeContext
 from ui_qml.file_export import write_export
 from ui_qml.serializers import serialize_matrix
 from pdfkit.domain.text import lower_tr
@@ -92,17 +91,11 @@ class SynthesisBridge(QObject):
 
     @Property(list, notify=optionsChanged)
     def columnSettings(self) -> list:
-        """Ayarlar > Matris: [{key, name, color, vault}] kullanicinin sutun sirasiyla; `vault` o sutun Obsidian
-        `_Matris.md`'ye yazilir mi."""
-        chosen = self._options.vault_columns
+        """Ayarlar > Matris: [{key, name, color}] kullanicinin sutun sirasiyla."""
         return [
-            {"key": key, "name": column_name(key), "color": color_for_label(key) or "", "vault": chosen is None or key in chosen}
+            {"key": key, "name": column_name(key), "color": color_for_label(key) or ""}
             for key in self._order()
         ]
-
-    @Property(int, notify=optionsChanged)
-    def cellLimit(self) -> int:
-        return self._options.cell_limit
 
     @Slot(str, int)
     def moveColumn(self, key: str, delta: int) -> None:
@@ -117,48 +110,22 @@ class SynthesisBridge(QObject):
         order.insert(target, order.pop(index))
         self._apply_options(order=order)
 
-    @Slot(str, bool)
-    def setVaultColumn(self, key: str, enabled: bool) -> None:
-        """`key` sutunu Obsidian matrisine yazilsin mi."""
-        if key not in column_keys():
-            return
-        current = set(column_keys() if self._options.vault_columns is None else self._options.vault_columns)
-        current.add(key) if enabled else current.discard(key)
-        self._apply_options(vault_columns=[k for k in self._order() if k in current])
-
-    @Slot(int)
-    def setCellLimit(self, limit: int) -> None:
-        """Obsidian matrisinde hucre basina en cok alinti (0 = hepsi)."""
-        self._apply_options(cell_limit=limit)
-
     @Slot()
     def resetOptions(self) -> None:
-        for key in (SETTING_MATRIX_COLUMNS, SETTING_MATRIX_VAULT_COLUMNS, SETTING_MATRIX_CELL_LIMIT):
-            self._ctx.user_settings.set(key, None)
+        self._ctx.user_settings.set(SETTING_MATRIX_COLUMNS, None)
         self._options = self._ctx.matrix_options()
         self._options_applied()
 
-    def _apply_options(self, order=None, vault_columns=..., cell_limit=None) -> None:
+    def _apply_options(self, order=None) -> None:
         current = self._options
-        options = MatrixOptions.normalized(
-            order if order is not None else list(current.order),
-            current.vault_columns if vault_columns is ... else vault_columns,
-            current.cell_limit if cell_limit is None else cell_limit,
-        )
-        settings = self._ctx.user_settings
-        saved = (
-            settings.set(SETTING_MATRIX_COLUMNS, list(options.order) or None)
-            and settings.set(SETTING_MATRIX_VAULT_COLUMNS, None if options.vault_columns is None else list(options.vault_columns))
-            and settings.set(SETTING_MATRIX_CELL_LIMIT, options.cell_limit)
-        )
-        if not saved:
+        options = MatrixOptions.normalized(order if order is not None else list(current.order))
+        if not self._ctx.user_settings.set(SETTING_MATRIX_COLUMNS, list(options.order) or None):
             self._ctx.notify.error("Ayar kaydedilemedi.")
             return
         self._options = options
         self._options_applied()
 
     def _options_applied(self) -> None:
-        self._ctx.vault_sync.set_matrix_options(self._options)
         self.optionsChanged.emit()
         self.filterChanged.emit()
         self._recompute()
@@ -239,7 +206,7 @@ class SynthesisBridge(QObject):
             log.exception("Literatur matrisi yuklenemedi")
             self._by_document = {}
         self._dirty_all, self._dirty_documents = False, set()
-        self._rows = with_provisional_citekeys(self._by_document.values())
+        self._rows = list(self._by_document.values())
         self._tags = [{"name": name, "count": count} for name, count in tag_counts(self._rows)]
         self._recompute()
 

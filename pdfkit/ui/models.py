@@ -7,7 +7,6 @@ from PySide6.QtCore import (
     QAbstractListModel,
     QModelIndex,
     QObject,
-    QSortFilterProxyModel,
     Qt,
     Signal,
 )
@@ -103,13 +102,6 @@ class _IncrementalModel(QAbstractListModel):
         self.endResetModel()
         self.countChanged.emit()
         return len(doomed)
-
-    # ---- PageFilterModel icin hizli erisim ----
-    def row_pages(self, source_row: int) -> list[int]:
-        return self._rows[source_row].pages
-
-    def row_label_key(self, source_row: int) -> str:
-        return getattr(self._rows[source_row], "label_key", "")
 
 
 @dataclass
@@ -314,46 +306,3 @@ class NoteListModel(_IncrementalModel):
 
     def all_notes(self) -> list[PageNote]:
         return [r.note for r in self._rows]
-
-
-class PageFilterModel(QSortFilterProxyModel):
-    """Tek bir sayfanin (ve istege bagli tek anlam etiketinin) ogeleri. Sayfa delegesi basina bir tane."""
-
-    pageChanged = Signal()
-    labelKeyChanged = Signal()
-
-    def __init__(self, source: _IncrementalModel, page: int = -1, parent: QObject | None = None) -> None:
-        super().__init__(parent)
-        self._page = page
-        self._label_key = ""
-        self.setSourceModel(source)
-
-    @Property(int, notify=pageChanged)
-    def page(self) -> int:
-        return self._page
-
-    @page.setter
-    def page(self, value: int) -> None:
-        if value != self._page:
-            self.beginFilterChange()
-            self._page = value
-            self.endFilterChange(QSortFilterProxyModel.Direction.Rows)
-            self.pageChanged.emit()
-
-    @Property(str, notify=labelKeyChanged)
-    def labelKey(self) -> str:
-        return self._label_key
-
-    @labelKey.setter
-    def labelKey(self, value: str) -> None:
-        if value != self._label_key:
-            self.beginFilterChange()
-            self._label_key = value
-            self.endFilterChange(QSortFilterProxyModel.Direction.Rows)
-            self.labelKeyChanged.emit()
-
-    def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:
-        source = self.sourceModel()
-        if self._page >= 0 and self._page not in source.row_pages(source_row):
-            return False
-        return not self._label_key or source.row_label_key(source_row) == self._label_key

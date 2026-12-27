@@ -1,14 +1,11 @@
 from collections.abc import Callable
 
 from core.logger import log
-from pdfkit.domain.anchoring import context_around
 from pdfkit.domain.annotations import KIND_HIGHLIGHT, VALID_KINDS, Segment
 from pdfkit.domain.errors import PdfkitError
-from pdfkit.domain.sentences import extract_sentence
 from pdfkit.domain.text import sanitize_text
 from pdfkit.ui import messages
 from pdfkit.ui.library import PdfLibrary
-from pdfkit.ui.pdf_text import current_engine_fp, segment_from_selection
 from pdfkit.ui.session import DocumentSession
 
 _CONTEXT_STORED = 128  # veritabaninda tutulan onceki/sonraki baglam uzunlugu
@@ -132,9 +129,7 @@ def add_rich_term(commands: "AnnotationCommands", payload: dict) -> int:
 class AnnotationCommands:
     """Acik belgede yazma islemleri: alinti, sayfa notu, kelime. Servise yazar, modeli artimli gunceller
     (yalniz etkilenen satir), kullaniciya bildirim gonderir. Hata UI sinirinda yakalanir: islem basarisizsa
-    0 / False doner ve hata bildirimi gonderilir.
-
-    Alinti eklemede geometri secimden hazir gelir (`segment_from_selection`), ek hesap yapilmaz."""
+    0 / False doner ve hata bildirimi gonderilir."""
 
     def __init__(
         self, session: DocumentSession, library: PdfLibrary, notify: Callable[[str, str], None]
@@ -146,59 +141,6 @@ class AnnotationCommands:
     # ------------------------------------------------------------------ #
     # Alintilar
     # ------------------------------------------------------------------ #
-
-    def add_highlight(self, selection: dict, label_key: str) -> int:
-        resolved = self._session.resolve_selection(selection)
-        document = self._session.document
-        if resolved is None or document is None:
-            self._notify("error", messages.NO_SELECTION)
-            return 0
-        page, qt_selection = resolved
-        segment = segment_from_selection(page, qt_selection)
-        quote = segment.text.strip()
-        existing = self._existing_at(segment)
-        if existing is not None:  # Ayni metin tekrar alintilaniyor: yeni kayit yerine anlam etiketini guncelle.
-            relabeled = self._relabel(existing.id, label_key)
-            if relabeled:
-                self._notify("info", messages.HIGHLIGHT_RELABELED)
-            return relabeled
-
-        before, after = context_around(self._session.provider.text_of(page), segment.start, segment.end)
-
-        def create() -> int:
-            created = self._library.annotations().create_highlight(
-                document.id, quote, [segment], label_key,
-                prefix=before[-_CONTEXT_STORED:] or None, suffix=after[:_CONTEXT_STORED] or None,
-                engine_fp=current_engine_fp(),
-            )
-            self._session.annotations_model.upsert(created)
-            self._notify("info", messages.HIGHLIGHT_SAVED)
-            return created.id
-
-        return self._guard(create, 0)
-
-    def relink(self, annotation_id: int, selection: dict) -> bool:
-        """Konumu bulunamayan (yetim) alintiyi kullanicinin yeni sectigi metne baglar: metin, baglam ve geometri
-        yeni secimden alinir; anlam etiketi, yorum ve etiketler korunur."""
-        resolved = self._session.resolve_selection(selection)
-        if resolved is None:
-            self._notify("error", messages.NO_SELECTION)
-            return False
-        page, qt_selection = resolved
-        segment = segment_from_selection(page, qt_selection)
-        before, after = context_around(self._session.provider.text_of(page), segment.start, segment.end)
-
-        def run() -> bool:
-            updated = self._library.annotations().relink(
-                annotation_id, [segment], segment.text,
-                prefix=before[-_CONTEXT_STORED:] or None, suffix=after[:_CONTEXT_STORED] or None,
-                engine_fp=current_engine_fp(),
-            )
-            self._session.annotations_model.upsert(updated)
-            self._notify("info", messages.HIGHLIGHT_RELINKED)
-            return True
-
-        return self._guard(run, False)
 
     def set_label(self, annotation_id: int, label_key: str) -> bool:
         return self._relabel(annotation_id, label_key) != 0
@@ -262,28 +204,6 @@ class AnnotationCommands:
     # ------------------------------------------------------------------ #
     # Kelimeler
     # ------------------------------------------------------------------ #
-
-    def add_term(self, selection: dict, translation: str) -> int:
-        resolved = self._session.resolve_selection(selection)
-        document = self._session.document
-        if resolved is None or document is None:
-            self._notify("error", messages.NO_SELECTION)
-            return 0
-        page, qt_selection = resolved
-        segment = segment_from_selection(page, qt_selection)
-        word = " ".join(sanitize_text(segment.text).split())
-        sentence = extract_sentence(self._session.provider.text_of(page), segment.start, segment.end - segment.start)
-
-        def run() -> int:
-            term = self._library.annotations().create_term(
-                document.id, word, translation,
-                context_sentence=sentence, segments=[segment], engine_fp=current_engine_fp(),
-            )
-            self._session.reload_terms()
-            self._notify("info", messages.TERM_SAVED_FMT.format(word=word))
-            return term.id
-
-        return self._guard(run, 0)
 
     def delete_term(self, term_id: int) -> bool:
         def run() -> bool:

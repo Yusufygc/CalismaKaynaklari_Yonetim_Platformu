@@ -1,8 +1,11 @@
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
+from controllers._guard import run_guarded
 from core.constants.strings import AppStrings
+from core.events import event_bus
 from services.paper_export_service import PaperExportService
 from services.paper_market_service import MARKET_SORTS, MarketFilters, MarketPage
+from services.saved_search_service import SavedSearchService
 from ui_qml.bridges.library_bridge import LibraryBridge
 from ui_qml.context import BridgeContext
 from ui_qml.file_export import write_export
@@ -135,9 +138,9 @@ class MarketBridge(QObject):
         self.marketSearchLoadingChanged.emit(False)
         self.marketResultsChanged.emit()
         if self._searches.active_id:
-            self._ctx.controllers.saved_searches.mark_saved_search_seen(
-                self._searches.active_id, self.recent_paper_ids()
-            )
+            svc = SavedSearchService(self._ctx.controllers.session)
+            if run_guarded(lambda: svc.mark_seen(self._searches.active_id, self.recent_paper_ids()), "Kayitli arama guncellenemedi", notify=False) is not None:
+                event_bus.saved_search_changed.emit()
 
     def recent_paper_ids(self) -> list[str]:
         """"En guncel" sekmesindeki (goruldu isaretlenecek) makalelerin OpenAlex kimlikleri."""

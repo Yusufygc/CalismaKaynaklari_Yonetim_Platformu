@@ -1,13 +1,36 @@
+from services.vocabulary_service import VocabularyService
+from services.highlight_service import HighlightService
 """PDF (pdfkit) ve HTML makale (eski tablolar) alintilarinin Bilgi Havuzu'nda birlesmesi, anahtarla silme,
 cekmece ozeti ve Markdown disa aktarimi: uygulama genelindeki tuketiciler pdfkit verisini goruyor mu?"""
 import pytest
-from PySide6.QtPdf import QPdfDocument
 
 from core.constants.strings import AppStrings
+from pdfkit.ui.commands import add_rich_highlight, add_rich_term
 from tests.pdf_factory import write_text_pdf
-from tests.test_pdfkit.test_commands import selection_of
 from tests.test_qml.qml_harness import SyncThreadPool, wait_until
 from ui_qml.bridge import QmlBridge
+
+
+def add_pdf_highlight(bridge, text, label, *, start=0):
+    payload = {
+        "labelKey": label,
+        "quote": text,
+        "segments": [{"page": 0, "start": start, "end": start + len(text), "text": text, "polygons": [[(1.0, 2.0), (40.0, 2.0), (40.0, 12.0), (1.0, 12.0)]]}],
+    }
+    return bridge.pdf._changed(add_rich_highlight(bridge.pdf._commands, payload))
+
+
+def add_pdf_term(bridge, word, translation, *, start=0):
+    payload = {
+        "word": word,
+        "translation": translation,
+        "contextSentence": f"Ornek cumle {word}.",
+        "segments": [{"page": 0, "start": start, "end": start + len(word), "text": word}],
+    }
+    term_id = add_rich_term(bridge.pdf._commands, payload)
+    if term_id:
+        bridge.pdf.termsChanged.emit()
+    return bridge.pdf._changed(term_id)
 
 
 @pytest.fixture()
@@ -23,9 +46,7 @@ def env(qapp, session, tmp_path, monkeypatch):
     bridge.market.saveMarketResult({"title": "Web makalesi", "url": "https://x.org/a"})
     web_resource = next(r for r in bridge.controllers.resources.load_resources_with_filters({}) if r.url.startswith("https:"))
     bridge.pdf.openDocument(pdf_resource.id)
-    reader = QPdfDocument()
-    reader.load(str(bridge.ctx.pdf_library.file_path(bridge.ctx.pdf_library.documents().document_for_resource(pdf_resource.id))))
-    return bridge, pdf_resource, web_resource, reader
+    return bridge, pdf_resource, web_resource
 
 
 def _notes(bridge):
@@ -35,9 +56,9 @@ def _notes(bridge):
 
 
 def test_pool_merges_pdf_and_html_highlights_with_namespaced_keys(env):
-    bridge, pdf_resource, web_resource, reader = env
-    bridge.pdf.addHighlight(selection_of(reader, "tilki"), "finding")
-    bridge.controllers.highlights.create_highlight(web_resource.id, "web alintisi", "#EAB308")
+    bridge, pdf_resource, web_resource = env
+    add_pdf_highlight(bridge, "tilki", "finding", start=10)
+    HighlightService(bridge.controllers.session).create_highlight(web_resource.id, "web alintisi", "#EAB308")
 
     bridge.annotations.reload_highlights()
 
@@ -49,24 +70,24 @@ def test_pool_merges_pdf_and_html_highlights_with_namespaced_keys(env):
 
 
 def test_writing_in_the_reader_refreshes_the_pool_once_after_a_short_delay(env):
-    bridge, *_rest, reader = env
+    bridge, *_rest = env
     changes = []
     bridge.annotations.highlightsChanged.connect(lambda: changes.append(1))
 
-    bridge.pdf.addHighlight(selection_of(reader, "tilki"), "finding")
-    bridge.pdf.addHighlight(selection_of(reader, "tembel"), "method")
-    assert changes == []  # hemen degil: yazma yolunu bloklamaz
+    add_pdf_highlight(bridge, "tilki", "finding", start=10)
+    add_pdf_highlight(bridge, "tembel", "method", start=20)
+    assert changes == []
     wait_until(lambda: changes)
 
-    assert len(changes) == 1 and not bridge.annotations._refresh_timer.isActive()  # tek tazeleme, ardinda bekleyen yok
+    assert len(changes) == 1 and not bridge.annotations._refresh_timer.isActive()
     assert len([h for h in bridge.annotations.highlights if h["key"].startswith("pdf:")]) == 2
 
 
 def test_pool_delete_routes_by_key_for_single_and_bulk_with_a_single_notification(env):
-    bridge, _pdf, web_resource, reader = env
-    bridge.pdf.addHighlight(selection_of(reader, "tilki"), "finding")
-    bridge.pdf.addHighlight(selection_of(reader, "tembel"), "method")
-    bridge.controllers.highlights.create_highlight(web_resource.id, "web alintisi", "#EAB308")
+    bridge, _pdf, web_resource = env
+    add_pdf_highlight(bridge, "tilki", "finding", start=10)
+    add_pdf_highlight(bridge, "tembel", "method", start=20)
+    HighlightService(bridge.controllers.session).create_highlight(web_resource.id, "web alintisi", "#EAB308")
     bridge.annotations.reload_highlights()
     keys = [h["key"] for h in bridge.annotations.highlights]
     assert len(keys) == 3
@@ -86,15 +107,15 @@ def test_pool_delete_ignores_malformed_keys_and_reports_missing_pdf_items(env):
 
     bridge.annotations.deleteHighlight("uydurma:5")
     bridge.annotations.deleteHighlight("pdf:abc")
-    bridge.annotations.deleteHighlight("pdf:99999")  # yok: hata bildirimi, istisna degil
+    bridge.annotations.deleteHighlight("pdf:99999")
 
     assert notes[-1][0] == "error"
 
 
 def test_terms_appear_in_the_vocabulary_pool_and_delete_by_key(env):
-    bridge, pdf_resource, _web, reader = env
-    bridge.pdf.addTerm(selection_of(reader, "tilki"), "fox")
-    bridge.controllers.vocabulary.create_vocabulary(pdf_resource.id, "ubiquitous", "her yerde", "It is ubiquitous.")
+    bridge, pdf_resource, _web = env
+    add_pdf_term(bridge, "tilki", "fox", start=10)
+    VocabularyService(bridge.controllers.session).create_vocabulary(pdf_resource.id, "ubiquitous", "her yerde", "It is ubiquitous.")
     bridge.annotations.reload_vocabulary()
 
     words = {v["word"]: v for v in bridge.annotations.vocabulary}
@@ -106,8 +127,8 @@ def test_terms_appear_in_the_vocabulary_pool_and_delete_by_key(env):
 
 
 def test_drawer_summary_uses_pdfkit_data_without_geometry_computation(env):
-    bridge, pdf_resource, _web, reader = env
-    bridge.pdf.addHighlight(selection_of(reader, "tilki"), "important")
+    bridge, pdf_resource, _web = env
+    add_pdf_highlight(bridge, "tilki", "important", start=10)
     bridge.pdf.addNote(0, 10.0, 20.0, "not")
 
     bridge.library.selectResource(pdf_resource.id)
@@ -118,10 +139,10 @@ def test_drawer_summary_uses_pdfkit_data_without_geometry_computation(env):
 
 
 def test_resource_markdown_export_reads_pdfkit_highlights_notes_and_terms(env, tmp_path):
-    bridge, pdf_resource, _web, reader = env
-    bridge.pdf.addHighlight(selection_of(reader, "tilki"), "finding")
+    bridge, pdf_resource, _web = env
+    add_pdf_highlight(bridge, "tilki", "finding", start=10)
     bridge.pdf.addNote(0, 10.0, 20.0, "Tekrar oku")
-    bridge.pdf.addTerm(selection_of(reader, "tembel"), "lazy")
+    add_pdf_term(bridge, "tembel", "lazy", start=20)
     target = tmp_path / "cikti.md"
 
     bridge.reader.exportResourceMarkdown(pdf_resource.id, target.as_uri())
@@ -133,9 +154,9 @@ def test_resource_markdown_export_reads_pdfkit_highlights_notes_and_terms(env, t
 
 
 def test_library_markdown_export_includes_pdf_and_html_resources(env, tmp_path):
-    bridge, _pdf, web_resource, reader = env
-    bridge.pdf.addHighlight(selection_of(reader, "tilki"), "finding")
-    bridge.controllers.highlights.create_highlight(web_resource.id, "web alintisi", "#EAB308")
+    bridge, _pdf, web_resource = env
+    add_pdf_highlight(bridge, "tilki", "finding", start=10)
+    HighlightService(bridge.controllers.session).create_highlight(web_resource.id, "web alintisi", "#EAB308")
     target = tmp_path / "kutuphane.md"
 
     bridge.reader.exportLibraryMarkdown(target.as_uri())
@@ -145,10 +166,9 @@ def test_library_markdown_export_includes_pdf_and_html_resources(env, tmp_path):
 
 
 def test_deleting_a_resource_removes_its_pdf_annotations_from_the_pool_after_refresh(env):
-    bridge, pdf_resource, _web, reader = env
-    bridge.pdf.addHighlight(selection_of(reader, "tilki"), "finding")
-    bridge.pdf.closeDocument()  # acik belge dosyayi kilitler; okuyucu kapaninca oturum da kapanir
-    reader.close()
+    bridge, pdf_resource, _web = env
+    add_pdf_highlight(bridge, "tilki", "finding", start=10)
+    bridge.pdf.closeDocument()
 
     bridge.library.deleteResource(pdf_resource.id)
     bridge.annotations.reload_highlights()
@@ -162,30 +182,30 @@ def _tag_first_highlight(bridge, tags):
 
 
 def test_pool_carries_free_tags_and_counts_them_across_highlights(env):
-    bridge, _pdf, web_resource, reader = env
-    bridge.pdf.addHighlight(selection_of(reader, "tilki"), "finding")
-    bridge.pdf.addHighlight(selection_of(reader, "tembel"), "method")
+    bridge, _pdf, web_resource = env
+    add_pdf_highlight(bridge, "tilki", "finding", start=10)
+    add_pdf_highlight(bridge, "tembel", "method", start=20)
     annotations = bridge.ctx.pdf_library.annotations()
     first, second = annotations.list_highlights(bridge.pdf.currentDocument["documentId"])
     annotations.set_tags(first.id, ["hipotez", "örnek etiket"])
     annotations.set_tags(second.id, ["Hipotez"])
-    bridge.controllers.highlights.create_highlight(web_resource.id, "web alintisi", "#EAB308")
+    HighlightService(bridge.controllers.session).create_highlight(web_resource.id, "web alintisi", "#EAB308")
 
     bridge.annotations.reload_highlights()
 
     by_content = {h["content"]: h for h in bridge.annotations.highlights}
-    assert by_content["web alintisi"]["tags"] == []  # HTML makale alintilarinda etiket yok
+    assert by_content["web alintisi"]["tags"] == []
     assert sorted(t for h in bridge.annotations.highlights for t in h["tags"]) == ["hipotez", "hipotez", "örnek etiket"]
     assert bridge.annotations.highlightTags == [{"name": "hipotez", "count": 2}, {"name": "örnek etiket", "count": 1}]
 
 
-def test_resource_markdown_export_lists_free_tags_in_obsidian_form(env, tmp_path):
-    bridge, pdf_resource, _web, reader = env
-    bridge.pdf.addHighlight(selection_of(reader, "tilki"), "finding")
+def test_resource_markdown_export_lists_free_tags_in_markdown_form(env, tmp_path):
+    bridge, pdf_resource, _web = env
+    add_pdf_highlight(bridge, "tilki", "finding", start=10)
     _tag_first_highlight(bridge, ["hipotez", "örnek etiket", "123"])
     target = tmp_path / "etiketli.md"
 
     bridge.reader.exportResourceMarkdown(pdf_resource.id, target.as_uri())
 
     markdown = target.read_text(encoding="utf-8")
-    assert "  - Etiketler: #hipotez #örnek-etiket\n" in markdown  # yalniz rakamli etiket Obsidian'da etiket sayilmaz
+    assert "  - Etiketler: #hipotez #örnek-etiket\n" in markdown

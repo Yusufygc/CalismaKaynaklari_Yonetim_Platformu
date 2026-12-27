@@ -1,3 +1,4 @@
+from services.highlight_service import HighlightService
 """Faz 3 UX testleri: vitrin PDF/kunye rozetleri, cekmece akademik ozeti ve APA kopyalama,
 HTML okuyucu alinti paneli ve PDF baglama dugmesi."""
 from PySide6.QtGui import QGuiApplication
@@ -89,7 +90,7 @@ def test_html_reader_highlights_panel_and_attach_pdf_button(qapp, session, tmp_p
         "priority": 2,
         "content": "Bu birinci cumle ornektir. Ikinci cumlede terim gecmektedir.",
     })
-    bridge.controllers.highlights.create_highlight(web.id, "birinci cumle", "#EAB308")
+    HighlightService(bridge.controllers.session).create_highlight(web.id, "birinci cumle", "#EAB308")
     bridge.annotations.reload_highlights()
 
     engine, window = open_window(qapp, bridge, "showcase", width=1300, height=900)
@@ -107,7 +108,7 @@ def test_html_reader_highlights_panel_and_attach_pdf_button(qapp, session, tmp_p
 
     click(qapp, window, find_named(window, "readerDeleteHighlightButton"))
     pump(qapp, 20)
-    assert bridge.controllers.highlights.load_all_highlights() == []
+    assert HighlightService(bridge.controllers.session).get_all() == []
     assert engine.captured_warnings == []
     del engine
 

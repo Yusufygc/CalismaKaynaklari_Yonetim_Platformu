@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -24,21 +24,14 @@ def notes(bridge):
     return received
 
 
-def _urn(year, month):
-    ms = int(datetime(year, month, 1, tzinfo=timezone.utc).timestamp() * 1000)
-    return f"urn:li:activity:{ms << 22}"
-
-
-def _add(bridge, url, urn=None, post_only=False):
-    meta = {}
-    if urn:
-        post = f"https://www.linkedin.com/feed/update/{urn}/"
-        meta = {"linkedin": {"urn": urn, "post_url": post, "author": "Ayse"}}
-        url = post if post_only else url
-    return ResourceService(bridge.controllers.session).add_new_resource(
-        ResourceCreateSchema(title="t " + url, url=url, status=ResourceStatus.INBOX, extra_metadata=meta,
-                             content="satir\n" * 12)
-    ).id
+def _add(bridge, url, created_at=None):
+    resource = ResourceService(bridge.controllers.session).add_new_resource(
+        ResourceCreateSchema(title="t " + url, url=url, status=ResourceStatus.INBOX, content="satir\n" * 12)
+    )
+    if created_at is not None:
+        resource.created_at = created_at
+        bridge.controllers.session.commit()
+    return resource.id
 
 
 def _status(bridge, rid):
@@ -55,7 +48,7 @@ def test_keep_and_drop_apply_on_finish(bridge):
     t.drop()
     t.keep()
     assert t.done and t.keptCount == 2 and t.deletedCount == 1
-    assert _status(bridge, ids[1]) is ResourceStatus.INBOX  # silme bitiste uygulanir
+    assert _status(bridge, ids[1]) is ResourceStatus.INBOX
     t.finish()
     assert _status(bridge, ids[0]) is ResourceStatus.PLANNED
     assert _status(bridge, ids[1]) is None
@@ -116,17 +109,6 @@ def test_finish_skips_already_deleted(bridge, notes):
     assert notes == ["0 kaynak tutuldu, 0 kaynak silindi."]
 
 
-def test_dropped_linkedin_urn_dismissed(bridge):
-    urn = _urn(2025, 3)
-    _add(bridge, "https://github.com/a/b", urn)
-    bridge.ctx.user_settings.set("linkedin.dismissed_urns", [urn])
-    t = bridge.triage
-    t.start()
-    t.drop()
-    t.finish()
-    assert bridge.ctx.user_settings.get("linkedin.dismissed_urns") == [urn]
-
-
 def test_skip_group_moves_to_next_group(bridge):
     a = _add(bridge, "https://github.com/a/1")
     _add(bridge, "https://github.com/a/2")
@@ -141,14 +123,14 @@ def test_skip_group_moves_to_next_group(bridge):
 
 
 def test_current_has_freshness(bridge):
-    urn = _urn(2020, 1)
-    _add(bridge, "", urn, post_only=True)
+    old = datetime.now(timezone.utc) - timedelta(days=800)
+    _add(bridge, "https://example.org/old", created_at=old)
     t = bridge.triage
     t.start()
     current = t.current
     assert current["freshnessBand"] == "stale" and current["freshnessLabel"].endswith("yıl")
-    assert current["postUrl"].endswith(f"{urn}/") and current["author"] == "Ayse" and current["site"] == "LinkedIn gönderisi"
-    assert current["content"].count("\n") == 7  # ilk 8 satir
+    assert current["site"] == "example.org"
+    assert current["content"].count("\n") == 7
 
 
 def test_bulk_drop_reloads_library_once(bridge, monkeypatch):
@@ -171,12 +153,11 @@ def test_restart_applies_pending_drops(bridge):
     t = bridge.triage
     t.start()
     t.drop()
-    t.start()  # kullanici ayiklamayi bitirmeden ayrilip yeniden girdi
+    t.start()
     assert _status(bridge, rid) is None and t.total == 1
 
 
 def test_pending_drops_applied_when_app_quits(bridge, qapp):
-    """Ayiklama acikken uygulama kapanirsa bekleyen silmeler kaybolmamali."""
     ids = [_add(bridge, f"https://github.com/q/{n}") for n in range(2)]
     t = bridge.triage
     t.start()

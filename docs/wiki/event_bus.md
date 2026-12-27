@@ -16,29 +16,20 @@
 | `resource_updated` | `Signal(int)` | Kaynak güncellendi — id taşır |
 | `resource_deleted` | `Signal(int)` | Kaynak silindi — id taşır |
 
-### Kategori Sinyalleri
+### Kategori / Etiket Sinyalleri
 | Sinyal | Tip | Tetiklenme |
 |--------|-----|-----------|
-| `category_added` | `Signal(int)` | Yeni kategori — id taşır |
 | `category_updated` | `Signal(int)` | Kategori güncellendi |
 | `category_deleted` | `Signal(int)` | Kategori silindi |
-
-### Etiket Sinyalleri
-| Sinyal | Tip | Tetiklenme |
-|--------|-----|-----------|
-| `tag_added` | `Signal(int)` | Yeni etiket — id taşır |
 | `tag_updated` | `Signal(int)` | Etiket güncellendi |
 | `tag_deleted` | `Signal(int)` | Etiket silindi |
 
-### Alıntı (Highlight) / Kelime (Vocabulary) Sinyalleri — 2026-07-06
+### Kayıtlı Arama Sinyali
 | Sinyal | Tip | Tetiklenme |
 |--------|-----|-----------|
-| `highlight_added` | `Signal(int)` | Okuyucuda metin seçilip "Alıntı olarak kaydet" ile oluşturuldu |
-| `highlight_deleted` | `Signal(int)` | Bilgi Havuzu'nda 2-tıkla silindi |
-| `vocabulary_added` | `Signal(int)` | Okuyucuda kelime seçilip çeviri girilerek oluşturuldu |
-| `vocabulary_deleted` | `Signal(int)` | Bilgi Havuzu'nda 2-tıkla silindi |
+| `saved_search_changed` | `Signal()` | Kayıtlı arama oluşturuldu, silindi veya kontrol edildi |
 
-Not: düzenleme sinyali yok (`_updated`) — bu iki varlık bu turda sadece oluşturulup silinebiliyor. `KnowledgePoolView` bu 4 sinyale abone olup listesini otomatik tazeler.
+> 2026-12-27: 6 ince controller kaldırılırken dinleyicisi kalmayan 7 sinyal (`category_added`, `tag_added`, `highlight_added`, `highlight_updated`, `highlight_deleted`, `vocabulary_added`, `vocabulary_deleted`) temizlendi.
 
 ### Hata Sinyali
 | Sinyal | Tip | Tetiklenme |
@@ -49,7 +40,7 @@ Not: düzenleme sinyali yok (`_updated`) — bu iki varlık bu turda sadece olu�
 
 ## Kullanım Kuralları
 - **Emit:** Controller, servis işlemi başarılı olduktan **hemen sonra** sinyal fırlatır.
-- **Connect:** View / bileşen `__init__` içinde bus'a abone olur. Bridge'lerde yalnızca QObject'e bağlı metotlarla (lambda değil) bağlanılır; alt-bridge dinleyicileri: `LibraryEventRouter` (`LibraryBridge`'in çocuğu: `resource_*`, `category_updated/deleted`, `tag_updated/deleted`), `AnnotationsBridge` (`highlight_*`, `vocabulary_*`), `ReaderBridge` (`resource_deleted`, `category_*`, `tag_*`), `SearchesBridge` (`saved_search_changed`), `LibraryIndexCache` (`resource_*`), kök `QmlBridge` (`error_occurred` → toast).
+- **Connect:** View / bileşen `__init__` içinde bus'a abone olur. Bridge'lerde yalnızca QObject'e bağlı metotlarla (lambda değil) bağlanılır; alt-bridge dinleyicileri: `LibraryEventRouter` (`LibraryBridge`'in çocuğu: `resource_*`, `category_updated/deleted`, `tag_updated/deleted`), `ReaderBridge` (`resource_deleted`, `category_*`, `tag_*`), `SearchesBridge` (`saved_search_changed`), `LibraryIndexCache` (`resource_*`), kök `QmlBridge` (`error_occurred` → toast).
 - **Bellek:** Bileşen yok edilirken `disconnect()` çağrılmalı veya PySide6 parent-child yaşam döngüsüne güvenilmeli.
 - **error_occurred:** Controller `try/except` bloklarında hata → `event_bus.error_occurred.emit(str(exc))`. Banner bileşeni (InlineBanner) bunu yakalar.
 

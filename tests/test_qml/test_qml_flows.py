@@ -1,3 +1,6 @@
+from services.saved_search_service import SavedSearchService
+from services.vocabulary_service import VocabularyService
+from services.highlight_service import HighlightService
 """Gercek QML + gercek fare/klavye olaylariyla uctan uca akislar (offscreen).
 
 Onceki hatalarin regresyon testleri: 'Tekrar dene' tiklamasini ust uste binen liste yutuyordu;
@@ -120,7 +123,8 @@ def test_saved_search_flow_save_badge_run_and_delete(qapp, bridge, monkeypatch):
     assert bridge.searches.activeSavedSearchId == bridge.searches.savedSearches[0]["id"]
     assert find_text(window, "Aramayı kaydet") is None  # zaten kayitli: buton gizlendi
 
-    bridge.controllers.saved_searches.record_saved_search_check(bridge.searches.savedSearches[0]["id"], 2)  # yeni yayin var
+    SavedSearchService(bridge.controllers.session).record_check(bridge.searches.savedSearches[0]["id"], 2)  # yeni yayin var
+    bridge.searches.reload_saved_searches()
     pump(qapp, 10)
     chip = find_item(window, lambda i: i.property("text") == "gan  ·  2 yeni")
     assert chip is not None, "yeni yayin rozeti cipte gorunmeli"
@@ -136,7 +140,7 @@ def test_knowledge_pool_bulk_delete_with_confirmation(qapp, bridge):
     bridge.market.saveMarketResult({"title": "Kaynak", "url": "https://x.org/a"})
     resource = bridge.controllers.resources.load_resources_with_filters({})[0]
     for i in range(4):
-        bridge.controllers.highlights.create_highlight(resource.id, f"alinti {i}", "#EAB308")
+        HighlightService(bridge.controllers.session).create_highlight(resource.id, f"alinti {i}", "#EAB308")
     bridge.annotations.reload_highlights()
     engine, window = open_window(qapp, bridge, "knowledge")
     view = find_item(window, lambda i: i.property("selectedCount") is not None)
@@ -164,7 +168,7 @@ def test_knowledge_pool_search_is_turkish_insensitive(qapp, bridge):
     bridge.market.saveMarketResult({"title": "Kaynak", "url": "https://x.org/a"})
     resource = bridge.controllers.resources.load_resources_with_filters({})[0]
     for content in ("İstanbul'un tarihi", "Isparta gülleri", "Şeker üretimi"):
-        bridge.controllers.highlights.create_highlight(resource.id, content, "#EAB308")
+        HighlightService(bridge.controllers.session).create_highlight(resource.id, content, "#EAB308")
     bridge.annotations.reload_highlights()
     engine, window = open_window(qapp, bridge, "knowledge")
     view = find_item(window, lambda i: i.property("selectedCount") is not None)
@@ -242,8 +246,8 @@ def test_every_page_renders_with_data_and_no_qml_warnings(qapp, bridge, tmp_path
     )
     bridge.library.importLocalPdf(write_text_pdf(tmp_path / "a.pdf").as_uri())
     pdf = next(r for r in bridge.controllers.resources.load_resources_with_filters({}) if r.url.startswith("file://"))
-    bridge.controllers.highlights.create_highlight(web.id, "web alintisi", "#EAB308")
-    bridge.controllers.vocabulary.create_vocabulary(web.id, "kelime", "word", "cumle")
+    HighlightService(bridge.controllers.session).create_highlight(web.id, "web alintisi", "#EAB308")
+    VocabularyService(bridge.controllers.session).create_vocabulary(web.id, "kelime", "word", "cumle")
     engine, window = open_window(qapp, bridge, "showcase")
 
     click(qapp, window, find_item(window, lambda i: i.property("cardWidth") is not None))  # kart -> cekmece

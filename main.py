@@ -15,12 +15,11 @@ from PySide6.QtQuickControls2 import QQuickStyle
 from core.fonts import register_bundled_fonts
 from core.logger import log
 from core.paths import pdf_storage_dir, resource_path
-from core.single_instance import SingleInstance, default_name, send_message
+from core.single_instance import ACTIVATE_MESSAGE, SingleInstance, default_name, send_message
 from services.pdf_storage_service import PdfStorageService
 from services.update_service import cleanup_update_dir
 from ui_qml.bridge import QmlBridge
 from ui_qml.context import Controllers
-from ui_qml.deep_links import ACTIVATE_MESSAGE, extract_link_arg
 from ui_qml.image_provider import IconImageProvider
 from ui_qml.pdf_thumb_provider import PdfThumbImageProvider
 from ui_qml.pdf_web_scheme import register_pdf_scheme
@@ -55,7 +54,7 @@ def _create_application() -> QGuiApplication:
     # (koyu temayla cakisiyordu). Basic stil tum ozellestirmeleri uyguluyor.
     QQuickStyle.setStyle("Basic")
 
-    # `pkm-pdf://` ozel semasi ve WebEngine (PDF.js okuyucu + LinkedIn) uygulama nesnesinden once baslatilmali.
+    # `pkm-pdf://` ozel semasi ve WebEngine (PDF.js okuyucu) uygulama nesnesinden once baslatilmali.
     register_pdf_scheme()
     QtWebEngineQuick.initialize()
 
@@ -89,10 +88,10 @@ def _create_engine(bridge: QmlBridge) -> QQmlApplicationEngine:
     return engine
 
 
-def _claim_single_instance(link: str | None) -> SingleInstance:
-    """Tek ornek: ikinci baslatma (ornegin Obsidian'daki bir pkm:// baglantisi) calisan ornege iletilip kapanir; bu ayni
+def _claim_single_instance() -> SingleInstance:
+    """Tek ornek: ikinci baslatma calisan ornegi one getirip kapanir; bu ayni
     SQLite dosyasinin iki surecte birlikte acilmasini da onler."""
-    if send_message(default_name(), link or ACTIVATE_MESSAGE):
+    if send_message(default_name(), ACTIVATE_MESSAGE):
         log.info("Uygulama zaten calisiyor; istek calisan ornege iletildi.")
         sys.exit(0)
     instance = SingleInstance()
@@ -105,8 +104,7 @@ def main() -> None:
     _install_global_exception_hook()
     app = _create_application()
     log.info("Uygulama baslatiliyor (QML Arayuzu)...")
-    link = extract_link_arg(sys.argv)
-    instance = _claim_single_instance(link)
+    instance = _claim_single_instance()
 
     init_db()
     snapshot_database_daily()
@@ -127,10 +125,8 @@ def main() -> None:
         sys.exit(-1)
 
     log.info("QML Arayuzu basariyla calisiyor.")
-    instance.messageReceived.connect(bridge.deep_links.handle_message)
+    instance.messageReceived.connect(lambda _msg: bridge.windowActivationRequested.emit())
     bridge.run_startup_tasks()
-    if link:  # uygulama bir pkm:// baglantisiyla acildi: pencere ve veri hazir olduktan sonra ac
-        QTimer.singleShot(0, lambda: bridge.deep_links.open_link(link))
     exit_code = app.exec()
     instance.close()
 

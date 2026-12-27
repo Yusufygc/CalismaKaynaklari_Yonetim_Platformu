@@ -6,12 +6,10 @@ okuyan ve not alan Windows masaüstü uygulaması. Arayüz QML (PySide6), veri y
 ## Özellikler
 
 - **Kütüphane:** kaynak ekleme, kategori/etiket/durum süzgeçleri, sabitleme, favoriler, tazelik rozeti.
-- **Okuyucu:** web makalesi tam metni ve yerleşik PDF okuyucu; alıntı, sayfa notu ve kelime havuzu.
+- **Okuyucu:** web makalesi tam metni ve yerleşik PDF.js okuyucu; alıntı, sayfa notu ve kelime havuzu.
 - **Bilgi Havuzu:** alıntılar, literatür matrisi, PDF içi tam metin arama.
 - **Makale Market:** OpenAlex üzerinden makale arama, açık erişim PDF bulma, kayıtlı aramalar.
-- **LinkedIn senkronu:** kaydedilen gönderiler gömülü tarayıcıyla (oturumu kullanıcı açar) içe alınır.
 - **Ayıklama:** Gelen Kutusu'nu site gruplarına göre Tut/Sil kararlarıyla hızla temizleme.
-- **Obsidian:** kaynak notlarını bir vault klasörüne eşitleme.
 - **Güncelleme:** GitHub Releases'tan SHA-256 doğrulamalı kurulum indirme.
 
 ## Kurulum

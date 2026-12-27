@@ -6,17 +6,15 @@ from pdfkit.domain.models import SourceInfo
 from pdfkit.domain.synthesis import Matrix, MatrixFilter, MatrixRow, build_row, make_matrix
 from pdfkit.infra.annotation_repository import AnnotationRepository, annotation_from_row
 from pdfkit.infra.repository import DocumentRepository
-from pdfkit.infra.vault_repository import VaultRepository
 
 
 class SynthesisService:
     """Kutuphane geneli literatur matrisi icin veri: butun PDF alintilari belge basina gruplu satirlar. Yalniz okur
-    (commit yok). Veritabani okumalari toplu yapilir (alinti, belge, citekey birer sorgu); kunye `describe` ile gelir."""
+    (commit yok). Veritabani okumalari toplu yapilir (alinti ve belge birer sorgu); kunye `describe_many` ile gelir."""
 
     def __init__(self, session: Session, catalog: ResourceCatalogPort) -> None:
         self._annotations = AnnotationRepository(session)
         self._documents = DocumentRepository(session)
-        self._vault = VaultRepository(session)
         self._catalog = catalog
 
     def rows(self) -> list[MatrixRow]:
@@ -34,7 +32,6 @@ class SynthesisService:
             grouped.setdefault(row.document_id, []).append(annotation_from_row(row))
         owners = self._annotations.resources_by_document(list(grouped))  # belge -> [(kaynak, baslik)], kaynak kimligine gore sirali
         documents = self._documents.documents_by_ids(list(grouped))
-        citekeys = self._vault.citekeys()
         first_owner = {document_id: resources[0] for document_id, resources in owners.items() if resources}
         infos = self._catalog.describe_many([resource_id for resource_id, _title in first_owner.values()])  # tek sorgu
         rows = []
@@ -44,7 +41,7 @@ class SynthesisService:
                 continue
             resource_id, title = owner
             info = infos.get(resource_id) or SourceInfo(title or document.pdf_title or "")
-            rows.append(build_row(document, info, citekeys.get(document_id), items, resource_id))
+            rows.append(build_row(document, info, items, resource_id))
         return rows
 
     def matrix(self, matrix_filter: MatrixFilter | None = None) -> Matrix:

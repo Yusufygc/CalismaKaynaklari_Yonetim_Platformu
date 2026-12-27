@@ -1,17 +1,10 @@
 import QtQuick
 import "../theme"
 
-// Ayarlar > Matris: literatür matrisinin sütun sırası (Bilgi Havuzu > Matris'te ve dışa aktarmada), Obsidian'daki
-// `Papers/_Matris.md` dosyasına hangi sütunların yazılacağı ve o dosyada hücre başına en çok kaç alıntı olacağı
-// (bridge.synthesis). Uygulama içindeki matrisin hücrelerinde sınır yoktur; sınır yalnızca Obsidian dosyasını küçük tutar.
+// Ayarlar > Matris: literatür matrisinin sütun sırası (Bilgi Havuzu > Matris'te ve dışa aktarmada, bridge.synthesis).
 Column {
     id: root
     spacing: 16
-
-    readonly property var limitChoices: [
-        { "label": "Hepsi", "value": 0 }, { "label": "3", "value": 3 }, { "label": "5", "value": 5 },
-        { "label": "10", "value": 10 }, { "label": "20", "value": 20 }
-    ]
 
     Text {
         text: "Literatür Matrisi"
@@ -25,7 +18,7 @@ Column {
         width: parent.width
         wrapMode: Text.Wrap
         text: "Matris, her makaleyi bir satırda ve her anlam etiketini bir sütunda gösterir. Sütunların sırasını buradan değiştirebilirsin; "
-              + "Bilgi Havuzu'ndaki matris, dışa aktarılan dosya ve Obsidian notu aynı sırayı kullanır."
+              + "Bilgi Havuzu'ndaki matris ve dışa aktarılan dosya aynı sırayı kullanır."
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSm
         color: Theme.textSecondary
@@ -48,16 +41,8 @@ Column {
             Row {
                 width: parent.width
                 Text {
-                    width: parent.width - 150
+                    width: parent.width - 60
                     text: "Sütun"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontXs
-                    font.weight: Font.Bold
-                    color: Theme.textMuted
-                }
-                Text {
-                    width: 90
-                    text: "Obsidian'da yaz"
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontXs
                     font.weight: Font.Bold
@@ -94,7 +79,7 @@ Column {
                         spacing: 0
 
                         Row {
-                            width: parent.width - 160
+                            width: parent.width - 70
                             height: parent.height
                             spacing: 8
                             Rectangle {
@@ -110,36 +95,6 @@ Column {
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSm
                                 color: Theme.textPrimary
-                            }
-                        }
-
-                        Item {
-                            width: 90
-                            height: parent.height
-
-                            Rectangle {
-                                objectName: "vaultColumnToggle"
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 18
-                                height: 18
-                                radius: 4
-                                color: columnRow.modelData.vault ? Theme.accent : "transparent"
-                                border.width: 1
-                                border.color: columnRow.modelData.vault ? Theme.accent : Theme.borderStrong
-
-                                AppIcon {
-                                    visible: columnRow.modelData.vault
-                                    anchors.centerIn: parent
-                                    name: "fa5s.check"
-                                    size: 10
-                                    color: Theme.textOnAccent
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: bridge.synthesis.setVaultColumn(columnRow.modelData.key, !columnRow.modelData.vault)
-                                }
                             }
                         }
 
@@ -172,55 +127,6 @@ Column {
                         }
                     }
                 }
-            }
-        }
-    }
-
-    Rectangle {
-        width: parent.width
-        implicitHeight: limitCol.implicitHeight + 28
-        radius: Theme.radiusMd
-        color: Theme.bgElevated
-        border.width: 1
-        border.color: Theme.borderSubtle
-
-        Column {
-            id: limitCol
-            anchors.fill: parent
-            anchors.margins: 14
-            spacing: 10
-
-            Text {
-                text: "Obsidian'da hücre başına en çok alıntı"
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSm
-                font.weight: Font.DemiBold
-                color: Theme.textPrimary
-            }
-
-            Flow {
-                width: parent.width
-                spacing: 8
-                Repeater {
-                    model: root.limitChoices
-                    delegate: AppFilterChip {
-                        required property var modelData
-                        objectName: "cellLimitChip"
-                        text: modelData.label
-                        isSelected: bridge.synthesis.cellLimit === modelData.value
-                        onClicked: bridge.synthesis.setCellLimit(modelData.value)
-                    }
-                }
-            }
-
-            Text {
-                width: parent.width
-                wrapMode: Text.Wrap
-                text: "Fazlası, Obsidian dosyasında \"… ve N alıntı daha (uygulamada)\" satırıyla belirtilir. Bilgi Havuzu'ndaki matriste hücreler ilk 3 alıntıyı gösterir, "
-                      + "gerisi \"alıntı daha\" bağlantısıyla açılır; dışa aktarma ve panoya kopyalama her zaman tüm alıntıları içerir."
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontXs
-                color: Theme.textMuted
             }
         }
     }

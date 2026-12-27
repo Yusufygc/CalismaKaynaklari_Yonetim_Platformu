@@ -1,13 +1,13 @@
 import QtQuick
 import "../theme"
 
-// Ayarlar > Künye: yeni eklenen PDF'in künyesini (yazar, yıl, dergi) OpenAlex'ten otomatik doldurma (bridge.metadata).
+// Ayarlar > Künye: yeni eklenen PDF'in künyesini (yazar, yıl, dergi) OpenAlex'ten otomatik doldurma (bridge.settings).
 // Varsayılan açıktır (özellik zaten böyleydi): açıkken PDF'ten çıkarılan DOI (başka hiçbir şey değil) openalex.org'a gönderilir.
 Column {
     id: root
     spacing: 16
 
-    readonly property bool autoFillOn: bridge.metadata.autoFill
+    readonly property bool autoFillOn: bridge.settings.autoFill
 
     Text {
         text: "Künyeyi Otomatik Doldur"
@@ -65,7 +65,7 @@ Column {
                 objectName: "autoMetadataButton"
                 text: root.autoFillOn ? "Kapat" : "Etkinleştir"
                 variant: root.autoFillOn ? "secondary" : "primary"
-                onClicked: bridge.metadata.setAutoFill(!root.autoFillOn)
+                onClicked: bridge.settings.setAutoFill(!root.autoFillOn)
             }
         }
     }

@@ -37,13 +37,6 @@ def _no_auto_indexing(monkeypatch):
     monkeypatch.setattr("ui_qml.context.AUTO_INDEX", False)
 
 
-@pytest.fixture(autouse=True)
-def _no_real_registry(monkeypatch):
-    """Testler gercek Windows kayit defterine (pkm:// protokol kaydi) dokunmasin: `winreg` yok sayilir; kayit
-    testleri sahte bir kayit defteri verir."""
-    monkeypatch.setattr("core.protocol_registration._winreg", lambda: None)
-
-
 @pytest.fixture(scope="session")
 def qapp():
     register_pdf_scheme()

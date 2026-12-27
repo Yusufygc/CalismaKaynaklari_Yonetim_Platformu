@@ -34,22 +34,6 @@ def find_text_position(library, session, page: int, find: str) -> tuple[float, f
         return None
 
 
-def polygon_bounds(polygons: list) -> dict:
-    """QPolygonF listesinin ortak sinir kutusu {x, y, width, height}; cokgen yoksa {}."""
-    left = top = float("inf")
-    right = bottom = float("-inf")
-    for polygon in polygons or []:
-        try:
-            box = polygon.boundingRect()
-        except AttributeError:
-            continue
-        left, top = min(left, box.left()), min(top, box.top())
-        right, bottom = max(right, box.right()), max(bottom, box.bottom())
-    if left == float("inf"):
-        return {}
-    return {"x": left, "y": top, "width": right - left, "height": bottom - top}
-
-
 def _locate_uid(page: int, ann_uid: str, model, notes, session) -> dict | None:
     return (
         _annotation_target(page, model.find_by_uid(ann_uid))

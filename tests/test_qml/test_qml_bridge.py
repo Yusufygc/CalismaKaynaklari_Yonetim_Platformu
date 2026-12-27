@@ -1,3 +1,4 @@
+from services.highlight_service import HighlightService
 """Kaynak CRUD, etiket/kategori, alinti/kelime, filtre ve PDF notu akislari (QmlBridge kabugu)."""
 import pytest
 
@@ -173,7 +174,7 @@ def test_qml_bridge_add_highlight_with_pdf_position(qapp, session, monkeypatch):
 
     bridge.annotations.addHighlight(res_id, "sayfa alintisi", "#EAB308", {"page": 2, "startIndex": 100, "length": 30})
 
-    hl = bridge.controllers.highlights.load_resource_highlights(res_id)[0]
+    hl = HighlightService(bridge.controllers.session).get_by_resource(res_id)[0]
     assert hl.page_number == 2
     assert hl.start_index == 100
     assert hl.length == 30

@@ -7,7 +7,7 @@ import "../theme"
 Item {
     id: root
 
-    property int activeTab: 0 // 0: Kategoriler, 1: Etiketler, 2: Obsidian, 3: Künye, 4: Matris, 5: Görünüm, 6: Güncellemeler, 7: LinkedIn
+    property int activeTab: 0 // 0: Kategoriler, 1: Etiketler, 2: Künye, 3: Matris, 4: Görünüm, 5: Güncellemeler
     property string newCategoryColor: Theme.accent
 
     // Silme onayı bekleyen öğe: kind "category" | "tag"
@@ -65,7 +65,7 @@ Item {
                         spacing: 4
 
                         Rectangle {
-                            width: (parent.width - 28) / 8
+                            width: (parent.width - 20) / 6
                             height: parent.height
                             radius: Theme.radiusXs
                             color: root.activeTab === 0 ? Theme.bgSurface : "transparent"
@@ -100,7 +100,7 @@ Item {
                         }
 
                         Rectangle {
-                            width: (parent.width - 28) / 8
+                            width: (parent.width - 20) / 6
                             height: parent.height
                             radius: Theme.radiusXs
                             color: root.activeTab === 1 ? Theme.bgSurface : "transparent"
@@ -135,8 +135,8 @@ Item {
                         }
 
                         Rectangle {
-                            objectName: "vaultTab"
-                            width: (parent.width - 28) / 8
+                            objectName: "metadataTab"
+                            width: (parent.width - 20) / 6
                             height: parent.height
                             radius: Theme.radiusXs
                             color: root.activeTab === 2 ? Theme.bgSurface : "transparent"
@@ -149,13 +149,13 @@ Item {
                                 AppIcon {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: parent.parent.width >= 110  // dar sekmede yalniz metin
-                                    name: "fa5s.gem"
+                                    name: "fa5s.id-card"
                                     size: 11
                                     color: root.activeTab === 2 ? Theme.accentText : Theme.textSecondary
                                 }
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "Obsidian"
+                                    text: "Künye"
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSm
                                     font.weight: root.activeTab === 2 ? Font.DemiBold : Font.Normal
@@ -171,8 +171,8 @@ Item {
                         }
 
                         Rectangle {
-                            objectName: "metadataTab"
-                            width: (parent.width - 28) / 8
+                            objectName: "matrixSettingsTab"
+                            width: (parent.width - 20) / 6
                             height: parent.height
                             radius: Theme.radiusXs
                             color: root.activeTab === 3 ? Theme.bgSurface : "transparent"
@@ -185,13 +185,13 @@ Item {
                                 AppIcon {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: parent.parent.width >= 110  // dar sekmede yalniz metin
-                                    name: "fa5s.id-card"
+                                    name: "fa5s.table"
                                     size: 11
                                     color: root.activeTab === 3 ? Theme.accentText : Theme.textSecondary
                                 }
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "Künye"
+                                    text: "Matris"
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSm
                                     font.weight: root.activeTab === 3 ? Font.DemiBold : Font.Normal
@@ -207,8 +207,8 @@ Item {
                         }
 
                         Rectangle {
-                            objectName: "matrixSettingsTab"
-                            width: (parent.width - 28) / 8
+                            objectName: "appearanceTab"
+                            width: (parent.width - 20) / 6
                             height: parent.height
                             radius: Theme.radiusXs
                             color: root.activeTab === 4 ? Theme.bgSurface : "transparent"
@@ -221,13 +221,13 @@ Item {
                                 AppIcon {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: parent.parent.width >= 110  // dar sekmede yalniz metin
-                                    name: "fa5s.table"
+                                    name: "fa5s.palette"
                                     size: 11
                                     color: root.activeTab === 4 ? Theme.accentText : Theme.textSecondary
                                 }
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "Matris"
+                                    text: "Görünüm"
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSm
                                     font.weight: root.activeTab === 4 ? Font.DemiBold : Font.Normal
@@ -243,8 +243,8 @@ Item {
                         }
 
                         Rectangle {
-                            objectName: "appearanceTab"
-                            width: (parent.width - 28) / 8
+                            objectName: "updateTab"
+                            width: (parent.width - 20) / 6
                             height: parent.height
                             radius: Theme.radiusXs
                             color: root.activeTab === 5 ? Theme.bgSurface : "transparent"
@@ -257,13 +257,13 @@ Item {
                                 AppIcon {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: parent.parent.width >= 110  // dar sekmede yalniz metin
-                                    name: "fa5s.palette"
+                                    name: "fa5s.sync-alt"
                                     size: 11
                                     color: root.activeTab === 5 ? Theme.accentText : Theme.textSecondary
                                 }
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "Görünüm"
+                                    text: "Güncellemeler"
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSm
                                     font.weight: root.activeTab === 5 ? Font.DemiBold : Font.Normal
@@ -275,78 +275,6 @@ Item {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: root.activeTab = 5
-                            }
-                        }
-
-                        Rectangle {
-                            objectName: "updateTab"
-                            width: (parent.width - 28) / 8
-                            height: parent.height
-                            radius: Theme.radiusXs
-                            color: root.activeTab === 6 ? Theme.bgSurface : "transparent"
-                            border.width: root.activeTab === 6 ? 1 : 0
-                            border.color: Theme.borderStrong
-
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 6
-                                AppIcon {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
-                                    name: "fa5s.sync-alt"
-                                    size: 11
-                                    color: root.activeTab === 6 ? Theme.accentText : Theme.textSecondary
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "Güncellemeler"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSm
-                                    font.weight: root.activeTab === 6 ? Font.DemiBold : Font.Normal
-                                    color: root.activeTab === 6 ? Theme.textPrimary : Theme.textSecondary
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.activeTab = 6
-                            }
-                        }
-
-                        Rectangle {
-                            objectName: "linkedInTab"
-                            width: (parent.width - 28) / 8
-                            height: parent.height
-                            radius: Theme.radiusXs
-                            color: root.activeTab === 7 ? Theme.bgSurface : "transparent"
-                            border.width: root.activeTab === 7 ? 1 : 0
-                            border.color: Theme.borderStrong
-
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 6
-                                AppIcon {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: parent.parent.width >= 110  // dar sekmede yalniz metin
-                                    name: "fa5b.linkedin"
-                                    size: 11
-                                    color: root.activeTab === 7 ? Theme.accentText : Theme.textSecondary
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "LinkedIn"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSm
-                                    font.weight: root.activeTab === 7 ? Font.DemiBold : Font.Normal
-                                    color: root.activeTab === 7 ? Theme.textPrimary : Theme.textSecondary
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.activeTab = 7
                             }
                         }
                     }
@@ -376,39 +304,27 @@ Item {
                 bottomPadding: 40
                 spacing: 24
 
-                // --- OBSIDIAN PANELİ ---
-                VaultSettingsPanel {
+                // --- KÜNYE PANELİ ---
+                MetadataSettingsPanel {
                     visible: root.activeTab === 2
                     width: parent.width
                 }
 
-                // --- KÜNYE PANELİ ---
-                MetadataSettingsPanel {
+                // --- MATRİS PANELİ ---
+                MatrixSettingsPanel {
                     visible: root.activeTab === 3
                     width: parent.width
                 }
 
                 // --- GÖRÜNÜM PANELİ ---
                 AppearanceSettingsPanel {
-                    visible: root.activeTab === 5
-                    width: parent.width
-                }
-
-                // --- MATRİS PANELİ ---
-                MatrixSettingsPanel {
                     visible: root.activeTab === 4
                     width: parent.width
                 }
 
                 // --- GÜNCELLEMELER PANELİ ---
                 UpdateSettingsPanel {
-                    visible: root.activeTab === 6
-                    width: parent.width
-                }
-
-                // --- LINKEDIN PANELİ ---
-                LinkedInSettingsPanel {
-                    visible: root.activeTab === 7
+                    visible: root.activeTab === 5
                     width: parent.width
                 }
 

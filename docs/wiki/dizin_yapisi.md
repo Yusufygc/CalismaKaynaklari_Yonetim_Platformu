@@ -21,9 +21,8 @@ Proje kök dizininde çalışır. Yeni modül/sınıf oluştururken bu yapıya s
 │
 ├── core/                       # Yapılandırma, sabitler, temel araçlar
 │   ├── config.py
-│   ├── user_settings.py        # Kullanıcı ayarları (JSON, atomik): Obsidian vault yolu
+│   ├── user_settings.py        # Kullanıcı ayarları (JSON, atomik)
 │   ├── single_instance.py      # Tek uygulama örneği + örnekler arası mesajlaşma (QLocalServer)
-│   ├── protocol_registration.py # Windows HKCU pkm:// protokol kaydı (isteğe bağlı)
 │   ├── logger.py
 │   ├── exceptions.py
 │   ├── events.py               # Event Bus singleton
@@ -73,13 +72,9 @@ Proje kök dizininde çalışır. Yeni modül/sınıf oluştururken bu yapıya s
 │   ├── metadata_autofill.py    # Künye otomatik doldurma kuralları: yalnız boş alanlar (fill_missing), yanlış makale koruması (titles_conflict)
 │   └── schemas.py              # Pydantic modelleri
 │
-├── controllers/                # UI-agnostik denetleyiciler (Hata yakalama, sinyal fırlatma)
-│   ├── resource_controller.py
-│   ├── category_controller.py
-│   ├── tag_controller.py
-│   ├── highlight_controller.py
-│   ├── vocabulary_controller.py
-│   └── saved_search_controller.py
+├── controllers/                # Kaynak controller'ı ve ortak UI sınırı hata yardımcıları
+│   ├── _guard.py               # guarded dekoratörü + run_guarded yardımcısı
+│   └── resource_controller.py  # ResourceController (paylaşılan kaynak CRUD + event_bus sinyalleri)
 │
 ├── ui_qml/                     # Python ↔ QML köprü katmanı
 │   ├── bridge.py               # QmlBridge: ince kabuk / composition root (tema, sayfa, sade mod, toast) + 8 alt-bridge
@@ -92,8 +87,7 @@ Proje kök dizininde çalışır. Yeni modül/sınıf oluştururken bu yapıya s
 │   │   ├── market_bridge.py    # Makale Market araması/sayfalama/geçmiş, kaydet/dışa aktar (yardımcı: market_saver)
 │   │   ├── discovery_bridge.py # Market kart keşfi (referans/atıf/benzer/yazar) ve kütüphaneden öneriler
 │   │   ├── searches_bridge.py  # Kayıtlı aramalar ve yeni yayın takibi (durum: saved_search_state)
-│   │   ├── settings_bridge.py  # Kategori ve etiket yönetimi
-│   │   └── vault_bridge.py     # Obsidian vault klasörü, eşitleme durumu (pdfkit.VaultSync)
+│   │   └── settings_bridge.py  # Kategori/etiket yönetimi, künye otomatik doldurma ve görünüm (tema/yazı tipi) ayarları
 │   ├── pdf_files.py            # PdfFileManager: yerel PDF URL/durum, web PDF indirme durumu, silme temizliği (belge açmayı pdfkit yapar)
 │   ├── full_text.py            # FullTextExtractor: tam metin çıkarımı (arka plan)
 │   ├── notifier.py             # Notifier: tek toast kanalı
@@ -141,15 +135,15 @@ Proje kök dizininde çalışır. Yeni modül/sınıf oluştururken bu yapıya s
 │       ├── ShowcaseView.qml    # Bağlantı vitrini
 │       ├── ReaderView.qml      # Dikkat dağıtmayan okuyucu (HTML makaleler)
 │       ├── KnowledgePoolView.qml # Bilgi havuzu (alıntılar/kelimeler)
-│       ├── SettingsView.qml    # Kategori ve etiket yönetimi, Obsidian, Künye, Matris ayarları
+│       ├── SettingsView.qml    # Kategori, etiket, Künye, Matris, Görünüm ve Güncellemeler ayarları
 │       ├── GuideView.qml       # Kullanım Kılavuzu (içerik: qml/js/guide.js)
 │       └── ArticleMarketView.qml # Makale Market (OpenAlex konu araması)
 │
 ├── pdfkit/                     # Bağımsız PDF modülü (bkz. [[pdfkit]]); dış dünya yalnız pdfkit.api
 │   ├── domain/                 # Saf Python: Document, PdfInspection, DOI çıkarımı, hatalar, ReadingState (reading.py)
 │   ├── app/                    # Use-case: prepare_pdf, DocumentService, ResourceCatalogPort
-│   ├── infra/                  # file_store (CAS), inspector/text/outline (pypdfium2), downloader, orm, repository, search/vault/reading repo'ları
-│   └── ui/                     # Qt cephesi: PdfLibrary (içe aktarma, indirme, benimseme, çöp toplama), AnnotationListModel/NoteListModel/PageFilterModel, DocumentSession, AnnotationCommands (yazma), PdfBridge (bridge.pdf)
+│   ├── infra/                  # file_store (CAS), inspector/text/outline (pypdfium2), downloader, orm, repository, search/reading repo'ları
+│   └── ui/                     # Qt cephesi: PdfLibrary (içe aktarma, indirme, benimseme, çöp toplama), AnnotationListModel/NoteListModel, DocumentSession (metadata + modeller), AnnotationCommands (PDF.js zengin yazma + CRUD), PdfBridge (bridge.pdf)
 ├── scripts/                    # Bakım betikleri (make_lock.py: geçişli requirements.lock üretimi; bench_pdf.py: PDF okuyucu performans ölçümü; guide_screenshots.py: kılavuz ekran görüntüleri; gerçek Windows eklentisiyle, GUIDE_OFFSCREEN=1 ile başsız)
 ├── migrations/                 # Alembic veritabanı migrasyonları
 └── tests/                      # Pytest test paketi

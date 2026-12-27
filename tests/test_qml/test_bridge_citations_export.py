@@ -1,3 +1,4 @@
+from services.highlight_service import HighlightService
 """Atif metni, makale metadatasi, iliskili makaleler ve Markdown disa aktarim."""
 from services.paper_market_service import PaperResult
 from services.schemas import HighlightPosition
@@ -110,7 +111,7 @@ def test_qml_bridge_related_papers_without_openalex_id_starts_nothing(qapp, sess
 def test_qml_bridge_export_markdown_writes_file_and_adds_extension(qapp, session, tmp_path):
     bridge = QmlBridge(session)
     res = _paper_resource(bridge)
-    bridge.controllers.highlights.create_highlight(res.id, "onemli cumle", "#22C55E", HighlightPosition(0, 1, 5))
+    HighlightService(bridge.controllers.session).create_highlight(res.id, "onemli cumle", "#22C55E", HighlightPosition(0, 1, 5))
     notifications = []
     bridge.notificationEmitted.connect(lambda t, m: notifications.append((t, m)))
 
@@ -139,7 +140,7 @@ def test_qml_bridge_export_library_empty_notifies(qapp, session, tmp_path):
 def test_qml_bridge_export_write_failure_is_reported(qapp, session, tmp_path):
     bridge = QmlBridge(session)
     res = _paper_resource(bridge)
-    bridge.controllers.highlights.create_highlight(res.id, "x", "#22C55E", HighlightPosition(0, 1, 1))
+    HighlightService(bridge.controllers.session).create_highlight(res.id, "x", "#22C55E", HighlightPosition(0, 1, 1))
     notifications = []
     bridge.notificationEmitted.connect(lambda t, m: notifications.append((t, m)))
 

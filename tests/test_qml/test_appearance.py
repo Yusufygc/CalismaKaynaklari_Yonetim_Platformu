@@ -69,7 +69,7 @@ def bridge(qapp, session):
 
 
 def test_choices_default_validate_and_persist(bridge, qapp, session):
-    appearance = bridge.appearance
+    appearance = bridge.settings
     assert appearance.paletteId == DEFAULT_PALETTE and appearance.fontPairId == DEFAULT_FONT_PAIR
     changes = []
     appearance.paletteChanged.connect(lambda: changes.append("palette"))
@@ -84,9 +84,9 @@ def test_choices_default_validate_and_persist(bridge, qapp, session):
     assert appearance.paletteId == "klasik-akademik" and appearance.fontPairId == "tez-kapagi" and changes == ["palette", "font"]
     settings = bridge.ctx.user_settings
     assert settings.get(SETTING_PALETTE) == "klasik-akademik" and settings.get(SETTING_FONT_PAIR) == "tez-kapagi"
-    assert QmlBridge(session).appearance.paletteId == "klasik-akademik"  # sonraki acilista hatirlanir
+    assert QmlBridge(session).settings.paletteId == "klasik-akademik"  # sonraki acilista hatirlanir
 
-    appearance.reset()
+    appearance.resetAppearance()
     assert appearance.paletteId == DEFAULT_PALETTE and appearance.fontPairId == DEFAULT_FONT_PAIR
 
 
@@ -97,7 +97,7 @@ def test_corrupt_stored_values_fall_back_to_defaults(qapp, session):
 
     again = QmlBridge(session)
 
-    assert again.appearance.paletteId == DEFAULT_PALETTE and again.appearance.fontPairId == DEFAULT_FONT_PAIR
+    assert again.settings.paletteId == DEFAULT_PALETTE and again.settings.fontPairId == DEFAULT_FONT_PAIR
 
 
 def test_light_dark_mode_is_remembered(qapp, session):
@@ -130,7 +130,7 @@ def test_the_settings_tab_lists_themes_and_font_pairs_and_applies_a_clicked_choi
 
     click(qapp, window, palette_cards[1])  # Klasik Akademik
     pump(qapp, 20)
-    assert bridge.appearance.paletteId == PALETTE_IDS[1]
+    assert bridge.settings.paletteId == PALETTE_IDS[1]
     assert window.property("color").name() != before  # Theme.bgBase pencereye yansidi
 
     flick = find_item(window, lambda i: i.property("contentY") is not None and i.property("contentHeight") > window.height())
@@ -138,12 +138,12 @@ def test_the_settings_tab_lists_themes_and_font_pairs_and_applies_a_clicked_choi
     pump(qapp, 10)
     click(qapp, window, _visible(window, "fontCard")[2])
     pump(qapp, 10)
-    assert bridge.appearance.fontPairId == FONT_PAIR_IDS[2]
+    assert bridge.settings.fontPairId == FONT_PAIR_IDS[2]
     assert "Kullanılan:" in find_item(window, lambda i: i.objectName() == "fontCardInfo").property("text")
 
     click(qapp, window, find_named(window, "resetAppearanceButton"))
     pump(qapp, 10)
-    assert bridge.appearance.fontPairId == DEFAULT_FONT_PAIR and bridge.appearance.paletteId == DEFAULT_PALETTE and window.property("color").name() == before
+    assert bridge.settings.fontPairId == DEFAULT_FONT_PAIR and bridge.settings.paletteId == DEFAULT_PALETTE and window.property("color").name() == before
     assert engine.captured_warnings == []
 
 

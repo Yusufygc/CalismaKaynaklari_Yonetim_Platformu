@@ -1,3 +1,4 @@
+from services.highlight_service import HighlightService
 import pytest
 
 from ui_qml.bridge import QmlBridge
@@ -14,7 +15,7 @@ def _resource_with_highlights(bridge, count):
     bridge.market.saveMarketResult({"title": "Kaynak", "url": "https://x.org/a"})
     resource = bridge.controllers.resources.load_resources_with_filters({})[0]
     for i in range(count):
-        bridge.controllers.highlights.create_highlight(resource.id, f"alinti {i}", "#EAB308")
+        HighlightService(bridge.controllers.session).create_highlight(resource.id, f"alinti {i}", "#EAB308")
     bridge.annotations.reload_highlights()
     return resource
 

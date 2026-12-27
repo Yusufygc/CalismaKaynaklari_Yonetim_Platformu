@@ -7,7 +7,7 @@ Gecici: Faz 8'de eski tablolar kalkinca sadelesir.
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
-from pdfkit.api import PdfLibrary, effective_color, obsidian_tag
+from pdfkit.api import PdfLibrary, effective_color, format_markdown_tag
 
 if TYPE_CHECKING:
     from models import Resource
@@ -25,7 +25,7 @@ def export_view(resource: "Resource", pdf_library: PdfLibrary):
                 content=annotation.quote_exact,
                 color=effective_color(annotation.label_key, annotation.color),
                 comment=annotation.comment,
-                tags=[tag for tag in (obsidian_tag(t) for t in annotation.tags) if tag],
+                tags=[tag for tag in (format_markdown_tag(t) for t in annotation.tags) if tag],
                 page_number=first.page if first else None,
                 start_index=first.start if first else None,
             )
