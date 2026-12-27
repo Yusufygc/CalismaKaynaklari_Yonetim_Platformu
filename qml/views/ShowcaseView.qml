@@ -380,6 +380,7 @@ Item {
                         bridge.library.selectResource(model.id)
                         root.cardSelected(model.id)
                     }
+                    onOpenRequested: bridge.reader.openReader(model.id)
                     onPinToggled: bridge.library.togglePin(model.id)
                     onFavoriteToggled: bridge.library.toggleFavorite(model.id)
                 }

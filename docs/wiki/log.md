@@ -4,6 +4,13 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-27] FEAT | Vitrin PDF rozetleri, çekmece akademik özeti ve HTML okuyucu paritesi
+- `ResourceListModel`'e `hasPdf` (`set_pdf_resources`) ve `paperMeta` (`_paper_meta`) rolleri eklendi; `AppCard.qml` PDF rozeti, PDF filigranı, kısa künye ve çift tıkla açma kazandı.
+- `InspectorDrawer.qml` yazar/yıl/dergi/DOI/atıf özeti (`inspectorPaperMeta`), `"PDF'i Aç"` etiketi ve `"APA Kopyala"` (`drawerCopyApaButton`) ile zenginleştirildi.
+- `ReaderView.qml` açılır alıntı listesi (`ReaderHighlightsPanel.qml`), üst çubukta `"PDF Bağla"` (`readerTopAttachPdfButton`) ve kelime eklerken bağlam cümlesi çıkarımı aldı; `qml/js/guide.js` güncellendi. Bkz. [[qml_arayuz]].
+
+---
+
 ## [2026-12-27] FEAT | PDF.js (QtWebEngine) Zotero tarzı PDF okuyucu
 - `QtQuick.Pdf` okuyucu bileşenleri (`PdfPageArea`, `PdfHighlightHits`, `PdfNoteLayer`, `PdfSelectionOverlay`) kaldırıldı; yerine Apache-2.0 `pdfjs-dist@6.5.438` (5.04 MB) + `QtWebEngine` + `QWebChannel` + `pkm-pdf://` şeması kuruldu.
 - Thread-safe `PdfPathRegistry` eklendi: `PdfSchemeHandler` (IO thread) ve `PdfThumbImageProvider` (görüntü thread, `pypdfium2` `BGR888`, LRU 128) SQLAlchemy oturumuna dokunmadan çalışır; `PdfSidePanel` önizlemeleri yalnız Sayfalar sekmesinde yükler.

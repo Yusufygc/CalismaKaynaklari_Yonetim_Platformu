@@ -119,6 +119,7 @@ class LibraryBridge(QObject):
         """Vitrin listesini (mevcut filtrelerle) ve istatistikleri yeniler; kutuphane indeksi gecersiz olur."""
         self._ctx.library_index.invalidate()
         self._model.set_progress(self._ctx.pdf_library.progress_map())
+        self._model.set_pdf_resources(self._ctx.pdf_library.documents().linked_resource_ids())
         self._model.set_resources(self._resources.load_resources_with_filters(self.filters))
         self._stats_cache = _library_stats(self._resources.load_resources_with_filters({}))
         self.statsChanged.emit()

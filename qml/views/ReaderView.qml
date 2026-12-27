@@ -11,6 +11,19 @@ Item {
     property var resource: bridge.reader.currentReaderResource
     property int baseFontSize: 16
     property int zoomLevel: 0
+    property bool highlightsOpen: false
+
+    function extractContextSentence(fullText, selStart, selEnd) {
+        if (!fullText || selStart < 0 || selEnd <= selStart) return ""
+        const isBoundary = (ch) => ch === "." || ch === "!" || ch === "?" || ch === "\n"
+        let start = selStart
+        while (start > 0 && !isBoundary(fullText[start - 1])) start--
+        let end = selEnd
+        while (end < fullText.length && !isBoundary(fullText[end])) end++
+        if (end < fullText.length && fullText[end] !== "\n") end++
+        const sentence = fullText.slice(start, end).trim().replace(/\s+/g, " ")
+        return sentence.length > 240 ? sentence.slice(0, 237) + "…" : sentence
+    }
 
     FileDialog {
         id: readerAttachPdfDialog
@@ -111,11 +124,26 @@ Item {
                     }
                 }
 
-                Rectangle {
-                    width: 1
-                    height: 20
-                    color: Theme.borderSubtle
-                    anchors.verticalCenter: parent.verticalCenter
+                Rectangle { width: 1; height: 20; color: Theme.borderSubtle; anchors.verticalCenter: parent.verticalCenter }
+
+                AppIconButton {
+                    objectName: "readerHighlightsToggle"
+                    iconName: "fa5s.highlighter"
+                    iconSize: 12
+                    tooltip: "Alıntılar"
+                    tooltipPosition: "bottom"
+                    isActive: root.highlightsOpen
+                    onClicked: root.highlightsOpen = !root.highlightsOpen
+                }
+
+                AppIconButton {
+                    objectName: "readerTopAttachPdfButton"
+                    iconName: "fa5s.paperclip"
+                    iconSize: 12
+                    tooltip: "Bu Makaleye PDF Bağla"
+                    tooltipPosition: "bottom"
+                    visible: Boolean(root.resource && root.resource.id && !root.resource.pdfFileUrl)
+                    onClicked: readerAttachPdfDialog.open()
                 }
 
                 AppIconButton {
@@ -123,11 +151,7 @@ Item {
                     iconSize: 12
                     tooltip: "Orijinal Sayfayı Tarayıcıda Aç"
                     tooltipPosition: "bottom"
-                    onClicked: {
-                        if (root.resource && root.resource.url) {
-                            bridge.reader.openResourceUrl(root.resource.url)
-                        }
-                    }
+                    onClicked: if (root.resource && root.resource.url) bridge.reader.openResourceUrl(root.resource.url)
                 }
             }
 
@@ -153,14 +177,28 @@ Item {
             }
         }
 
-        // 2. Okuma Gövdesi (Ortalanmış 760px Sütun)
+        // 2. Okuma Gövdesi (Ortalanmış 760px Sütun + Açılır Alıntılar Paneli)
         Item {
             width: parent.width
             height: parent.height - 56
 
+            ReaderHighlightsPanel {
+                id: highlightsPanel
+                objectName: "readerHighlightsPanel"
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: root.highlightsOpen ? 300 : 0
+                visible: root.highlightsOpen
+                resource: root.resource ?? ({})
+            }
+
             Flickable {
                 id: flickable
-                anchors.fill: parent
+                anchors.left: parent.left
+                anchors.right: root.highlightsOpen ? highlightsPanel.left : parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
                 contentWidth: width
                 contentHeight: articleCol.implicitHeight + 80
                 clip: true
@@ -435,6 +473,11 @@ Item {
                         implicitHeight: 28
                         onClicked: {
                             vocabModal.word = textContent.selectedText
+                            vocabModal.contextSentence = root.extractContextSentence(
+                                textContent.getText(0, textContent.length),
+                                textContent.selectionStart,
+                                textContent.selectionEnd
+                            )
                             vocabModal.open()
                         }
                     }
@@ -447,6 +490,7 @@ Item {
     Dialog {
         id: vocabModal
         property string word: ""
+        property string contextSentence: ""
         anchors.centerIn: parent
         width: 380
         title: "Kelime Havuzuna Ekle"
@@ -497,8 +541,9 @@ Item {
 
         onAccepted: {
             if (root.resource && translationInput.text.trim()) {
-                bridge.annotations.addVocabulary(root.resource.id, vocabModal.word, translationInput.text.trim())
+                bridge.annotations.addVocabulary(root.resource.id, vocabModal.word, translationInput.text.trim(), vocabModal.contextSentence)
                 translationInput.text = ""
+                vocabModal.contextSentence = ""
                 textContent.deselect()
             }
         }

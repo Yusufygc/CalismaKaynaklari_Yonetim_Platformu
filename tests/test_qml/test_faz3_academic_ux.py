@@ -1,0 +1,117 @@
+"""Faz 3 UX testleri: vitrin PDF/kunye rozetleri, cekmece akademik ozeti ve APA kopyalama,
+HTML okuyucu alinti paneli ve PDF baglama dugmesi."""
+from PySide6.QtGui import QGuiApplication
+
+from tests.pdf_factory import write_text_pdf
+from tests.test_qml.qml_harness import SyncThreadPool, click, find_item, find_named, open_window, pump
+from ui_qml.bridge import QmlBridge
+
+
+def _make_bridge(session, tmp_path, monkeypatch) -> QmlBridge:
+    storage = tmp_path / "depo"
+    storage.mkdir()
+    monkeypatch.setattr("ui_qml.pdf_files.pdf_storage_dir", lambda: storage)
+    bridge = QmlBridge(session)
+    bridge.ctx.thread_pool = SyncThreadPool()
+    monkeypatch.setattr(bridge.ctx.extractor, "schedule", lambda *args: None)
+    monkeypatch.setattr(bridge.ctx, "auto_metadata_enabled", lambda: False)
+    return bridge
+
+
+def test_showcase_card_shows_pdf_badge_and_paper_meta(qapp, session, tmp_path, monkeypatch):
+    bridge = _make_bridge(session, tmp_path, monkeypatch)
+    pdf_path = write_text_pdf(tmp_path / "attention.pdf", ["Attention mechanism sample text layer"])
+    bridge.library.importLocalPdf(pdf_path.as_uri())
+    pdf_res = bridge.controllers.resources.load_resources_with_filters({})[0]
+    bridge.controllers.resources.update_resource(pdf_res.id, {
+        "title": "Attention Is All You Need",
+        "extra_metadata": {
+            "authors": ["Ashish Vaswani", "Noam Shazeer"],
+            "year": 2017,
+            "venue": "NeurIPS",
+            "doi": "10.5555/3295222.3295349",
+            "citation_count": 120000,
+        },
+    })
+    bridge.controllers.resources.add_resource({
+        "title": "Düz Web Yazısı", "url": "https://example.org/blog", "category_id": None, "priority": 2,
+    })
+    bridge.library.reload()
+
+    engine, window = open_window(qapp, bridge, "showcase", width=1300, height=900)
+    pump(qapp, 30)
+
+    badges = [i for i in _walk_visible(window) if i.objectName() == "pdfBadge"]
+    metas = [i.property("text") for i in _walk_visible(window) if i.objectName() == "cardPaperMeta"]
+    assert len(badges) == 1
+    assert "Vaswani vd. · 2017" in metas
+    assert engine.captured_warnings == []
+    del engine
+
+
+def test_inspector_drawer_shows_academic_summary_pdf_label_and_copies_apa(qapp, session, tmp_path, monkeypatch):
+    bridge = _make_bridge(session, tmp_path, monkeypatch)
+    pdf_path = write_text_pdf(tmp_path / "paper.pdf", ["Sample academic paper content"])
+    bridge.library.importLocalPdf(pdf_path.as_uri())
+    pdf_res = bridge.controllers.resources.load_resources_with_filters({})[0]
+    bridge.controllers.resources.update_resource(pdf_res.id, {
+        "title": "Deep Learning Survey",
+        "extra_metadata": {
+            "authors": ["Yann LeCun", "Yoshua Bengio", "Geoffrey Hinton"],
+            "year": 2015,
+            "venue": "Nature",
+            "doi": "10.1038/nature14539",
+        },
+    })
+    bridge.library.reload()
+
+    engine, window = open_window(qapp, bridge, "showcase", width=1300, height=900)
+    bridge.library.selectResource(pdf_res.id)
+    pump(qapp, 40)
+
+    assert find_named(window, "inspectorPaperMeta").isVisible()
+    assert find_named(window, "openReaderButton").property("text") == "PDF'i Aç"
+
+    QGuiApplication.clipboard().clear()
+    click(qapp, window, find_named(window, "drawerCopyApaButton"))
+    apa = QGuiApplication.clipboard().text()
+    assert "Deep Learning Survey" in apa and "2015" in apa
+    assert engine.captured_warnings == []
+    del engine
+
+
+def test_html_reader_highlights_panel_and_attach_pdf_button(qapp, session, tmp_path, monkeypatch):
+    bridge = _make_bridge(session, tmp_path, monkeypatch)
+    web = bridge.controllers.resources.add_resource({
+        "title": "Web Makalesi",
+        "url": "https://example.org/makale",
+        "category_id": None,
+        "priority": 2,
+        "content": "Bu birinci cumle ornektir. Ikinci cumlede terim gecmektedir.",
+    })
+    bridge.controllers.highlights.create_highlight(web.id, "birinci cumle", "#EAB308")
+    bridge.annotations.reload_highlights()
+
+    engine, window = open_window(qapp, bridge, "showcase", width=1300, height=900)
+    bridge.reader.openReader(web.id)
+    pump(qapp, 40)
+
+    assert find_named(window, "readerTopAttachPdfButton").isVisible()
+    panel = find_named(window, "readerHighlightsPanel")
+    assert not panel.isVisible()
+
+    click(qapp, window, find_named(window, "readerHighlightsToggle"))
+    pump(qapp, 20)
+    assert panel.isVisible()
+    assert find_item(window, lambda i: i.property("text") == "birinci cumle") is not None
+
+    click(qapp, window, find_named(window, "readerDeleteHighlightButton"))
+    pump(qapp, 20)
+    assert bridge.controllers.highlights.load_all_highlights() == []
+    assert engine.captured_warnings == []
+    del engine
+
+
+def _walk_visible(window):
+    from tests.test_qml.qml_harness import walk
+    return [i for i in walk(window.contentItem()) if i.isVisible()]

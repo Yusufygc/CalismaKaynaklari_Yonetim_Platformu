@@ -43,6 +43,20 @@ def _freshness(resource: Resource) -> tuple[str, str]:
     return freshness(published_at(resource), datetime.now(timezone.utc))
 
 
+def _paper_meta(resource: Resource) -> str:
+    """Kartta gosterilecek kisa akademik kunye: 'Vaswani vd. · 2017' (yoksa bos)."""
+    meta = _meta(resource)
+    parts: list[str] = []
+    authors = [str(a).strip() for a in (meta.get("authors") or []) if str(a).strip()]
+    if authors:
+        surname = authors[0].split()[-1]
+        parts.append(f"{surname} vd." if len(authors) > 1 else surname)
+    year = meta.get("year")
+    if year:
+        parts.append(str(year))
+    return " · ".join(parts)
+
+
 def _status_value(resource: Resource) -> str:
     return resource.status.value if hasattr(resource.status, "value") else str(resource.status)
 
@@ -73,6 +87,8 @@ class ResourceListModel(QAbstractListModel):
     FreshnessLabelRole = Qt.ItemDataRole.UserRole + 23  # yas etiketi: LinkedIn'de yayin, digerlerinde eklenme tarihi
     FreshnessBandRole = Qt.ItemDataRole.UserRole + 24
     ReadingProgressRole = Qt.ItemDataRole.UserRole + 21  # PDF okuma orani 0..1 (kaynak degil, pdfkit'ten gelir)
+    HasPdfRole = Qt.ItemDataRole.UserRole + 25  # pdfkit belge baglantisi var mi (kaynak degil, pdfkit'ten gelir)
+    PaperMetaRole = Qt.ItemDataRole.UserRole + 26  # kisa akademik kunye ("Soyad vd. · 2024")
 
     # QML `rowCount()` cagrisi degisimi bildirmez (binding bir kez hesaplanip donar);
     # bildirimli `count` property'si QML'in bos-durum/grid gorunurlugunu gunceller.
@@ -82,6 +98,7 @@ class ResourceListModel(QAbstractListModel):
         super().__init__(parent)
         self._resources: list[Resource] = []
         self._progress: dict[int, float] = {}
+        self._pdf_resource_ids: set[int] = set()
 
     @Property(int, notify=countChanged)
     def count(self) -> int:
@@ -115,20 +132,25 @@ class ResourceListModel(QAbstractListModel):
         FreshnessLabelRole: (b"freshnessLabel", lambda r: _freshness(r)[0]),
         FreshnessBandRole: (b"freshnessBand", lambda r: _freshness(r)[1]),
         IsVideoRole: (b"isVideo", lambda r: is_video_url(r.url)),
+        PaperMetaRole: (b"paperMeta", _paper_meta),
     }
 
     def roleNames(self) -> dict[int, bytes]:
         names = {role: name for role, (name, _getter) in self._ROLES.items()}
         names[self.ReadingProgressRole] = b"readingProgress"
+        names[self.HasPdfRole] = b"hasPdf"
         return names
 
     def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole) -> object:
         if not index.isValid() or not (0 <= index.row() < len(self._resources)):
             return None
+        resource = self._resources[index.row()]
         if role == self.ReadingProgressRole:
-            return self._progress.get(self._resources[index.row()].id, 0.0)
+            return self._progress.get(resource.id, 0.0)
+        if role == self.HasPdfRole:
+            return resource.id in self._pdf_resource_ids
         spec = self._ROLES.get(role)
-        return spec[1](self._resources[index.row()]) if spec else None
+        return spec[1](resource) if spec else None
 
     def set_progress(self, progress: dict[int, float]) -> None:
         """Kaynak kimligi -> okuma orani; yalnizca degistiyse kartlara bildirilir."""
@@ -137,6 +159,15 @@ class ResourceListModel(QAbstractListModel):
         self._progress = dict(progress)
         if self._resources:
             self.dataChanged.emit(self.index(0), self.index(len(self._resources) - 1), [self.ReadingProgressRole])
+
+    def set_pdf_resources(self, resource_ids: set[int]) -> None:
+        """PDF bagli kaynak kimlikleri; yalnizca degistiyse kartlara bildirilir."""
+        updated = set(resource_ids)
+        if updated == self._pdf_resource_ids:
+            return
+        self._pdf_resource_ids = updated
+        if self._resources:
+            self.dataChanged.emit(self.index(0), self.index(len(self._resources) - 1), [self.HasPdfRole])
 
     def set_resources(self, resources: list[Resource]) -> None:
         self.beginResetModel()

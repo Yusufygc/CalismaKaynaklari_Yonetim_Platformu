@@ -29,9 +29,9 @@ def test_every_role_has_a_unique_qml_name_and_a_getter(qapp):
     model = ResourceListModel()
     names = [bytes(n).decode() for n in model.roleNames().values()]
 
-    assert len(names) == len(set(names)) == 23
-    # Okuma ilerlemesi kaynaktan degil pdfkit'ten gelir (set_progress); digerlerinin hepsinin getter'i var.
-    assert set(model.roleNames()) - {ResourceListModel.ReadingProgressRole} == set(ResourceListModel._ROLES)
+    assert len(names) == len(set(names)) == 25
+    # Okuma ilerlemesi ve PDF baglanti durumu pdfkit'ten gelir; digerlerinin hepsinin getter'i var.
+    assert set(model.roleNames()) - {ResourceListModel.ReadingProgressRole, ResourceListModel.HasPdfRole} == set(ResourceListModel._ROLES)
 
 
 def test_all_roles_for_a_fully_populated_resource(qapp):
@@ -135,6 +135,35 @@ def test_reading_progress_role_defaults_to_zero_and_follows_set_progress(qapp):
 
     assert model.data(index, ResourceListModel.ReadingProgressRole) == 0.4
     assert changes == [[ResourceListModel.ReadingProgressRole]]
+
+
+def test_has_pdf_role_tracks_linked_resources_and_emits_only_on_change(qapp):
+    model, index = _model_with(_resource(id=7))
+    changes = []
+    model.dataChanged.connect(lambda a, b, roles: changes.append(list(roles)))
+    assert model.data(index, ResourceListModel.HasPdfRole) is False
+
+    model.set_pdf_resources({7})
+    model.set_pdf_resources({7})  # ayni kume: bildirim yok
+
+    assert model.data(index, ResourceListModel.HasPdfRole) is True
+    assert changes == [[ResourceListModel.HasPdfRole]]
+
+
+@pytest.mark.parametrize(
+    ("meta", "expected"),
+    [
+        ({"authors": ["Ashish Vaswani", "Noam Shazeer"], "year": 2017}, "Vaswani vd. · 2017"),
+        ({"authors": ["Ada Lovelace"], "year": 1843}, "Lovelace · 1843"),
+        ({"authors": ["Ada Lovelace"]}, "Lovelace"),
+        ({"year": 2024}, "2024"),
+        ({}, ""),
+    ],
+)
+def test_paper_meta_role_formats_author_and_year(qapp, meta, expected):
+    model, index = _model_with(_resource(extra_metadata=meta or None))
+
+    assert model.data(index, ResourceListModel.PaperMetaRole) == expected
 
 
 def test_freshness_roles_from_linkedin_publish_date(qapp):

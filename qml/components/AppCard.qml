@@ -28,10 +28,13 @@ Item {
     property string freshnessLabel: model ? model.freshnessLabel : ""
     property string freshnessBand: model ? model.freshnessBand : "normal"
     property bool isVideo: model ? model.isVideo : false
+    property bool hasPdf: model ? model.hasPdf : false
+    property string paperMeta: model ? model.paperMeta : ""
     property real readingProgress: model ? model.readingProgress : 0
     property var tags: model ? model.tags : []
 
     signal clicked()
+    signal openRequested()
     signal pinToggled()
     signal favoriteToggled()
 
@@ -92,6 +95,16 @@ Item {
                         badgeColor: Theme.badgeOverlay
                         borderColor: Qt.alpha(root.categoryColor, 0.4)
                         textColor: Theme.textPrimary
+                    }
+
+                    AppBadge {
+                        objectName: "pdfBadge"
+                        visible: root.hasPdf
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "PDF"
+                        badgeColor: Theme.accentSubtle
+                        borderColor: Theme.accent
+                        textColor: Theme.accentText
                     }
 
                     Text {
@@ -217,7 +230,7 @@ Item {
                     // Arka plan filigran ikonu
                     AppIcon {
                         anchors.centerIn: parent
-                        name: "fa5s.globe"
+                        name: root.hasPdf ? "fa5s.file-pdf" : "fa5s.globe"
                         size: 38
                         color: Qt.alpha(Theme.textMuted, 0.25)
                     }
@@ -243,6 +256,19 @@ Item {
                     badgeColor: Theme.badgeOverlay
                     borderColor: Qt.alpha(root.categoryColor, 0.4)
                     textColor: Theme.textPrimary
+                }
+
+                // Sol Alt: PDF Rozeti
+                AppBadge {
+                    objectName: "pdfBadge"
+                    visible: root.hasPdf
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 10
+                    text: "PDF"
+                    badgeColor: Theme.accentSubtle
+                    borderColor: Theme.accent
+                    textColor: Theme.accentText
                 }
 
                 // Sağ Üst: Pin & Favori Aksiyonları
@@ -333,14 +359,15 @@ Item {
                     }
 
                     Text {
+                        objectName: "cardPaperMeta"
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.domain ? root.domain : "Yerel Not"
+                        text: root.paperMeta !== "" ? root.paperMeta : (root.domain ? root.domain : "Yerel Not")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontXs
                         font.weight: Font.Medium
                         color: Theme.accentText
                         elide: Text.ElideRight
-                        width: Math.min(implicitWidth, 140)
+                        width: Math.min(implicitWidth, 160)
                     }
 
                     Text {
@@ -498,6 +525,18 @@ Item {
                         label: root.freshnessLabel
                         band: root.freshnessBand
                     }
+
+                    Text {
+                        objectName: "cardPaperMeta"
+                        visible: root.isSimple && root.paperMeta !== ""
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "• " + root.paperMeta
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontXs
+                        color: Theme.accentText
+                        elide: Text.ElideRight
+                        width: Math.min(implicitWidth, 140)
+                    }
                 }
             }
 
@@ -508,6 +547,7 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: root.clicked()
+            onDoubleClicked: root.openRequested()
         }
     }
 }

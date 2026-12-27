@@ -25,12 +25,12 @@ var sections = [
         id: "kaynak-ekleme",
         title: "Kaynak ekleme ve düzenleme",
         icon: "fa5s.plus-circle",
-        intro: "Bağlantı Vitrini, tüm kaynaklarının durduğu ana sayfadır. Her kaynak bir kart olarak görünür.",
+        intro: "Bağlantı Vitrini, tüm kaynaklarının durduğu ana sayfadır. Her kaynak bir kart olarak görünür; PDF ekli kaynaklarda \"PDF\" rozeti, akademik makalelerde kısa yazar ve yıl bilgisi yer alır.",
         steps: [
-            "Sağ üstteki \"Yeni Ekle\" düğmesine bas. Bir web adresi yapıştırabilir ya da \"Bilgisayardan PDF Yükle\" ile dosya seçebilirsin.",
-            "PDF'i doğrudan pencerenin üzerine sürükleyip bırakmak da yeterli.",
-            "Karta tıklayınca sağda ayrıntıları açılır. Buradan durumunu (Gelen Kutusu, Planlandı, Devam Ediyor, Tamamlandı) değiştirebilir, \"Düzenle\" ile kategori ve etiketlerini güncelleyebilirsin.",
-            "Sol taraftaki \"Durumlar\" listesi kaynaklarını duruma göre süzer; kalp simgesi favorilerini gösterir."
+            "Sağ üstteki \"Yeni Ekle\" düğmesine bas. Web adresi yanında doğrudan DOI, arXiv, ISBN veya PMID yapıştırarak da makale ekleyebilirsin.",
+            "\"PDF Yükle\", \"Klasör\" ya da \"BibTeX / RIS\" düğmeleriyle tekli veya toplu yükleme yapabilirsin. PDF'i doğrudan pencerenin üzerine sürükleyip bırakmak da yeterli.",
+            "PDF'i olmayan bir makalenin ayrıntı panelinde veya okuyucusunda \"PDF Bağla\" düğmesiyle kendi dosyanı doğrudan o makaleye ekleyebilirsin.",
+            "Karta tıklayınca sağda ayrıntıları açılır; çift tıklayınca doğrudan okuyucu açılır. Panelde yazar, yıl, dergi ve DOI özeti ile tek tıkla \"APA Kopyala\" bulunur."
         ],
         image: "kutuphane.png",
         caption: "Bağlantı Vitrini: her kaynak bir kart. Üstteki kutudan arama yapılır.",
@@ -42,14 +42,14 @@ var sections = [
         icon: "fa5s.highlighter",
         intro: "PDF kartına tıkladığında dosya uygulamanın içinde açılır. Kaldığın yeri hatırlar; bir sonraki açışında oradan devam edersin.",
         steps: [
-            "Okurken önemli bir cümleyi fareyle seç. Seçimin yanında renkli noktalar belirir.",
-            "Cümlenin anlamına uygun rengi seç. Sarı: Önemli. Yeşil: Bulgu / Sonuç. Turkuaz: Yöntem. Mor: Tanım / Kavram. Pembe: Eleştiri / Soru.",
-            "Sol paneldeki \"Notlarım\" sekmesi o PDF'teki tüm işaretlerini listeler. Birine tıklayınca sayfada o yere gidersin.",
-            "Üstteki büyüteç simgesi (ya da Ctrl+F) PDF'in içinde kelime arar."
+            "Okurken önemli bir cümleyi fareyle seç; sayfa ve sütun aşan seçimlerde de çalışır. Seçim çubuğundan renkli vurgu ya da altı çizili işaret ekleyebilirsin.",
+            "Şekil, tablo veya formül işaretlemek için üstteki \"Alan İşaretle\" aracını açıp dikdörtgen çiz. Anlam renkleri: Sarı Önemli, Yeşil Bulgu / Sonuç, Turkuaz Yöntem, Mor Tanım / Kavram, Pembe Eleştiri / Soru.",
+            "Üst çubukta sayfa kutusuna yazarak atlayabilir, genişliğe veya sayfaya sığdırabilir, okuma temasını (Orijinal, Sepya, Gece), çift sayfa görünümünü ve 90 derece döndürmeyi değiştirebilirsin.",
+            "Sol paneldeki \"Notlarım\" sekmesinde arama kutusuyla tüm işaret ve notlarında anında arama yapabilirsin. Üstteki büyüteç (Ctrl+F) ise PDF'in içinde kelime arar."
         ],
         image: "okuyucu.png",
         caption: "PDF okuyucu: işaretli cümleler renkli görünür, solda \"Notlarım\" paneli.",
-        tip: "Aynı cümleyi başka bir renkle tekrar işaretlersen yeni kayıt oluşmaz, rengi değişir."
+        tip: "PDF içinde önceden yapılmış vurgular varsa okuyucu üstteki bildirimden tek tıkla içeri aktarabilir."
     },
     {
         id: "not-kelime",

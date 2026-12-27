@@ -11,6 +11,20 @@ Rectangle {
     property bool isOpen: bridge.library.isDrawerOpen
     property int drawerWidth: 420
     property bool confirmDelete: false
+    readonly property var paperMeta: (root.resource && root.resource.paper) ? root.resource.paper : null
+    readonly property bool hasPaperMeta: Boolean(paperMeta && ((paperMeta.authors && paperMeta.authors.length > 0) || paperMeta.year || paperMeta.venue || paperMeta.doi))
+    readonly property string paperSummaryLine: {
+        if (!paperMeta) return ""
+        const parts = []
+        if (paperMeta.authors && paperMeta.authors.length > 0) {
+            const shown = paperMeta.authors.slice(0, 3).join(", ")
+            parts.push(paperMeta.authors.length > 3 ? shown + " vd." : shown)
+        }
+        if (paperMeta.year) parts.push(String(paperMeta.year))
+        if (paperMeta.venue) parts.push(paperMeta.venue)
+        if (paperMeta.citationCount > 0) parts.push(paperMeta.citationCount + " atıf")
+        return parts.join(" · ")
+    }
 
     signal editRequested(var res)
 
@@ -116,6 +130,50 @@ Rectangle {
                     }
                 }
 
+                // Akademik Künye Özeti (varsa)
+                Column {
+                    objectName: "inspectorPaperMeta"
+                    visible: root.hasPaperMeta
+                    width: parent.width - 40
+                    spacing: 4
+
+                    Text {
+                        width: parent.width
+                        visible: root.paperSummaryLine !== ""
+                        text: root.paperSummaryLine
+                        wrapMode: Text.Wrap
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontXs
+                        color: Theme.textSecondary
+                    }
+
+                    Row {
+                        width: parent.width
+                        spacing: 8
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: Boolean(root.paperMeta && root.paperMeta.doi)
+                            width: Math.max(0, parent.width - copyApaBtn.width - 8)
+                            text: (root.paperMeta && root.paperMeta.doi) ? ("DOI: " + root.paperMeta.doi) : ""
+                            elide: Text.ElideRight
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontXs
+                            color: Theme.textMuted
+                        }
+
+                        AppButton {
+                            id: copyApaBtn
+                            objectName: "drawerCopyApaButton"
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "APA Kopyala"
+                            variant: "ghost"
+                            implicitHeight: 24
+                            onClicked: if (root.resource) bridge.citations.copyCitation(root.resource.id, "apa")
+                        }
+                    }
+                }
+
                 // Durum Seçici (Pill Bar)
                 Column {
                     spacing: 6
@@ -205,7 +263,7 @@ Rectangle {
 
                     AppButton {
                         objectName: "openReaderButton"
-                        text: (root.resource && root.resource.isVideo) ? "Videoyu Aç" : "Okuyucuda Aç"
+                        text: (root.resource && root.resource.isVideo) ? "Videoyu Aç" : ((root.resource && root.resource.pdfFileUrl) ? "PDF'i Aç" : "Okuyucuda Aç")
                         iconName: (root.resource && root.resource.isVideo) ? "fa5s.play" : "fa5s.book-open"
                         variant: "primary"
                         // Row, RowLayout degil -- Layout.fillWidth no-op'tu, bu
