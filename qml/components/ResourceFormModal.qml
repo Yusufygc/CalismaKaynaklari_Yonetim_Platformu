@@ -130,7 +130,7 @@ Item {
                     id: titleText
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.resourceId > 0 ? "Kaynağı Düzenle" : "Yeni Kaynak Ekle"
+                    text: root.resourceId > 0 ? "Kaynağı Düzenle" : (bridge.workspace.isAcademic ? "Yeni Makale Ekle" : "Yeni Kaynak Ekle")
                     font.family: Theme.fontHeading
                     font.pixelSize: Theme.fontLg
                     font.weight: Font.Bold

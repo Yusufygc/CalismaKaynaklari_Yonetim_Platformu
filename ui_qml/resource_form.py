@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from core.constants.strings import AppStrings
 from models import Resource, ResourceStatus
+from services.workspace import WORKSPACE_ACADEMIC, WORKSPACE_GENERAL
 from ui_qml.context import BridgeContext
 
 
@@ -20,7 +21,7 @@ class ResourceFormHandler:
     def __init__(self, ctx: BridgeContext) -> None:
         self._ctx = ctx
 
-    def parse_payload(self, data: dict) -> dict | None:
+    def parse_payload(self, data: dict, workspace_mode: str = WORKSPACE_GENERAL) -> dict | None:
         """Form verisini controller yukune cevirir; gecersiz sayisal alanda bildirim verip None doner."""
         status = ResourceStatus.__members__.get(data.get("status", "INBOX"), ResourceStatus.INBOX)
         try:
@@ -29,7 +30,7 @@ class ResourceFormHandler:
         except (TypeError, ValueError):
             self._ctx.notify.error(AppStrings.NOTIFICATION_INVALID_FORM_DATA)
             return None
-        return {
+        payload = {
             "title": data.get("title", "").strip(),
             "url": data.get("url", "").strip() or None,
             "category_id": category_id,
@@ -38,6 +39,9 @@ class ResourceFormHandler:
             "content": data.get("content", ""),
             "tag_names": self._tag_names(data),
         }
+        if not data.get("id") and workspace_mode == WORKSPACE_ACADEMIC:
+            payload["extra_metadata"] = {"workspace": WORKSPACE_ACADEMIC}
+        return payload
 
     def find_duplicate(self, url: str, exclude_id: int = 0) -> Resource | None:
         """Ayni adrese (bkz. `normalize_url`) sahip baska bir kaynak; yoksa None."""

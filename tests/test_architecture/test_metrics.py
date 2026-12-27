@@ -25,7 +25,7 @@ ALLOWED = {
     "services/linkedin_import_service.py:LinkedInImportService.import_post": {"cc": 12},
     "services/resource_service.py:ResourceService": {"methods": 22},
     "services/update_service.py:UpdateService.check_for_update": {"cc": 12},
-    "ui_qml/bridge.py:QmlBridge": {"methods": 30},
+    "ui_qml/bridge.py:QmlBridge": {"methods": 29},
     "ui_qml/bridges/library_bridge.py:LibraryBridge": {"methods": 25},
     "ui_qml/bridges/library_bridge.py:LibraryBridge.saveResource": {"cc": 13},
     "ui_qml/bridges/linkedin_bridge.py:LinkedInBridge": {"methods": 21},

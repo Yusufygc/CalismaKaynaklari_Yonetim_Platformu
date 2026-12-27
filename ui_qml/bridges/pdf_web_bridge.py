@@ -173,8 +173,8 @@ class PdfWebBridge(QObject):
         pdf.jumpTargetChanged.connect(self._push_jump)
         pdf.focusedAnnotationChanged.connect(self._push_focus)
 
-    @Property(QObject, constant=True)
-    def profile(self) -> QObject:
+    @Slot(result=QObject)
+    def webProfile(self) -> QObject:
         return self._profile
 
     @Property(str, constant=True)

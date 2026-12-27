@@ -4,6 +4,13 @@ En yeni girdi her zaman en üstte olmalıdır.
 
 ---
 
+## [2026-12-27] FEAT | Genel / Akademik çalışma alanı ayrımı ve QWebChannel uyarı temizliği
+- `services/workspace.py` ve `WorkspaceBridge` (`bridge.workspace`, ayar `ui_workspace`) ile uygulama Genel ve Akademik çalışma alanlarına ayrıldı; `WorkspaceSwitcher.qml` sol menüye eklendi.
+- **Bilgi Havuzu** ve **Makale Market** yalnız Akademik'te görünür; durum sayaçları, favoriler ve Gelen Kutusu Ayıklama (`TriageBridge`) her iki modda kendi kaynaklarını süzer; çekmeceden tek tıkla alan taşıma (`moveWorkspaceButton`) eklendi.
+- `PdfWebBridge.profile` property'si `webProfile()` slotuna çevrilerek `QWebChannel` kaynaklı 14 satırlık Chromium uyarısı temizlendi. Bkz. [[qml_arayuz]] 8af.
+
+---
+
 ## [2026-12-27] FEAT | Vitrin PDF rozetleri, çekmece akademik özeti ve HTML okuyucu paritesi
 - `ResourceListModel`'e `hasPdf` (`set_pdf_resources`) ve `paperMeta` (`_paper_meta`) rolleri eklendi; `AppCard.qml` PDF rozeti, PDF filigranı, kısa künye ve çift tıkla açma kazandı.
 - `InspectorDrawer.qml` yazar/yıl/dergi/DOI/atıf özeti (`inspectorPaperMeta`), `"PDF'i Aç"` etiketi ve `"APA Kopyala"` (`drawerCopyApaButton`) ile zenginleştirildi.

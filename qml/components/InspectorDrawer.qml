@@ -319,6 +319,16 @@ Rectangle {
                     onClicked: attachPdfDialog.open()
                 }
 
+                AppButton {
+                    objectName: "moveWorkspaceButton"
+                    visible: Boolean(root.resource && root.resource.id)
+                    width: parent.width - 40
+                    text: (root.resource && root.resource.workspace === "academic") ? "Genel Alana Taşı" : "Akademik Alana Taşı"
+                    iconName: (root.resource && root.resource.workspace === "academic") ? "fa5s.globe" : "fa5s.graduation-cap"
+                    variant: "ghost"
+                    onClicked: if (root.resource) bridge.workspace.moveResource(root.resource.id, root.resource.workspace === "academic" ? "general" : "academic")
+                }
+
                 // Ayraç
                 Rectangle {
                     width: parent.width - 40

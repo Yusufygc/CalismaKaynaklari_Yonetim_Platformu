@@ -63,10 +63,11 @@ Item {
                 onTriggered: root.updateFilters()
             }
 
-            // PDF'lerin içindeki metinde de ara (varsayılan kapalı; yalnızca bu oturum)
+            // PDF'lerin içindeki metinde de ara (yalnız Akademik alanda)
             AppIconButton {
                 id: contentSearchToggle
                 objectName: "contentSearchToggle"
+                visible: bridge.workspace.isAcademic
                 anchors.left: searchBar.right
                 anchors.leftMargin: 6
                 anchors.verticalCenter: parent.verticalCenter
@@ -147,11 +148,11 @@ Item {
                     }
                 }
 
-                // LinkedIn kaydedilenler senkronu (yalnizca hesap bagliyken)
+                // LinkedIn kaydedilenler senkronu (yalnız Genel alanda ve hesap bağlıyken)
                 AppButton {
                     objectName: "linkedInLibrarySyncButton"
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: bridge.linkedin.connected
+                    visible: bridge.linkedin.connected && !bridge.workspace.isAcademic
                     text: bridge.linkedin.syncing ? "Senkronlanıyor..." : "LinkedIn"
                     iconName: "fa5b.linkedin"
                     variant: "secondary"
@@ -332,7 +333,7 @@ Item {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "Henüz kriterlere uygun kaynak yok"
+                    text: bridge.workspace.isAcademic ? "Henüz makale veya PDF yok" : "Henüz kriterlere uygun kaynak yok"
                     font.family: Theme.fontHeading
                     font.pixelSize: Theme.fontMd
                     font.weight: Font.DemiBold
@@ -341,7 +342,7 @@ Item {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "Yeni bir web bağlantısı veya not ekleyerek başlayın."
+                    text: bridge.workspace.isAcademic ? "Yeni bir PDF, DOI/arXiv kimliği ya da Makale Market sonucu ekleyin." : "Yeni bir web bağlantısı veya not ekleyerek başlayın."
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSm
                     color: Theme.textMuted
@@ -349,7 +350,7 @@ Item {
 
                 AppButton {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "İlk Kaynağı Ekle"
+                    text: bridge.workspace.isAcademic ? "İlk Makaleyi Ekle" : "İlk Kaynağı Ekle"
                     iconName: "fa5s.plus"
                     variant: "subtle"
                     onClicked: root.newResourceRequested()

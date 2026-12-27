@@ -50,10 +50,11 @@ def _message(saved: list, skipped: list, batch: bool) -> str | None:
 
 
 class MarketSaver:
-    def __init__(self, ctx: BridgeContext, library: LibraryBridge, searches: SavedSearchState) -> None:
+    def __init__(self, ctx: BridgeContext, library: LibraryBridge, searches: SavedSearchState, on_academic_saved=None) -> None:
         self._ctx = ctx
         self._library = library
         self._searches = searches
+        self._on_academic_saved = on_academic_saved or (lambda: None)
 
     def save(self, papers: list[dict], tag_names: list[str] | None = None, batch: bool = False) -> None:
         """Kutuphanede olmayan makaleleri kaydeder; olanlari atlar."""
@@ -72,6 +73,7 @@ class MarketSaver:
                 index.add(res.id, doi, openalex_id)
                 saved.append(res)
         if saved:
+            self._on_academic_saved()
             self._library.reload()
             for res in saved:
                 if self._ctx.pdf_files.remote_pdf_url(res):

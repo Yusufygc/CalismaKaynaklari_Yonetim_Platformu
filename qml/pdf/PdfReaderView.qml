@@ -333,7 +333,7 @@ Item {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                profile: bridge.pdf.web.profile
+                profile: bridge.pdf.web.webProfile()
                 webChannel: pdfWebChannel
                 url: bridge.pdf.web.viewerUrl
                 backgroundColor: Theme.bgBase

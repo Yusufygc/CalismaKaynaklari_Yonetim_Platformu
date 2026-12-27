@@ -5,6 +5,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from core.constants.strings import AppStrings
 from core.logger import log
 from models import ResourceStatus
+from services.workspace import WORKSPACE_GENERAL, filter_by_workspace
 from ui_qml.context import BridgeContext
 from ui_qml.importers import MetadataScraper, PdfImporter
 from ui_qml.library_events import LibraryEventRouter
@@ -68,6 +69,7 @@ class LibraryBridge(QObject):
         self._model = ResourceListModel(self)
         self._selected_resource: dict = {}
         self._is_drawer_open = False
+        self.workspace_mode: str = WORKSPACE_GENERAL
         self._search_in_content = False  # oturumluk: arama kutusu PDF'lerin icindeki metne de bakar
         self._stats_cache: dict = {}
         # Acik alanlar (bridge disindan `LibraryEventRouter` ve `MarketSaver` kullanir).
@@ -118,10 +120,13 @@ class LibraryBridge(QObject):
     def reload(self) -> None:
         """Vitrin listesini (mevcut filtrelerle) ve istatistikleri yeniler; kutuphane indeksi gecersiz olur."""
         self._ctx.library_index.invalidate()
+        pdf_ids = self._ctx.pdf_library.documents().linked_resource_ids()
+        filtered = filter_by_workspace(self._resources.load_resources_with_filters(self.filters), pdf_ids, self.workspace_mode)
+        all_in_workspace = filter_by_workspace(self._resources.load_resources_with_filters({}), pdf_ids, self.workspace_mode)
         self._model.set_progress(self._ctx.pdf_library.progress_map())
-        self._model.set_pdf_resources(self._ctx.pdf_library.documents().linked_resource_ids())
-        self._model.set_resources(self._resources.load_resources_with_filters(self.filters))
-        self._stats_cache = _library_stats(self._resources.load_resources_with_filters({}))
+        self._model.set_pdf_resources(pdf_ids)
+        self._model.set_resources(filtered)
+        self._stats_cache = _library_stats(all_in_workspace)
         self.statsChanged.emit()
         self.resourcesReloaded.emit()
 
@@ -281,7 +286,7 @@ class LibraryBridge(QObject):
     def saveResource(self, data: dict) -> bool:
         """Yeni kaynak ekler veya mevcudu gunceller. Basariliysa True; hata/kopya adreste False doner (form acik kalir,
         kullanici girdisini kaybetmez)."""
-        payload = self._form.parse_payload(data)
+        payload = self._form.parse_payload(data, self.workspace_mode)
         if payload is None:
             return False
 

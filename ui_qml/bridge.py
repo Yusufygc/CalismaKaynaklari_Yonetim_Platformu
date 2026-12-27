@@ -5,6 +5,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot, QTimer
 from core.constants.appearance import SETTING_DARK
 from core.events import event_bus
 from pdfkit.api import PdfBridge
+from services.workspace import WORKSPACE_ACADEMIC
 from ui_qml.bridges.annotations_bridge import AnnotationsBridge
 from ui_qml.bridges.appearance_bridge import AppearanceBridge
 from ui_qml.bridges.citations_bridge import CitationsBridge
@@ -23,6 +24,7 @@ from ui_qml.bridges.synthesis_bridge import SynthesisBridge
 from ui_qml.bridges.triage_bridge import TriageBridge
 from ui_qml.bridges.update_bridge import UpdateBridge
 from ui_qml.bridges.vault_bridge import VaultBridge
+from ui_qml.bridges.workspace_bridge import ACADEMIC_VIEWS, WorkspaceBridge
 from ui_qml.context import BridgeContext, Controllers
 from ui_qml.deep_links import DeepLinkRouter
 from ui_qml.saved_search_state import SavedSearchState
@@ -43,6 +45,25 @@ def _wire_external_pdf_deletes(annotations: AnnotationsBridge, pdf: PdfBridge) -
 
     annotations.pdfAnnotationsDeleted.connect(on_deleted)
     annotations.pdfTermDeleted.connect(on_term_deleted)
+
+
+def _wire_pdf_bridge(pdf: PdfBridge, ctx: BridgeContext, annotations: AnnotationsBridge, library: LibraryBridge) -> None:
+    def on_content_changed(resource_id: int) -> None:
+        annotations.schedule_refresh()
+        if library.isDrawerOpen:
+            library.update_selected_if_matches(resource_id)
+
+    def on_notification(kind: str, message: str) -> None:
+        (ctx.notify.error if kind == "error" else ctx.notify.info)(message)
+
+    pdf.notification.connect(on_notification)
+    pdf.contentChanged.connect(on_content_changed)
+    pdf.readingProgressChanged.connect(lambda _resource_id: library.refresh_progress())
+
+
+def _wire_workspace_alignment(library: LibraryBridge, workspace: WorkspaceBridge) -> None:
+    library.pdfImportFinished.connect(lambda ok: ok and workspace.align(WORKSPACE_ACADEMIC))
+    library.intake.pdfAttached.connect(lambda _id, ok: ok and workspace.align(WORKSPACE_ACADEMIC))
 
 
 def _resolve_controllers(session: "Session | None", controllers: Controllers | None) -> Controllers:
@@ -107,16 +128,16 @@ class QmlBridge(QObject):
 
         self._settings = SettingsBridge(self._ctx, self)
         self._library = LibraryBridge(self._ctx, self)
+        self._workspace = WorkspaceBridge(self._ctx, self._library, lambda: self._current_view, self.setCurrentView, self)
         self._reader = ReaderBridge(self._ctx, self._library, self.setCurrentView, self)
         self._library.intake_bridge = IntakeBridge(self._ctx, self._library, self._reader, self._library)
+        _wire_workspace_alignment(self._library, self._workspace)
         search_state = SavedSearchState(self)
         self._annotations = AnnotationsBridge(self._ctx, self._reader, self)
         self._pdf = PdfBridge(self._ctx.pdf_library, self)
         self._pdf.web_bridge = PdfWebBridge(self._ctx, self._pdf, self._pdf)
         _wire_external_pdf_deletes(self._annotations, self._pdf)
-        self._pdf.notification.connect(self._on_pdf_notification)
-        self._pdf.contentChanged.connect(self._on_pdf_content_changed)
-        self._pdf.readingProgressChanged.connect(lambda _resource_id: self._library.refresh_progress())
+        _wire_pdf_bridge(self._pdf, self._ctx, self._annotations, self._library)
         self._vault = VaultBridge(self._ctx, self)
         self._content_search = SearchBridge(self._ctx, self._reader, self._pdf, self)
         self._metadata = MetadataBridge(self._ctx, self)
@@ -125,11 +146,10 @@ class QmlBridge(QObject):
         self._synthesis = SynthesisBridge(self._ctx, self._reader, self._pdf, self)
         self.deep_links = DeepLinkRouter(self, self._ctx, self)
         self.deep_links.activationRequested.connect(self.windowActivationRequested)
-        # Alinti/not/kelime ya da kaynak kunyesi (baslik, durum) degisince vault notu yeniden uretilir (1,5 sn birlesik).
         self._pdf.contentChanged.connect(self._ctx.vault_sync.mark_resource)
         event_bus.resource_updated.connect(self._ctx.vault_sync.mark_resource)
         self._citations = CitationsBridge(self._ctx, self._library, self._reader, self)
-        self._market = MarketBridge(self._ctx, self._library, search_state, self)
+        self._market = MarketBridge(self._ctx, self._library, search_state, self, lambda: self._workspace.align(WORKSPACE_ACADEMIC, reload=False))
         self._discovery = DiscoveryBridge(self._ctx, self._library, self)
         self._searches = SearchesBridge(self._ctx, self._market, search_state, self)
         self._update = UpdateBridge(self._ctx, self)
@@ -145,6 +165,10 @@ class QmlBridge(QObject):
     @Property(QObject, constant=True)
     def library(self) -> QObject:
         return self._library
+
+    @Property(QObject, constant=True)
+    def workspace(self) -> QObject:
+        return self._workspace
 
     @Property(QObject, constant=True)
     def linkedin(self) -> QObject:
@@ -210,15 +234,6 @@ class QmlBridge(QObject):
     def update(self) -> QObject:
         return self._update
 
-    def _on_pdf_content_changed(self, resource_id: int) -> None:
-        """PDF'te alinti/not/kelime degisti: havuz birlestirilerek tazelenir, acik cekmece guncellenir."""
-        self._annotations.schedule_refresh()
-        if self._library.isDrawerOpen:  # Kapaliysa cekmece sonraki acilista (selectResource) zaten yeniden kurulur.
-            self._library.update_selected_if_matches(resource_id)
-
-    def _on_pdf_notification(self, kind: str, message: str) -> None:
-        (self._ctx.notify.error if kind == "error" else self._ctx.notify.info)(message)
-
     @property
     def controllers(self) -> Controllers:
         return self._ctx.controllers
@@ -269,6 +284,8 @@ class QmlBridge(QObject):
 
     @Slot(str)
     def setCurrentView(self, view_name: str) -> None:
+        if view_name in ACADEMIC_VIEWS:
+            self._workspace.align(WORKSPACE_ACADEMIC)
         if self._current_view != view_name:
             self._current_view = view_name
             self.currentViewChanged.emit(self._current_view)

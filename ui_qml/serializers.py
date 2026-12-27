@@ -19,6 +19,7 @@ from pdfkit.api import (
 )
 from services.library_index import LibraryIndex
 from services.paper_market_service import PaperResult
+from services.workspace import resource_workspace
 from utils.date_utils import format_local_datetime
 from utils.url_utils import format_display_url, is_video_url
 
@@ -192,6 +193,7 @@ def serialize_resource(
         **_annotation_fields(resource, pdf_data),
         "pdfFileUrl": pdf_file_url,
         "pdfState": pdf_state,
+        "workspace": resource_workspace(resource, {resource.id} if pdf_data is not None else set()),
         **_category_fields(resource),
         **_display_fields(resource),
     }

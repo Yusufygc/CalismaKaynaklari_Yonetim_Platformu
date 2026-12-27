@@ -10,7 +10,15 @@ from typing import Any
 from PySide6.QtCore import Property, QCoreApplication, QObject, Signal, Slot
 
 from core.logger import log
+from services.workspace import filter_by_workspace
 from ui_qml.bridges.linkedin_bridge import DISMISSED_URNS_SETTING
+
+
+def _filter_workspace_cards(ctx: Any, library: Any, cards: list[dict]) -> list[dict]:
+    pdf_ids = ctx.pdf_library.documents().linked_resource_ids()
+    resources = ctx.controllers.resources.load_resources_with_filters({})
+    allowed = {r.id for r in filter_by_workspace(resources, pdf_ids, library.workspace_mode)}
+    return [card for card in cards if card["id"] in allowed]
 
 
 class TriageBridge(QObject):
@@ -101,7 +109,8 @@ class TriageBridge(QObject):
     def start(self) -> None:
         self.finish()  # bitirilmeden ayrilinmis onceki oturumun kararlari kaybolmasin
         self._reset()
-        self._queue = self._ctx.controllers.triage.inbox_cards(datetime.now(timezone.utc))
+        raw = self._ctx.controllers.triage.inbox_cards(datetime.now(timezone.utc))
+        self._queue = _filter_workspace_cards(self._ctx, self._library, raw)
         self._active = True
         self.changed.emit()
 

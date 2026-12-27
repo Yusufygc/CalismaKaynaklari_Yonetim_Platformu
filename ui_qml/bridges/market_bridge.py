@@ -37,12 +37,17 @@ class MarketBridge(QObject):
     marketHistoryChanged = Signal()
 
     def __init__(
-        self, ctx: BridgeContext, library: LibraryBridge, searches: SavedSearchState, parent: QObject | None = None
+        self,
+        ctx: BridgeContext,
+        library: LibraryBridge,
+        searches: SavedSearchState,
+        parent: QObject | None = None,
+        on_academic_saved=None,
     ) -> None:
         super().__init__(parent)
         self._ctx = ctx
         self._searches = searches
-        self._saver = MarketSaver(ctx, library, searches)
+        self._saver = MarketSaver(ctx, library, searches, on_academic_saved=on_academic_saved)
         self._results_cache: dict = {kind: [] for kind in MARKET_SORTS}
         self._meta: dict = {kind: _blank_meta() for kind in MARKET_SORTS}
         self._search_loading = False

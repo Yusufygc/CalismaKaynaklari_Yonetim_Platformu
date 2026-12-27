@@ -13,9 +13,10 @@ var sections = [
         intro: "Kaynak Yönetim, okuduğun makaleleri, web sayfalarını ve PDF'leri tek yerde toplar. PDF okurken önemli yerleri "
                + "renklerle işaretlersin; işaretlediğin her şey kendiliğinden bir araya gelir. İstersen Obsidian'daki notlarına da gönderirsin.",
         steps: [
+            "Sol üstteki \"Genel | Akademik\" seçiciyle günlük web bağlantılarını ve notlarını makale/PDF çalışmalarından ayrı tut.",
             "Oku: kaynağını ekle ve uygulamanın içinde aç.",
             "İşaretle: önemli cümleleri seç, anlamına uygun rengi ver.",
-            "Derle: Bilgi Havuzu'nda tüm işaretlerini gör, ara, makaleleri yan yana karşılaştır."
+            "Derle: Akademik alandaki Bilgi Havuzu'nda tüm işaretlerini gör, ara, makaleleri yan yana karşılaştır."
         ],
         image: "",
         caption: "",

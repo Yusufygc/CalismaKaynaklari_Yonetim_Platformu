@@ -114,10 +114,16 @@ Rectangle {
             }
         }
 
+        // Çalışma Alanı Seçici (Genel | Akademik)
+        WorkspaceSwitcher {
+            width: parent.width
+            isCollapsed: root.isCollapsed
+        }
+
         // 2. Navigasyon Listesi
         Flickable {
             width: parent.width
-            height: parent.height - 56 - 54 - (root.isCollapsed ? 36 : 0)
+            height: parent.height - 56 - 44 - 54 - (root.isCollapsed ? 36 : 0)
             contentHeight: navColumn.implicitHeight + 20
             clip: true
 
@@ -141,11 +147,11 @@ Rectangle {
                     bottomPadding: 4
                 }
 
-                // Nav: Vitrin
+                // Nav: Vitrin / Makale Kütüphanesi
                 SidebarItem {
                     isCollapsed: root.isCollapsed
-                    iconName: "fa5s.th-large"
-                    title: "Bağlantı Vitrini"
+                    iconName: bridge.workspace.isAcademic ? "fa5s.book" : "fa5s.th-large"
+                    title: bridge.workspace.isAcademic ? "Makale Kütüphanesi" : "Bağlantı Vitrini"
                     badgeText: bridge.library.stats.total ? bridge.library.stats.total.toString() : "0"
                     isActive: root.activeNav === "showcase" && root.activeStatusFilter === "ALL" && !root.isFavoriteFilter
                     onClicked: {
@@ -158,8 +164,10 @@ Rectangle {
                     }
                 }
 
-                // Nav: Bilgi Havuzu
+                // Nav: Bilgi Havuzu (yalnız Akademik alanda)
                 SidebarItem {
+                    objectName: "navKnowledge"
+                    visible: bridge.workspace.isAcademic
                     isCollapsed: root.isCollapsed
                     iconName: "fa5s.quote-right"
                     title: "Bilgi Havuzu"
@@ -168,8 +176,10 @@ Rectangle {
                     onClicked: root.navSelected("knowledge")
                 }
 
-                // Nav: Makale Market
+                // Nav: Makale Market (yalnız Akademik alanda)
                 SidebarItem {
+                    objectName: "navArticleMarket"
+                    visible: bridge.workspace.isAcademic
                     isCollapsed: root.isCollapsed
                     iconName: "fa5s.search"
                     title: "Makale Market"
